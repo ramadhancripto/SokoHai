@@ -16,7 +16,9 @@ let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('  PASS ' + 
 const TITLE = 'SokoHai | A Trusted, Protected & Inclusive Digital Marketplace';
 const DESC = 'SokoHai ni mfumo wa soko la kidijitali unaolenga kulinda wanunuzi na wauzaji, kupunguza utapeli mtandaoni na kurahisisha biashara. Gundua bidhaa, huduma na usafiri, simamia shughuli zako za kibiashara na ungana na watoa huduma katika mazingira yanayozingatia usalama na uwazi.';
 const DESC_EN = 'SokoHai is a trusted and protected digital marketplace designed to protect buyers and sellers, reduce online fraud, simplify commerce and connect products, services and transport providers through a transparent business ecosystem.';
-const H1 = 'SokoHai — Mfumo wa Soko, Ulinzi na Usimamizi wa Biashara';
+// [UI 2026-11-29] Home is marketplace-first: one short visible heading + shortcut chips, no explanatory paragraphs
+const H1 = 'Soko la bidhaa, huduma na usafiri';
+const H1_EN = 'Products, services and transport marketplace';
 // [SEO 2026-11-23] global positioning: the site-wide copy names no single country or list of cities
 const ONE_COUNTRY = /Tanzania|Dodoma|Dar es Salaam|Arusha|Mwanza/;
 const DIALOG = /Inahitaji Usafirishaji|Lipa kwa SokoPay Wallet|Ghairi Malipo|Thibitisha Malipo|Chagua njia ya malipo|Malipo yanawekwa kwenye Escrow/i;
@@ -63,7 +65,10 @@ const raw = await (await fetch(APP)).text();
   ok(r.h1.length === 1 && r.h1[0] === H1 && !ONE_COUNTRY.test(r.h1[0]) && /SokoHai/.test(r.title), 'exactly one quotable <h1> on the homepage: the approved heading, no single country; the title names SokoHai ("' + r.h1.join(' | ') + '")');
   ok(r.dialogsCovered && r.nosnippet >= 39, 'checkout, cart, payment, sign-in, product, menu and chat dialogs are data-nosnippet (' + r.nosnippet + ' containers)');
   ok(!DIALOG.test(r.snippetText), 'text Google may quote has none of the dialog / payment phrases');
-  ok(r.snippetText.includes('SokoHai inaunganisha wanunuzi, wauzaji, watoa huduma na wasafirishaji') && r.snippetText.indexOf(H1) < 60 && !/Mikoa yote|Group Buy|Mnada/.test(r.snippetText.slice(0, r.snippetText.indexOf(H1))), 'text Google may quote starts with the introduction (no region list or Phase 2 labels before it)');
+  ok(r.snippetText.indexOf(H1) > -1 && r.snippetText.indexOf(H1) < 60 && !/Mikoa yote|Group Buy|Mnada/.test(r.snippetText.slice(0, r.snippetText.indexOf(H1))), 'text Google may quote starts with the home heading (no region list or Phase 2 labels before it)');
+  { const intro = (/<section class="skh-home-intro"[\s\S]*?<\/section>/.exec(raw) || [''])[0];
+    const words = intro.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').trim().split(/\s+/).filter(Boolean).length;
+    ok(intro && !/<p[\s>]/.test(intro) && words <= 25, 'home discovery bar: one short heading + shortcuts, no paragraphs (' + words + ' words)'); }
   { const nav = (/<nav class="skh-home-intro-links"[\s\S]*?<\/nav>/.exec(raw) || [''])[0];
     ok(['/bidhaa/', '/huduma/', '/usafiri/', '/ulinzi/', '/usimamizi-wa-biashara/', '/soko/', '/mwongozo/'].every(h => nav.includes('href="' + h + '"')) && /home_intro_products/.test(nav) && /home_intro_services[^>]*updateApp\('services'\)/.test(nav) && /home_intro_transport/.test(nav), 'discovery links: products, services, transport, protection, business management, categories, guides (crawlable hrefs)'); }
   await ctx.close(); }
@@ -76,18 +81,22 @@ for (const w of [360, 1366]) {
   await p.evaluate(() => { const a = document.getElementById('authModal'); if (a) a.style.display = 'none'; });
   const v = await p.evaluate(() => { const h = document.getElementById('skhHomeIntroTitle'); const r = h && h.getBoundingClientRect();
     return { vis: !!(h && h.offsetParent !== null && r.height > 0), top: r ? Math.round(r.top + scrollY) : -1, text: h ? h.textContent : '', over: document.documentElement.scrollWidth > innerWidth + 1 }; });
-  ok(v.vis && v.top < 400 && !v.over, w + 'px: the introduction is visible near the top of Home, no horizontal overflow (top ' + v.top + 'px)');
+  ok(v.vis && v.top < 400 && !v.over, w + 'px: the home heading is visible near the top of Home, no horizontal overflow (top ' + v.top + 'px)');
+  { const bar = await p.evaluate(() => { const s = document.getElementById('skhHomeIntro'); const r = s.getBoundingClientRect();
+      const next = [...document.querySelectorAll('#buyerView > *')].filter(e => e !== s && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 20).map(e => e.getBoundingClientRect().top).filter(t => t >= r.bottom - 1).sort((x, y) => x - y)[0];
+      return { h: Math.round(r.height), chips: [...s.querySelectorAll('.skh-home-intro-links a')].filter(a => a.getBoundingClientRect().height >= 30).length, gap: next === undefined ? -1 : Math.round(next - r.bottom) }; });
+    ok(bar.h <= 90 && bar.chips === 7 && bar.gap >= 0 && bar.gap < 60, w + 'px: compact discovery bar (' + bar.h + 'px, 7 shortcut chips), the marketplace sections start ' + bar.gap + 'px below it'); }
   const slides = await p.evaluate(() => ({ escrow: !!document.querySelector('#shcTrack .shc-escrow'), off: !!(window.skhLaunch && !window.skhLaunch.enabled('escrow')),
     slides: document.querySelectorAll('#shcTrack > *').length, dots: document.querySelectorAll('#shcDots button').length }));
   ok(slides.off && !slides.escrow && slides.slides === 3 && slides.dots === 3, w + 'px: escrow is switched off, so the Escrow hero slide and its dot are removed (' + JSON.stringify(slides) + ')');
   if (w === 1366) {
     await p.evaluate(() => window.skhSetLang && window.skhSetLang('en')); await p.waitForTimeout(500);
-    const en = await p.evaluate(() => ({ h: document.getElementById('skhHomeIntroTitle').textContent, p: document.querySelector('#skhHomeIntro p').textContent, lang: document.documentElement.lang }));
-    ok(en.lang === 'en' && /Marketplace, Protection and Business Management/.test(en.h) && /^SokoHai connects buyers, sellers, service providers/.test(en.p), 'English: the introduction switches at once ("' + en.h + '")');
+    const en = await p.evaluate(() => ({ h: document.getElementById('skhHomeIntroTitle').textContent, c: [...document.querySelectorAll('#skhHomeIntro .skh-home-intro-links a')].map(a => a.textContent.trim()), lang: document.documentElement.lang }));
+    ok(en.lang === 'en' && en.h === H1_EN && en.c.join('|') === 'Explore|Products|Services|Transport|Protection|Business Management|Guides', 'English: heading and shortcuts switch at once ("' + en.h + '" / ' + en.c.join(', ') + ')');
     { const d = await p.evaluate(() => { window.skhUpdateSeoMeta(null); return document.getElementById('skhMetaDescription').content; });
       ok(d === DESC_EN, 'English: the home meta description is the approved English text'); }
     await p.evaluate(() => window.skhSetLang && window.skhSetLang('sw')); await p.waitForTimeout(500);
-    ok((await p.textContent('#skhHomeIntroTitle')) === H1, 'Kiswahili: the introduction switches back');
+    ok((await p.textContent('#skhHomeIntroTitle')) === H1, 'Kiswahili: the heading switches back');
     // after a product view the home meta is restored (before: og:image was emptied and the description reverted to old copy)
     await p.evaluate(() => { window.skhUpdateSeoMeta({ id: 'x1', title: 'Simu ya Majaribio', price: 1000, image: 'https://res.cloudinary.com/demo/x.jpg' }, 'products'); window.skhUpdateSeoMeta(null); });
     const m = await p.evaluate(() => ({ t: document.title, d: document.getElementById('skhMetaDescription').content, i: document.getElementById('skhOgImage').content, tw: document.getElementById('skhTwTitle').content, c: document.getElementById('skhCanonical').href }));

@@ -76,16 +76,14 @@ import { skh } from './00-bootstrap.js';
         sec_searched_sub: ['What buyers are searching now', 'Wanunuzi wanatafuta nini sasa'],
         see_all:      ['SEE ALL', 'ONA ZOTE'],
         feed_title:   ['Marketplace', 'Soko la Mtandaoni'],
-        home_intro_h1: ['SokoHai — Marketplace, Protection and Business Management', 'SokoHai — Mfumo wa Soko, Ulinzi na Usimamizi wa Biashara'],   // [SEO 2026-11-28] approved
-        home_intro_p:  ['SokoHai connects buyers, sellers, service providers and transport operators in one digital system that aims to strengthen protection for both sides, reduce online fraud and make many kinds of business simpler.', 'SokoHai inaunganisha wanunuzi, wauzaji, watoa huduma na wasafirishaji katika mfumo mmoja wa kidijitali unaolenga kuimarisha ulinzi wa pande zote mbili, kupunguza utapeli mtandaoni na kurahisisha biashara za aina mbalimbali.'],
-        home_intro_p2: ['With SokoHai you can discover products, find services, reach transport providers and manage your business activities. The system is also designed for places where the internet connection is weak or unreliable.', 'Kupitia SokoHai, watumiaji wanaweza kugundua bidhaa, kutafuta huduma, kupata watoa huduma za usafiri na kusimamia shughuli zao za kibiashara. Mfumo unazingatia pia upatikanaji wa huduma katika mazingira yenye changamoto za muunganisho wa intaneti.'],
-        home_intro_protect: ['Buyer & Seller Protection', 'Ulinzi wa Wanunuzi na Wauzaji'],
+        home_intro_h1: ['Products, services and transport marketplace', 'Soko la bidhaa, huduma na usafiri'],   // [UI 2026-11-29] one short visible heading; the long intro moved out of the home UI
+        home_intro_protect: ['Protection', 'Ulinzi'],
         home_intro_bizmgmt: ['Business Management', 'Usimamizi wa Biashara'],
-        home_intro_browse: ['Browse Categories', 'Vinjari Kategoria'],
-        home_intro_guides: ['Buying Guides', 'Miongozo ya Ununuzi'],
-        home_intro_products: ['Explore Products', 'Gundua Bidhaa'],
-        home_intro_services: ['Discover Services', 'Gundua Huduma'],
-        home_intro_transport: ['Find Transport', 'Tafuta Usafiri'],
+        home_intro_browse: ['Explore', 'Gundua'],
+        home_intro_guides: ['Guides', 'Miongozo'],
+        home_intro_products: ['Products', 'Bidhaa'],
+        home_intro_services: ['Services', 'Huduma'],
+        home_intro_transport: ['Transport', 'Usafiri'],
         loading_more: ['Loading more results...', 'Inatafuta matokeo zaidi...'],
 
         // --- Maelezo ya modes (setMarketMode modal) ---

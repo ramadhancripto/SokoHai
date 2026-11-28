@@ -153,14 +153,12 @@
          A) BUYER VIEW (DEFAULT SOKO) 
          ========================================= -->
     <div id="buyerView">
-        <!-- [SEO 2026-11-22] Visible introduction (Home tab only). Google needs real text that says what SokoHai is;
-             without it the snippet was taken from hidden checkout/payment dialogs (now data-nosnippet). -->
+        <!-- [UI 2026-11-29] Home discovery bar (owner directive): one short heading + compact shortcuts. The long explanatory
+             introduction was removed from the visible marketplace; the platform description lives in the head metadata
+             (title, description, Open Graph, JSON-LD) and on the public pages these links open (/ulinzi/, /usimamizi-wa-biashara/ ...).
+             The links stay real crawlable pages; inside the app the product, service and transport tabs open directly. -->
         <section class="skh-home-intro" id="skhHomeIntro" aria-labelledby="skhHomeIntroTitle">
-            <!-- [SEO 2026-11-28] approved explanatory heading + introduction; the links are real crawlable pages
-                 (/bidhaa/, /huduma/, /usafiri/, /ulinzi/, /usimamizi-wa-biashara/), inside the app they open the tab directly -->
-            <h1 id="skhHomeIntroTitle" data-i18n="home_intro_h1">SokoHai — Mfumo wa Soko, Ulinzi na Usimamizi wa Biashara</h1>
-            <p data-i18n="home_intro_p">SokoHai inaunganisha wanunuzi, wauzaji, watoa huduma na wasafirishaji katika mfumo mmoja wa kidijitali unaolenga kuimarisha ulinzi wa pande zote mbili, kupunguza utapeli mtandaoni na kurahisisha biashara za aina mbalimbali.</p>
-            <p data-i18n="home_intro_p2">Kupitia SokoHai, watumiaji wanaweza kugundua bidhaa, kutafuta huduma, kupata watoa huduma za usafiri na kusimamia shughuli zao za kibiashara. Mfumo unazingatia pia upatikanaji wa huduma katika mazingira yenye changamoto za muunganisho wa intaneti.</p>
-            <nav class="skh-home-intro-links" aria-label="SokoHai"><a href="/bidhaa/" data-i18n="home_intro_products" onclick="if(window.updateApp){updateApp('bidhaa');return false;}">Gundua Bidhaa</a><a href="/huduma/" data-i18n="home_intro_services" onclick="if(window.updateApp){updateApp('services');return false;}">Gundua Huduma</a><a href="/usafiri/" data-i18n="home_intro_transport" onclick="if(window.updateApp){updateApp('delivery');return false;}">Tafuta Usafiri</a><a href="/ulinzi/" data-i18n="home_intro_protect">Ulinzi wa Wanunuzi na Wauzaji</a><a href="/usimamizi-wa-biashara/" data-i18n="home_intro_bizmgmt">Usimamizi wa Biashara</a><a href="/soko/" data-i18n="home_intro_browse">Vinjari Kategoria</a><a href="/mwongozo/" data-i18n="home_intro_guides">Miongozo ya Ununuzi</a></nav>
+            <h1 id="skhHomeIntroTitle" data-i18n="home_intro_h1">Soko la bidhaa, huduma na usafiri</h1>
+            <nav class="skh-home-intro-links" aria-label="Gundua SokoHai"><a href="/soko/" data-i18n="home_intro_browse">Gundua</a><a href="/bidhaa/" data-i18n="home_intro_products" onclick="if(window.updateApp){updateApp('bidhaa');return false;}">Bidhaa</a><a href="/huduma/" data-i18n="home_intro_services" onclick="if(window.updateApp){updateApp('services');return false;}">Huduma</a><a href="/usafiri/" data-i18n="home_intro_transport" onclick="if(window.updateApp){updateApp('delivery');return false;}">Usafiri</a><a href="/ulinzi/" data-i18n="home_intro_protect">Ulinzi</a><a href="/usimamizi-wa-biashara/" data-i18n="home_intro_bizmgmt">Usimamizi wa Biashara</a><a href="/mwongozo/" data-i18n="home_intro_guides">Miongozo</a></nav>
         </section>
         
