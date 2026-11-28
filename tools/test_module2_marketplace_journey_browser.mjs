@@ -4,6 +4,9 @@
  *   -> cart quantity update -> delivery choice -> checkout (orders created, unpaid) -> wallet payment
  *   (server: orderWalletPay) with an insufficient balance (refused, nothing changes) -> retry after a
  *   top-up (held once) -> duplicate payment click (no second debit).
+ * [M2-PRICE-1 2026-11-27] Owner decision A: the buyer pays NO escrow fee. Added checks: cart total after reload and
+ *   after a quantity change, order totals (escrowFee 0, grandTotal = goods), checkout display = goods = amount sent
+ *   for payment (wallet confirmation) = amount charged by the server.
  * Uses the existing UI and handlers only (product card click, pmQtyPlus, "Weka kikapuni", cart
  * buttons, finalCartQty, delivery choice, confirmSmartCartOrder, the checkout wallet button).
  * Run: local server on SKH_APP_URL (default http://127.0.0.1:5056/) from THIS checkout + emulators:
@@ -98,6 +101,9 @@ await p.waitForTimeout(1500);
 let cartText = await p.evaluate(() => (document.getElementById('cartModal') || {}).innerText || '');
 ok(cartText.includes(TITLE), 'cart screen lists the product');
 ok(/50[,.]?000/.test(cartText), 'cart shows 25,000 x 2 = 50,000', cartText.slice(0, 300));
+const money = (t) => Number(String(t || '').replace(/[^0-9]/g, '')) || 0;
+const cartTotal = (t) => { const m = String(t).match(/Jumla[^0-9]*([0-9][0-9,.]*)/); return m ? money(m[1]) : null; };
+ok(cartTotal(cartText) === PRICE * 2 && !/50[,.]?750/.test(cartText), 'M2-PRICE-1: cart total after reload = goods (50,000), no buyer escrow fee', { total: cartTotal(cartText) });
 const plusBtns = await p.$$('#cartModal button[onclick*="finalCartQty"]');
 ok(plusBtns.length >= 2, 'cart has - / + quantity buttons', plusBtns.length);
 for (let i = 0; i < 3; i++) { const pb = await p.$('#cartModal button[onclick*="finalCartQty(0,1)"]'); if (pb) await pb.click(); await p.waitForTimeout(300); }
@@ -108,6 +114,8 @@ const mb = await p.$('#cartModal button[onclick*="finalCartQty(0,-1)"]'); if (mb
 c = await cart();
 const qFinal = Number(((c || []).find((x) => (x.productId || x.id) === PID) || {}).qty || 0);
 ok(qFinal >= 1 && qFinal < q3, 'cart - lowers the quantity', { q3, qFinal });
+cartText = await p.evaluate(() => (document.getElementById('cartModal') || {}).innerText || '');
+ok(cartTotal(cartText) === PRICE * qFinal, `M2-PRICE-1: quantity change recalculates the cart total (${qFinal} x 25,000)`, { total: cartTotal(cartText), qFinal });
 
 console.log('\n[6. checkout validation and order creation]');
 dialogs.length = 0;
@@ -127,11 +135,13 @@ ok(o.sellerId === SELLER, 'order sellerId is the product owner', o.sellerId);
 ok(o.status === 'payment_pending' && o.paymentVerified !== true, 'order starts unpaid (payment_pending)', { status: o.status, pv: o.paymentVerified });
 const expectGoods = PRICE * qFinal;
 const amt = Number(o.amount || (o.totals && o.totals.grandTotal) || 0);
-ok(amt >= expectGoods && amt <= Math.round(expectGoods * 1.015) + 1, `order amount = ${qFinal} x 25,000 (+1.5% fee)`, amt);
+ok(amt === expectGoods, `order amount = ${qFinal} x 25,000 exactly (no buyer escrow fee)`, amt);
+ok(o.totals && Number(o.totals.escrowFee) === 0 && Number(o.totals.grandTotal) === expectGoods, 'M2-PRICE-1: order totals record escrowFee 0 and grandTotal = goods', o.totals);
 ok(((await cart()) || []).length === 0, 'cart is emptied after checkout');
 const co = await p.evaluate(() => { const m = document.getElementById('checkoutModal'); return m && getComputedStyle(m).display !== 'none'; });
 ok(co, 'checkout (payment) screen opens');
 const shownTotal = await p.evaluate(() => Number(String((document.getElementById('checkoutAmount') || {}).value || '').replace(/[^0-9]/g, '')) || 0);
+ok(shownTotal === expectGoods, 'M2-PRICE-1: checkout screen shows the goods total, not goods + 1.5%', { shownTotal, expectGoods });
 const cartTotalText = cartText.match(/Jumla[^0-9]*([0-9][0-9,.]*)/);
 
 console.log('\n[7. payment failure and retry]');
@@ -166,6 +176,8 @@ for (let i = 0; i < 20; i++) { await p.waitForTimeout(500); od = (await db.doc('
 ok(od.status === 'held' && od.paymentVerified === true, 'after a top-up the retry pays: order held + verified by the server', { status: od.status, pv: od.paymentVerified });
 const after1 = Number((await db.doc('users/' + BUYER).get()).data().walletBalance);
 ok(500000 - after1 === Number(od.amount), 'exactly the order amount was debited', { debited: 500000 - after1, amount: od.amount });
+const asked = appDialogs.concat(dialogs).map((t) => (String(t).match(/Lipa TSh ([0-9][0-9,.]*)/) || [])[1]).filter(Boolean).map(money);
+ok(asked.length > 0 && asked.every((v) => v === shownTotal), 'M2-PRICE-1: amount submitted for payment (wallet confirmation) = amount displayed', { asked, shownTotal });
 ok(shownTotal === 500000 - after1, 'PRICE CONSISTENCY: the total shown on the checkout screen equals the amount charged', { shownOnCheckout: shownTotal, charged: 500000 - after1, orderTotals: od.totals, cartHeader: cartTotalText && cartTotalText[1] });
 wb = await walletBtn();
 if (!wb) { await p.evaluate(() => { const m = document.getElementById('checkoutModal'); if (m) m.style.display = 'flex'; }); wb = await walletBtn(); }

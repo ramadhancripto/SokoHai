@@ -67,6 +67,12 @@ html body .top-nav-row .skh-icon-btn .skh-count {
   background: #e11d48 !important; color: #fff !important; border: 2px solid #fff !important;
   min-width: 20px; height: 20px; border-radius: 999px; font-size: 11px; font-weight: 800;
 }
+/* [MASTER L-11 2026-11-27] phones (<=480px): the header buttons are 30-36px wide, and the 20px/11px/2px-border badge
+   above made "99+" 32.7px wide — it spilled outside its own button from 280 to 360px (header sweep). Keep the same
+   red badge, slightly tighter, and never wider than its button (the rule css/78-header-brand-balance.css states). */
+@media (max-width: 480px) {
+  html body .top-nav-row .skh-icon-btn .skh-count { right: 0 !important; max-width: 100% !important; box-sizing: border-box !important; padding: 0 2px !important; font-size: 10px !important; min-width: 18px !important; height: 18px !important; line-height: 14px !important; }
+}
 /* "more" grid button removed from the header (owner request); the dashboard stays in the side menu */
 html body #skhKaziBtn { display: none !important; }
 

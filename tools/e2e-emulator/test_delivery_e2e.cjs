@@ -322,6 +322,12 @@ async function boot() {
             '--js-flags=--max-old-space-size=256', '--blink-settings=imagesEnabled=false']
     });
     CTX = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'sw-TZ' });
+    /* [MODULE 2 2026-11-27] Optional, opt-in: serve the Firebase web SDK from a local copy when the
+     * machine cannot reach www.gstatic.com (same switch as the other browser suites). Unset = unchanged. */
+    if (process.env.SKH_FIREBASE_SDK_DIR) {
+        const sdk = process.env.SKH_FIREBASE_SDK_DIR.replace(/\/?$/, '/');
+        await CTX.route(/gstatic\.com\/firebasejs\/10\.8\.1\/(.+\.js)/, rt => rt.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(sdk + rt.request().url().split('/').pop()) }));
+    }
     await loadApp('boot');
 }
 

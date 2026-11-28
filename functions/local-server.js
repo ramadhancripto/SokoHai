@@ -805,15 +805,17 @@ function previewEmulatorConfig(req) {
   };
 }
 
-function serveIndex(req, res) {
+function serveIndex(req, res, indexFile) {
   // [PREVIEW PROXY] wito wa zamani serveIndex(res) bado unafanya kazi.
   if (res === undefined && req && typeof req.writeHead === 'function') {
     res = req;
     req = null;
   }
 
+  // [MASTER L-03 2026-11-27] a sub-application's own index.html (e.g. /admin/ — the separate admin portal that
+  // Netlify serves from admin/index.html) gets the same emulator injection instead of the root SPA page.
   let html = fs.readFileSync(
-    path.join(STATIC_ROOT, 'index.html'),
+    indexFile || path.join(STATIC_ROOT, 'index.html'),
     'utf8'
   );
 
@@ -915,12 +917,21 @@ function serveStatic(req, res, urlObj) {
     target += '.html';
   }
 
+  // [MASTER L-03] directory with its own index.html (static hosting behaviour): /admin/ -> admin/index.html
+  if (
+    fs.existsSync(target) &&
+    fs.statSync(target).isDirectory() &&
+    fs.existsSync(path.join(target, 'index.html'))
+  ) {
+    return serveIndex(req, res, path.join(target, 'index.html'));
+  }
+
   if (
     fs.existsSync(target) &&
     fs.statSync(target).isFile()
   ) {
     if (path.basename(target) === 'index.html') {
-      return serveIndex(req, res);
+      return serveIndex(req, res, target === path.join(STATIC_ROOT, 'index.html') ? undefined : target);
     }
 
     /* [PREVIEW PROXY 2026-11-11] Serve-time patch ya 00-bootstrap.js (repo file

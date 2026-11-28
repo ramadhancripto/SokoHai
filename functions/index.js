@@ -2732,6 +2732,7 @@ function custodyMaskToken(t) {
 
 async function custodyGetRide(rideId) {
     if (!rideId) throw new HttpsError('invalid-argument', 'rideId inahitajika.');
+    if (rideId.indexOf('/') !== -1 || rideId.length > 200) throw new HttpsError('invalid-argument', 'INVALID_ID: rideId si sahihi.');   // [C-09]
     const ref = db.doc('ride_requests/' + rideId);
     const snap = await ref.get();
     if (!snap.exists) throw new HttpsError('not-found', 'Safari haipatikani.');
@@ -4592,6 +4593,13 @@ exports.adminBackfillUserCards = userCards.adminBackfillUserCards;
 Object.defineProperty(exports, '_userCardsForTest', { enumerable: false, value: userCards._testing });
 // [REPAIR 2026-10 M7] Every change to system/* settings is copied to admin_audit_log.
 const systemAudit = require('./system-audit');
+/* [OD-5 + OD-11 2026-11-28] unified audit trail + rate-limit triggers (functions/audit-triggers.js) */
+const auditTriggers = require('./audit-triggers');
+exports.auditWalletLedger = auditTriggers.auditWalletLedger;
+exports.auditEscrowHolds = auditTriggers.auditEscrowHolds;
+exports.auditOrderState = auditTriggers.auditOrderState;
+exports.supportRequestGuard = auditTriggers.supportRequestGuard;
+exports.chatMessageRateGuard = auditTriggers.chatMessageRateGuard;
 exports.systemConfigAudit = systemAudit.systemConfigAudit;
 exports.announcementsAudit = systemAudit.announcementsAudit;
 exports.adminMediaAudit = systemAudit.adminMediaAudit;

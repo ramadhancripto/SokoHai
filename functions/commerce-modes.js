@@ -267,6 +267,15 @@ async function winnerHasPaid(productId, uid, m) {
         const auctionCtx = String(o.commerceMode || '') === 'auction' || items.some(i => String((i && i.commerceMode) || '') === 'auction');
         if (!auctionCtx) continue;
         if (UNPAID.indexOf(String(o.status || 'pending')) !== -1) continue;
+        /* [MASTER FIN-AUC-1 2026-11-27] Positive proof of payment, not a deny-list of statuses: the rules let a buyer
+         * CREATE a payable order with status 'payment_pending' / 'pending_choice' / 'new_order' (none of them in UNPAID),
+         * so the winner could create an unpaid order and have auctionConfirmPayment (and the reminder sweep) mark the
+         * auction paid and tell the seller "Mshindi amelipa". Only server-written evidence counts: paymentVerified
+         * (set only by the wallet / PesaPal / group-buy settlement code, never writable by a client) or the server
+         * escrow hold for this order. */
+        let verified = o.paymentVerified === true;
+        if (!verified) { try { verified = (await db().doc('escrow_holds/order_' + d.id).get()).exists; } catch (e) { verified = false; } }
+        if (!verified) continue;
         if (winBid > 0 && !(Number(o.amount) + 0.01 >= winBid)) continue;
         return d.id;
     }

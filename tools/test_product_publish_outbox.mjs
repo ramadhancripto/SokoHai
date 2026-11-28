@@ -85,6 +85,8 @@ const out = await p.evaluate(async () => {
   /* --- 4. ruhusa: ujumbe elekezi, hakuna foleni --- */
   mode = 'perm';
   window.skh.addDoc = async () => { const e=new Error('Missing or insufficient permissions.'); e.code='permission-denied'; throw e; };
+  /* [C-07 2026-11-28] publishing now writes with setDoc under a client id (idempotent outbox), not addDoc: refuse that write too */
+  window.skh.setDoc = async () => { const e=new Error('Missing or insufficient permissions.'); e.code='permission-denied'; throw e; };
   await fill();
   document.getElementById('sellerForm').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
   await sleep(2200);

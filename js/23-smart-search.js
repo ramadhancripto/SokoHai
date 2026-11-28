@@ -494,11 +494,11 @@
             var fresh = recentlyAdded(4);
             body = '<div class="skh-ss-none" data-skh-noresult="1">' +
                    '<div class="skh-ss-none-ic">' + ico('search', 22) + '</div>' +
-                   '<b>Hakuna matokeo ya "' + esc(q) + '"</b>' +
+                   '<b>' + T('ss_none_for', 'Hakuna matokeo ya') + ' "' + esc(q) + '"</b>' +   /* [C-08 2026-11-28] translated */
                    (fix ? '<p class="skh-ss-dym">Je, ulimaanisha <button type="button" data-skh-fix="1" onclick="window.skhSearchUse(\'' + jsq(fix) + '\')">' + esc(fix) + '</button>?</p>' : '') +
                    (anyFilter ? '<p><button type="button" class="skh-ss-chip" onclick="window.skhSearchResetFilters()">Ondoa vichujio</button></p>' : '') +
-                   '<ul><li>Jaribu neno tofauti au fupi</li><li>Angalia tahajia</li>' +
-                   '<li>Tumia neno la Kiswahili au Kiingereza (mf. simu / phone)</li></ul>' +
+                   '<ul><li>' + T('ss_tip_short', 'Jaribu neno tofauti au fupi') + '</li><li>' + T('ss_tip_spell', 'Angalia tahajia') + '</li>' +
+                   '<li>' + T('ss_tip_lang', 'Tumia neno la Kiswahili au Kiingereza (mf. simu / phone)') + '</li></ul>' +
                    (rel.length ? '<div class="skh-ss-chips">' + rel.map(function (t) { return '<button type="button" class="skh-ss-chip" onclick="window.skhSearchUse(\'' + jsq(t) + '\')">' + esc(t) + '</button>'; }).join('') + '</div>' : '') +
                    '<div class="skh-ss-chips">' +
                    '<button type="button" class="skh-ss-chip" onclick="window.skhImageSearch()">' + ico('camera', 13) + ' Tafuta kwa picha</button>' +

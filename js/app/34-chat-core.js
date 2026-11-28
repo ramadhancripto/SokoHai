@@ -2297,6 +2297,14 @@ import { skh } from './00-bootstrap.js';
                         inboxEl.style.display = 'none';
                         inboxEl.classList.remove('open');
                         try { if (window.skhNavDepth && window.skhNavDepth() > 0) { /* let nav stack prune */ } } catch(e){}
+                    } else if (typeof window.skhHideAllOverlaysExcept === 'function') {
+                        /* [MASTER CHAT-01 2026-11-27] The inbox was already hidden by the opener (skhChatOpen ->
+                           skhHideAllOverlaysExcept). closeModals() here went through the Back stack (skhCloseTop), whose
+                           reveal() re-displayed the entry UNDER the top one — the inbox — on top of the chat that had just
+                           opened: on phones a signed-in user saw the messages but could not reach the input
+                           (CDP trace: reveal < skhCloseTop < closeModals < attachConversation). Hide the other overlays
+                           without popping/revealing the stack instead. */
+                        window.skhHideAllOverlaysExcept('chatModal');
                     } else {
                         closeModals();
                     }

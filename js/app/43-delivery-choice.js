@@ -507,7 +507,9 @@ import '../../shared/delivery-destination-core.js'; // [PART 5B-3] globalThis.SK
 
     function totalsFor(items) {
         var productsTotal = items.reduce(function (s, x) { return s + priceOf(x) * qtyOf(x); }, 0);
-        var escrowFee = Math.round(productsTotal * 0.015);
+        /* [M2-PRICE-1 2026-11-27] Owner decision A: the buyer pays NO escrow fee. The server charges order.amount (goods) only;
+         commission is taken from the seller by the server at release. Field kept (0) for existing readers. */
+        var escrowFee = 0;
         return { productsTotal: productsTotal, escrowFee: escrowFee, grandTotal: productsTotal + escrowFee };
     }
 
@@ -615,7 +617,7 @@ import '../../shared/delivery-destination-core.js'; // [PART 5B-3] globalThis.SK
                     productsTotal: sellerItems.reduce(function (s, x) { return s + priceOf(x) * qtyOf(x); }, 0),
                     escrowFee: 0, shipping: 0, grandTotal: 0
                 };
-                calc.escrowFee = Math.round(calc.productsTotal * 0.015);
+                calc.escrowFee = 0;   // [M2-PRICE-1] buyer pays no escrow fee (owner decision A)
                 calc.grandTotal = calc.productsTotal + calc.escrowFee;
                 var core = skh.buildSokoPayCoreTx({
                     orderId: orderId, transactionToken: transactionToken,

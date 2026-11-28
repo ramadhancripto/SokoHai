@@ -154,6 +154,15 @@ const HARNESS = ({ mode, seed, callableMode }) => {
         return { data: canned[name2] || { ok: true } };
     };
     window.skh.callFunction = (name2, payload) => window.skh.wrapCallable(name2)(payload);
+    /* [MASTER L-08 2026-11-27] the app now archives through skh.runTransaction (30-seller-products.js
+       mpRemoveProducts: read-check-update in one transaction). The double had no transaction, so archive failed with
+       "Huduma salama ya mabadiliko haipatikani" (B3). Minimal transaction over the same store: tx.get / tx.update /
+       tx.set read and write through the existing getDoc/updateDoc/setDoc of this double. */
+    window.skh.runTransaction = async (dbx, fn) => fn({
+        get: (ref) => window.skh.getDoc(ref),
+        update: (ref, patch) => { window.__txq = (window.__txq || []).concat([() => window.skh.updateDoc(ref, patch)]); },
+        set: (ref, data, opt) => { window.__txq = (window.__txq || []).concat([() => window.skh.setDoc(ref, data, opt)]); }
+    }).then(async (r) => { const q = window.__txq || []; window.__txq = []; for (const w of q) await w(); return r; });
     window.skh.httpsCallable = () => (payload) => window.skh.wrapCallable('generic')(payload);
     window.skh.getFunctions = () => ({});
     window.skh.loadMarketSearchSignals = async () => [];
@@ -725,6 +734,13 @@ async function settingsSession(callableMode) {
     const { ctx, page } = await session({});
     await reset(page);
     const present = await page.evaluate(async () => {
+        /* [MASTER L-08] the staff form is rendered by the Staff tab (10-dashboard-tabs.js), not by html/*.html: open it */
+        if (!document.getElementById('staffNewName') && typeof window.switchDashTab === 'function') {
+            // the Staff tab reads the dashboard cache (10-dashboard-tabs.js skhTabNeedsCache) that the harness clears: load it first
+            try { if (!window.dashboardCachedData && window.loadAndRenderDashboard) await window.loadAndRenderDashboard(); } catch (e) {}
+            await new Promise(x => setTimeout(x, 1500));
+            try { await window.switchDashTab('staff'); } catch (e) {} await new Promise(x => setTimeout(x, 900));
+        }
         if (!document.getElementById('staffNewName')) return false;
         document.getElementById('staffNewName').value = 'Asha Mwakyusa';
         document.getElementById('staffSalary').value = '350000';
@@ -744,6 +760,13 @@ async function settingsSession(callableMode) {
     const { ctx, page } = await session({});
     await reset(page);
     const present = await page.evaluate(async () => {
+        /* [MASTER L-08] the staff form is rendered by the Staff tab (10-dashboard-tabs.js), not by html/*.html: open it */
+        if (!document.getElementById('staffNewName') && typeof window.switchDashTab === 'function') {
+            // the Staff tab reads the dashboard cache (10-dashboard-tabs.js skhTabNeedsCache) that the harness clears: load it first
+            try { if (!window.dashboardCachedData && window.loadAndRenderDashboard) await window.loadAndRenderDashboard(); } catch (e) {}
+            await new Promise(x => setTimeout(x, 1500));
+            try { await window.switchDashTab('staff'); } catch (e) {} await new Promise(x => setTimeout(x, 900));
+        }
         if (!document.getElementById('staffNewName')) return false;
         document.getElementById('staffNewName').value = '';
         document.getElementById('staffSalary').value = '0';
@@ -942,7 +965,11 @@ async function adminWalk(page, isAdmin) {
         const txt = await page.evaluate(() => {
             const m = document.getElementById('skhAdminCC');
             const vis = m && getComputedStyle(m).display !== 'none';
-            return (vis ? m.innerText : '(modal imefungwa)').replace(/\s+/g, ' ').slice(0, 400);
+            /* [MASTER L-08 2026-11-27] the header now carries a long tab bar (Migogoro, Kutoa Pesa, Uthibitisho, Beji…),
+               so characters 180-300 of the whole modal were the SAME for every section (H2 "1/5 tofauti"). Compare the
+               section body (#skhAdminCCBody) after the header instead. */
+            const body = m && m.querySelector('#skhAdminCCBody');
+            return (vis ? (m.innerText.slice(0, 180) + (body ? body.innerText : m.innerText)) : '(modal imefungwa)').replace(/\s+/g, ' ').slice(0, 400);
         });
         seen.push({ t, txt });
     }

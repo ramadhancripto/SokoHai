@@ -120,7 +120,9 @@ document.addEventListener('keydown', e => {
     const items=getCart();
     const productsTotal=items.reduce((s,x)=>s+price(x)*qty(x),0);
     const shipping=Number(selectedCarrier()?.price || window.smartCartState?.shippingCost || 0);
-    const escrowFee=Math.round(productsTotal*0.015);
+    /* [M2-PRICE-1 2026-11-27] Owner decision A: the buyer pays NO escrow fee. The server charges order.amount (goods) only;
+     commission is taken from the seller by the server at release. Field kept (0) for existing readers. */
+    const escrowFee=0;
     const discount=Number(window.smartCartState?.discount || 0);
     const grandTotal=Math.max(0, productsTotal+shipping+escrowFee-discount);
     const pkg=typeof skh.orchPackageSummary==='function' ? skh.orchPackageSummary(items) : {weightKg:1,sizeClass:'small',sellersCount:new Set(items.map(sellerId)).size};

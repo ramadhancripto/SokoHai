@@ -36,13 +36,16 @@ const EVENTS = {
   catalogSearchIndexProducts: ['written', 'products/{id}'], catalogSearchIndexServices: ['written', 'services/{id}'],
   pushOnNotification: ['created', 'notifications/{id}'], userCardSync: ['written', 'users/{docId}'],
   systemConfigAudit: ['written', 'system/{docId}'], announcementsAudit: ['written', 'announcements/{docId}'], adminMediaAudit: ['written', 'adminMedia/{docId}'],
-  ordersAdminAudit: ['written', 'orders/{docId}'], productsAdminAudit: ['written', 'products/{docId}'], usersAdminAudit: ['written', 'users/{docId}']
+  ordersAdminAudit: ['written', 'orders/{docId}'], productsAdminAudit: ['written', 'products/{docId}'], usersAdminAudit: ['written', 'users/{docId}'],
+  // [OD-5 + OD-11 2026-11-28] unified audit trail + rate-limit triggers (functions/audit-triggers.js)
+  auditWalletLedger: ['created', 'wallet_ledger/{id}'], auditEscrowHolds: ['written', 'escrow_holds/{id}'], auditOrderState: ['updated', 'orders/{orderId}'],
+  supportRequestGuard: ['created', 'support_requests/{rid}'], chatMessageRateGuard: ['created', 'conversations/{convId}/messages/{msgId}']
 };
 const SCHEDULES = ['pesapalReconcileSweep', 'platformStatsHourly', 'sokopayAutoRelease', 'inventoryReservationSweep', 'adsDeliverySweep', 'deliveryOfferExpirySweep', 'commerceModesSweep', 'groupBuySweep'];
 const HTTP = ['pesapalIpn', 'sitemapXml'];
-await test('wiring: 12 Firestore triggers (event type + document path), 8 schedules, 2 HTTP endpoints, all europe-west1', async () => {
+await test('wiring: 17 Firestore triggers (event type + document path), 8 schedules, 2 HTTP endpoints, all europe-west1', async () => {
   const bg = Object.keys(fns).filter(k => fns[k] && fns[k].__endpoint && !fns[k].__endpoint.callableTrigger);
-  eq(bg.length, 22, 'background exports ' + bg.join(','));
+  eq(bg.length, 27, 'background exports ' + bg.join(','));
   for (const [n, [kind, docPath]] of Object.entries(EVENTS)) {
     const e = fns[n].__endpoint; ok(e && e.eventTrigger, n + ' trigger');
     eq(e.eventTrigger.eventType, 'google.cloud.firestore.document.v1.' + kind, n + ' type');

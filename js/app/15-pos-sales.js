@@ -810,3 +810,93 @@ window.completeStaffTask = async function(staffDocId, taskIndex) {
         }
     } catch(e) { alert(e.message); }
 };
+
+/* =====================================================================================================================
+ * [MASTER STAFF-INVITE 2026-11-27] Staff invitation by code — browser side of the EXISTING server callables
+ * (functions/business.js: staffInviteCreate, staffInviteAccept, staffInviteRevoke, staffRemove). The server owns every
+ * write (staff_invites is write:false in firestore.rules; users.shopOwnerUid is set only by staffInviteAccept).
+ * Before this, the "Mfanyakazi wa Duka" menu item called an undefined skhJoinShopWithCode (dead entry, V-C5/B4.3).
+ * ===================================================================================================================== */
+(function () {
+    const call = (name, data) => skh.wrapCallable(name)(data).then((r) => (r && r.data) || r);
+    const errText = (e) => String((e && e.message) || e || '').replace(/^[a-z-]+\//, '') || 'Imeshindikana. Jaribu tena.';
+    const say = (text, kind) => {
+        const m = document.getElementById('staffInviteMsg');
+        if (m) { m.textContent = text; m.style.color = kind === 'error' ? '#b91c1c' : (kind === 'success' ? '#0a6b4f' : '#526962'); }
+        else if (typeof window.skhAlert === 'function') window.skhAlert(text); else alert(text);
+    };
+    const esc = (v) => (typeof skh.skhEscape === 'function' ? skh.skhEscape(String(v == null ? '' : v)) : String(v == null ? '' : v));
+
+    window.skhStaffInviteCreate = async function (staffRowId, rowRole, staffName) {
+        if (typeof skh.requireAuth === 'function' && !skh.requireAuth()) return { ok: false, reason: 'auth' };
+        if (window.__skhStaffInviting) return { ok: false, reason: 'busy' };
+        const sel = document.getElementById('staffInviteRole');
+        const role = String(rowRole || (sel && sel.value) || '').trim();
+        const roles = Array.isArray(window.SKH_STAFF_ROLES) ? window.SKH_STAFF_ROLES : [];
+        if (roles.indexOf(role) === -1) { say(T('pos_staff_role_invalid', 'Chagua nafasi halali ya mfanyakazi.'), 'error'); return { ok: false, reason: 'role' }; }
+        window.__skhStaffInviting = true;
+        say('Inatengeneza kodi…', 'info');
+        try {
+            const r = await call('staffInviteCreate', { role, staffRowId: staffRowId || null, staffName: staffName || null });
+            const until = r.expiresAt ? new Date(r.expiresAt).toLocaleString() : '';
+            say('Kodi ya mwaliko: ' + r.code + (staffName ? ' (' + staffName + ')' : '') + ' · ' + role + (until ? ' · inaisha ' + until : ''), 'success');
+            try { await window.skhStaffInvitesPaint(); } catch (e) {}
+            return { ok: true, code: r.code, inviteId: r.inviteId };
+        } catch (e) { say(errText(e), 'error'); return { ok: false, reason: 'server', message: errText(e) }; }
+        finally { window.__skhStaffInviting = false; }
+    };
+
+    window.skhStaffInvitesPaint = async function () {
+        const host = document.getElementById('staffInviteRow');
+        if (!host || !skh.currentUser) return;
+        try {
+            const snap = await skh.getDocs(skh.query(skh.collection(skh.db, 'staff_invites'),
+                skh.where('shopOwnerId', '==', skh.currentUser.uid), skh.where('status', '==', 'pending'), skh.limit(50)));
+            const rows = []; snap.forEach((d) => rows.push(Object.assign({ id: d.id }, d.data() || {})));
+            host.innerHTML = rows.length ? rows.map((x) => '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; border:1px solid #e2e8f0; border-radius:10px; font-size:12px;">'
+                + '<span><b style="letter-spacing:.08em;">' + esc(x.code) + '</b> · ' + esc(x.role) + (x.staffName ? ' · ' + esc(x.staffName) : '')
+                + (x.expiresAt ? ' · inaisha ' + esc(new Date(x.expiresAt).toLocaleDateString()) : '') + '</span>'
+                + '<button type="button" data-invite-id="' + esc(x.id) + '" onclick="window.skhStaffInviteRevoke && window.skhStaffInviteRevoke(this.dataset.inviteId)" style="padding:4px 8px; border:1px solid #fecaca; background:#fff; color:#b91c1c; border-radius:8px; font-size:11px; font-weight:800; cursor:pointer;">Batilisha</button></div>').join('')
+                : '<small style="color:#526962;">Hakuna mwaliko unaosubiri.</small>';
+        } catch (e) { host.innerHTML = '<small style="color:#526962;">Mialiko haikuweza kupakiwa sasa.</small>'; }
+    };
+
+    window.skhStaffInviteRevoke = async function (inviteId) {
+        if (!inviteId) return { ok: false };
+        const sure = typeof window.skhConfirm === 'function' ? await window.skhConfirm('Batilisha mwaliko huu? Kodi haitatumika tena.') : confirm('Batilisha mwaliko huu?');
+        if (!sure) return { ok: false, reason: 'cancelled' };
+        try { await call('staffInviteRevoke', { inviteId }); say('Mwaliko umebatilishwa.', 'success'); await window.skhStaffInvitesPaint(); return { ok: true }; }
+        catch (e) { say(errText(e), 'error'); return { ok: false, message: errText(e) }; }
+    };
+
+    window.skhStaffRemove = async function (staffUid) {
+        if (!staffUid) return { ok: false };
+        const sure = typeof window.skhConfirm === 'function' ? await window.skhConfirm('Mwondoe mfanyakazi huyu kwenye duka? Mishahara iliyolipwa haiguswi.') : confirm('Mwondoe mfanyakazi huyu?');
+        if (!sure) return { ok: false, reason: 'cancelled' };
+        try {
+            await call('staffRemove', { staffUid });
+            say('Mfanyakazi ameondolewa kwenye duka.', 'success');
+            if (window.activeDashboardTab === 'staff' && typeof window.switchDashTab === 'function') setTimeout(() => { try { window.switchDashTab('staff'); } catch (e) {} }, 60);
+            return { ok: true };
+        } catch (e) { say(errText(e), 'error'); return { ok: false, message: errText(e) }; }
+    };
+
+    window.skhJoinShopWithCode = async function (codeArg) {
+        if (typeof skh.requireAuth === 'function' && !skh.requireAuth()) return { ok: false, reason: 'auth' };
+        let code = codeArg;
+        if (!code) code = typeof window.skhPrompt === 'function' ? await window.skhPrompt('Weka kodi ya mwaliko uliyopewa na mmiliki wa duka:', '') : prompt('Weka kodi ya mwaliko:');
+        code = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (!code) return { ok: false, reason: 'empty' };
+        try {
+            const r = await call('staffInviteAccept', { code });
+            const text = 'Umejiunga na duka kama ' + (r.role || 'mfanyakazi') + '. Fungua "Muuzaji / Biashara" kuanza kazi.';
+            if (typeof window.skhAlert === 'function') await window.skhAlert(text); else alert(text);
+            try { if (skh.currentUserData) skh.currentUserData = Object.assign({}, skh.currentUserData, { shopOwnerUid: r.shopOwnerId, staffRole: r.role || null }); } catch (e) {}
+            return { ok: true, shopOwnerId: r.shopOwnerId, role: r.role || null };
+        } catch (e) {
+            const t = errText(e);
+            if (typeof window.skhAlert === 'function') await window.skhAlert(t); else alert(t);
+            return { ok: false, message: t };
+        }
+    };
+})();

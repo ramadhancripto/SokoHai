@@ -2572,8 +2572,9 @@ service cloud.firestore {
     // A signed-in user files a request under a random reference (SR-…); only they and admins can read it.
     // Fixed fields and lengths; no e-mail/phone/attachments (the account identifies the person).
     match /support_requests/{rid} {
-      allow get: if signedIn() && (isAdmin() || resource.data.get('uid', '') == request.auth.uid);
-      allow list: if signedIn() && (isAdmin() || (resource.data.get('uid', '') == request.auth.uid && smallQuery(50)));
+      // [OD-12 APPROVED 2026-11-28] admin-portal "support" role (custom claim role:'support', set server-side only) may READ support requests
+      allow get: if signedIn() && (isAdmin() || request.auth.token.get('role', '') == 'support' || resource.data.get('uid', '') == request.auth.uid);
+      allow list: if signedIn() && (isAdmin() || (request.auth.token.get('role', '') == 'support' && smallQuery(50)) || (resource.data.get('uid', '') == request.auth.uid && smallQuery(50)));
       allow create: if signedIn()
         && rid.matches('^SR-[A-Z0-9]{8,24}$')
         && request.resource.data.keys().hasOnly(['reference','uid','category','subject','description','relatedRef','status','createdAt','appVersion','page'])
@@ -2600,6 +2601,11 @@ service cloud.firestore {
         && request.resource.data.get('adminReply', '') is string && request.resource.data.get('adminReply', '').size() <= 1000;
       allow delete: if false;
     }
+
+    // [OD-5 2026-11-28] unified audit trail: written ONLY by Cloud Functions (append-only), read by admins only.
+    match /audit_events/{id} { allow read: if isAdmin(); allow write: if false; }
+    // [OD-11 2026-11-28] rate-limit counters: server only.
+    match /rate_limits/{id} { allow read, write: if false; }
 
     match /{document=**} { allow read, write: if false; }
   }

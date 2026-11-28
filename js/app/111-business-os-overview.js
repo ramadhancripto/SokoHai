@@ -564,6 +564,10 @@ async function load(range, ws) {
     ws = ws || document.getElementById('dashWorkspace');
     if (!ws) return;
     const requestSeq = ++load.sequence;
+    /* [DASH-01 2026-11-28] the report arrives asynchronously: if the user moved to another tab meanwhile, a late answer
+       (success or error) must not overwrite that tab (seen: "Uchambuzi" replaced by the overview error box). */
+    const startTab = window.activeDashboardTab;
+    const stale = () => requestSeq !== load.sequence || window.activeDashboardTab !== startTab || !ws.isConnected;   // the caller may pass its own container
     let recentError = null;
     renderSkeleton(ws, p);
     try {
@@ -572,7 +576,7 @@ async function load(range, ws) {
             callReport(p.previous).catch(() => null),
             loadRecentSales(ownerUid()).catch(() => { recentError = 'Mauzo hayakupatikana. Jaribu tena.'; return null; })
         ]);
-        if (requestSeq !== load.sequence) return;
+        if (stale()) return;
         if (!report || !report.summary || typeof report.summary !== 'object') { const e = new Error('Jibu la ripoti halijakamilika.'); e.code = 'invalid-report'; throw e; }
         state.report = report;
         state.previous = previous;
@@ -580,7 +584,7 @@ async function load(range, ws) {
         state.recentSalesError = recentError;
         renderOverview(ws, state);
     } catch (error) {
-        if (requestSeq !== load.sequence) return;
+        if (stale()) return;
         state.report = null;
         const code = String(error && error.code || '').replace(/^functions\//, '').toLowerCase();
         const message = String(error && error.message || '');

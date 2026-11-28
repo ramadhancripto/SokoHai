@@ -54,6 +54,22 @@ const SEED = () => {
   return window.openChatList();
 };
 
+/* [MASTER L-10 2026-11-27] Opening a conversation now reads conversations/{id} through the real Firestore SDK
+   (34-chat-core.js), which the skh.* stubs below do not intercept. With a FAKE uid there is no auth token, the
+   security rules refuse the read (permission-denied) and the stream shows "Imeshindwa kufungua mazungumzo".
+   When the Auth emulator is available the viewer is therefore a REAL signed-in user; the stubs still supply the
+   messages, so the UI assertions are unchanged. Without emulators the old fake uid is kept. */
+async function skhRealViewer(p) {
+  const AUTH = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+  if (!AUTH) return 'u1';
+  const email = 'chatui-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@example.test', pw = 'Siri-' + Date.now().toString(36) + '-9';
+  const j = await (await fetch(`http://${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: pw, returnSecureToken: true }) })).json();
+  await p.evaluate(async ([e, w]) => { await window.skh.signInWithEmailAndPassword(window.skh.auth, e, w); }, [email, pw]);
+  await p.waitForTimeout(1500);
+  return j.localId;
+}
+const seedFor = (uid) => SEED.toString().replace(/'u1'/g, JSON.stringify(uid)).replace(/\bu1: 0\b/g, JSON.stringify(uid) + ': 0');
+
 let pass = 0, fail = 0;
 const ok = (n, c, ex) => { if (c) { pass++; console.log('  ✅ ' + n); } else { fail++; console.log('  ❌ ' + n + (ex ? '  → ' + ex : '')); } };
 
@@ -86,7 +102,7 @@ for (const [tag, vp, mob] of [['desktop', { width: 1280, height: 900 }, false], 
   await p.waitForTimeout(6500);
   const w = await p.$('button:has-text("ENDELEA NDANI")'); if (w) { try { await w.click({ timeout: 1200 }); } catch (e) {} }
   await p.waitForTimeout(700);
-  await p.evaluate(`(${SEED.toString()})()`);
+  await p.evaluate(`(${seedFor(await skhRealViewer(p))})()`);
   await p.waitForTimeout(2500);
   await p.click('#inboxList [data-uid="xA"]');
   await p.waitForSelector('#chatMessages .ch-msg', { timeout: 12000 });
@@ -262,9 +278,14 @@ for (const [tag, vp, mob] of [['desktop', { width: 1280, height: 900 }, false], 
       if (shown) break;
     }
   }
+  // [MASTER L-10] on desktop the action row is revealed on hover — hover the message the way a mouse user does
+  if (!mob) { await p.hover(`#chatMessages [data-msgid="${mine}"] .chat-bubble`).catch(() => {}); await p.waitForTimeout(300); }
   const moreBtn = await p.locator(`#chatMessages [data-msgid="${mine}"] .ch-more-btn`).first();
   const hasMore = await moreBtn.count();
   if (hasMore) {
+    // the hover row of the LAST message opens below the visible end of the stream: scroll it into view first,
+    // as the browser does for a user who moves the mouse there
+    if (!mob) { await moreBtn.scrollIntoViewIfNeeded().catch(() => {}); await p.hover(`#chatMessages [data-msgid="${mine}"] .chat-bubble`).catch(() => {}); await moreBtn.scrollIntoViewIfNeeded().catch(() => {}); }
     await moreBtn.click({ force: true });
     await p.waitForTimeout(600);
     ok('kitufe ⋯ (bila gesture) → action sheet', await p.evaluate(() => {
