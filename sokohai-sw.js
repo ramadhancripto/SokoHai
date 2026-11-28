@@ -8,7 +8,7 @@
 //    so a deploy is picked up on the next load (no stale app);
 //  - a new version waits until the page asks (SKIP_WAITING) and old caches are deleted on activate.
 // ============================================================
-const VERSION = 'sokohai-r21-20261123-brand1';   // [BRAND 2026-11-23] new master icon set   // [SEO 2026-11-21] static public pages are not stored as the app shell
+const VERSION = 'sokohai-r22-20261128-mark1';   // [BRAND 2026-11-28] favicon.ico = official flat cart mark (cache refresh)   // [BRAND 2026-11-23] new master icon set   // [SEO 2026-11-21] static public pages are not stored as the app shell
 const CACHE = VERSION + '-static';
 const SHELL = ['./', './index.html', './offline.html', './sokohai-manifest.json', './assets/img/brand/sokohai-icon-192.png', './assets/img/brand/sokohai-icon-512.png', './favicon.ico'];
 const STATIC_RE = /\.(?:js|mjs|css|woff2?|ttf|png|jpe?g|webp|svg|gif|ico|json)$/i;

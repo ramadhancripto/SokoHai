@@ -70,7 +70,8 @@ console.log('    report: ' + JSON.stringify(rep));
 
 // ---- indexation
 ok(rep.source === 'emulator' && rep.publicListings === 9, 'only public listings become pages: 9 of ' + rep.rawListings + ' (draft, removed, hidden, archived, POS-only, unsafe id and a duplicate excluded)');
-const prodPages = files.filter(f => f.startsWith('bidhaa/')), svcPages = files.filter(f => f.startsWith('huduma/'));
+// [SEO 2026-11-28] bidhaa/index.html and huduma/index.html are the discovery hubs (tools/seo-landing.mjs), not listings
+const prodPages = files.filter(f => f.startsWith('bidhaa/') && f !== 'bidhaa/index.html'), svcPages = files.filter(f => f.startsWith('huduma/') && f !== 'huduma/index.html');
 ok(prodPages.length === 6 && svcPages.length === 3, 'product pages 6 + service pages 3');
 ok(!/Rasimu ya simu|lililoondolewa|lililofichwa|lililohifadhiwa|duka tu \(POS\)|Kitambulisho kibaya/.test(all), 'no page or link mentions a non-public listing');
 ok(prodPages.some(f => /^bidhaa\/samsung-galaxy-a15-128gb-sp[16]\/index\.html$/.test(f)) && !(prodPages.includes('bidhaa/samsung-galaxy-a15-128gb-sp1/index.html') && prodPages.includes('bidhaa/samsung-galaxy-a15-128gb-sp6/index.html')), 'descriptive URL /bidhaa/<slug>-<id>/ and duplicates collapse to one page');
@@ -160,16 +161,42 @@ ok(/<image:image><image:loc>https:\/\/res\.cloudinary\.com/.test(read('sitemap-l
 const robots = read('robots.txt');
 ok(/^Sitemap: https:\/\/sokohai\.com\/sitemap\.xml$/m.test(robots) && /^Allow: \/$/m.test(robots) && !/^Disallow: \/\s*$/m.test(robots), 'robots.txt: allows crawling, points at the sitemap index');
 
+// ---- [SEO 2026-11-28] discovery + information pages (tools/seo-landing.mjs)
+{
+  const L = ['bidhaa', 'huduma', 'usafiri', 'ulinzi', 'usimamizi-wa-biashara'];
+  const pages = Object.fromEntries(L.map(k => [k, read(k + '/index.html')]));
+  ok(L.every(k => new RegExp('<link rel="canonical" href="https://sokohai\\.com/' + k + '/">').test(pages[k]) && /<meta name="robots" content="index, follow/.test(pages[k])), 'five public pages, each with its own canonical URL and index, follow');
+  ok(/<title>Gundua Bidhaa \| SokoHai<\/title>/.test(pages.bidhaa) && /<title>Gundua Huduma \| Watoa Huduma SokoHai<\/title>/.test(pages.huduma) && /<title>Gundua Usafiri na Usafirishaji \| SokoHai<\/title>/.test(pages.usafiri)
+    && /<title>Ulinzi wa Wanunuzi na Wauzaji \| SokoHai<\/title>/.test(pages.ulinzi) && /<title>Usimamizi wa Biashara \| SokoHai Business Tools<\/title>/.test(pages['usimamizi-wa-biashara']), 'approved titles');
+  const titles = L.map(k => /<title>([^<]+)/.exec(pages[k])[1]), descs = L.map(k => /<meta name="description" content="([^"]+)/.exec(pages[k])[1]);
+  ok(new Set(titles).size === 5 && new Set(descs).size === 5, 'no duplicate titles or descriptions');
+  ok(/href="\/bidhaa\/samsung-galaxy-a15-128gb-sp[16]\/"/.test(pages.bidhaa) && /href="\/soko\/[a-z0-9-]+\/"/.test(pages.bidhaa), '/bidhaa/ lists real product listings and their categories');
+  ok((pages.huduma.match(/class="sp-card"/g) || []).length === 3, '/huduma/ lists the 3 real public services');
+  ok(!/fake|lorem|ipsum/i.test(L.map(k => pages[k]).join('')), 'no placeholder text');
+  ok(/si kila muuzaji amethibitishwa/i.test(pages.ulinzi) && /Haijawashwa<\/b>: SokoHai haishikilii pesa/.test(pages.ulinzi) && /Inayofanya kazi sasa/.test(pages.ulinzi) && /Inapatikana kwa sehemu/.test(pages.ulinzi) && /Awamu ya pili \(haijawashwa\)/.test(pages.ulinzi), '/ulinzi/ separates active, partial and Phase 2; no "all sellers verified" or active-escrow claim');
+  ok(!/escrow (imewashwa|inafanya kazi)|malipo yanalindwa|guaranteed|bank guarantee|insurance/i.test(L.map(k => pages[k]).join('')), 'no escrow, guarantee or insurance promise on any of the five pages');
+  const acts = [...new Set(L.flatMap(k => [...pages[k].matchAll(/href="\/\?fungua=([a-z-]+)" rel="nofollow"/g)].map(m => m[1])))].sort();
+  const known = ['bidhaa', 'bidhaa-zangu', 'dashibodi', 'huduma', 'huduma-zangu', 'ingia', 'jisajili', 'ongeza-bidhaa', 'ongeza-huduma', 'ongeza-usafiri', 'usafiri', 'usafiri-wangu', 'wasifu'];
+  ok(acts.length >= 10 && acts.every(a => known.includes(a)) && !/href="\/\?fungua=[^"]*"(?! rel="nofollow")/.test(all), 'app deep links use only the actions js/app/134-deep-links.js knows, all rel="nofollow" (' + acts.join(', ') + ')');
+  const navOk = html.filter(f => !f.startsWith('404')).every(f => { const h = read(f); return ['/bidhaa/', '/huduma/', '/usafiri/', '/ulinzi/', '/usimamizi-wa-biashara/'].every(u => h.includes('href="' + u + '"')); });
+  ok(navOk, 'every generated page links to the five destinations (header + footer navigation, no orphan pages)');
+  const pagesMap = read('sitemap-pages.xml');
+  ok(L.every(k => pagesMap.includes('<loc>https://sokohai.com/' + k + '/</loc>')) && !/fungua=/.test(pagesMap), 'the five pages are in sitemap-pages.xml; no app action URL');
+  ok(/rel="icon" href="\/favicon\.ico"/.test(pages.ulinzi) && /sokohai-mark-192\.png/.test(pages.ulinzi) && /og:image" content="https:\/\/sokohai\.com\/assets\/img\/brand\/sokohai-og-1200x630\.png"/.test(pages.ulinzi), 'official mark favicon + social image on public pages');
+  const lds = L.flatMap(k => [...pages[k].matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1])));
+  ok(lds.filter(o => o['@type'] === 'WebPage').length === 5 && lds.filter(o => o['@type'] === 'BreadcrumbList').length === 5 && !lds.some(o => /Rating|Review|Offer/.test(JSON.stringify(o))), 'JSON-LD: WebPage + BreadcrumbList on each page; no ratings, reviews or offers invented');
+}
+
 // ---- failure + offline modes still produce the static site
 const OFF = fs.mkdtempSync(path.join(os.tmpdir(), 'skh-seo-off-'));
 run(OFF, ['--offline']);
-ok(fs.existsSync(path.join(OFF, 'sitemap.xml')) && fs.existsSync(path.join(OFF, 'soko/index.html')) && !fs.existsSync(path.join(OFF, 'bidhaa')), 'offline / deploy-preview mode: static pages + sitemap, no listing data');
+ok(fs.existsSync(path.join(OFF, 'sitemap.xml')) && fs.existsSync(path.join(OFF, 'soko/index.html')) && fs.readdirSync(path.join(OFF, 'bidhaa')).join() === 'index.html', 'offline / deploy-preview mode: static pages + sitemap, no listing data (only the /bidhaa/ hub)');
 const FAIL = fs.mkdtempSync(path.join(os.tmpdir(), 'skh-seo-fail-'));
 const out = run(FAIL, [], { FIRESTORE_EMULATOR_HOST: '127.0.0.1:9' });
 ok(fs.existsSync(path.join(FAIL, 'sitemap.xml')) && JSON.parse(fs.readFileSync(path.join(FAIL, '.report.json'))).fetchError, 'non-production run (no Netlify CONTEXT): data source down -> static pages only, failure reported');
 const ctxPrev = fs.mkdtempSync(path.join(os.tmpdir(), 'skh-seo-prev-'));
 run(ctxPrev, [], { CONTEXT: 'deploy-preview', FIRESTORE_EMULATOR_HOST: '' });
-ok(!fs.existsSync(path.join(ctxPrev, 'bidhaa')) && fs.existsSync(path.join(ctxPrev, 'sitemap.xml')), 'Netlify deploy previews do not read production listing data');
+ok(fs.readdirSync(path.join(ctxPrev, 'bidhaa')).join() === 'index.html' && fs.existsSync(path.join(ctxPrev, 'sitemap.xml')), 'Netlify deploy previews do not read production listing data');
 
 // ---- [SEO-SAFETY] legacy listings with precise location data (separate emulator project: the counts above stay exact)
 const LEG = 'demo-sokohai-legacy', EMPTY = 'demo-sokohai-empty', DENIED = 'demo-sokohai-denied';
@@ -283,7 +310,7 @@ const rep6 = r6.status === 0 ? JSON.parse(fs.readFileSync(path.join(P6, '.report
 ok(r6.status === 0 && rep6.strict === true && rep6.publicListings === 9 && fs.existsSync(path.join(P6, 'sitemap-listings.xml')), 'production with healthy data: full build (9 public listings, listing sitemap)');
 const P7 = fs.mkdtempSync(path.join(os.tmpdir(), 'skh-seo-p7-'));
 let r7 = runStatus(P7, [], { CONTEXT: 'branch-deploy', FIRESTORE_EMULATOR_HOST: '' });
-ok(r7.status === 0 && fs.existsSync(path.join(P7, 'sitemap.xml')) && !fs.existsSync(path.join(P7, 'bidhaa')), 'branch deploys keep the documented static-only mode');
+ok(r7.status === 0 && fs.existsSync(path.join(P7, 'sitemap.xml')) && fs.readdirSync(path.join(P7, 'bidhaa')).join() === 'index.html', 'branch deploys keep the documented static-only mode (only the /bidhaa/ hub)');
 for (const d of [LOUT, P1, P2, P3, P4, P5, P6, P7]) fs.rmSync(d, { recursive: true, force: true });
 
 // ---- hosting rules

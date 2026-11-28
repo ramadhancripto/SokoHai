@@ -134,6 +134,21 @@
   from = "/mwongozo/*"
   to = "/404.html"
   status = 404
+# [SEO 2026-11-28] discovery / information pages (tools/seo-landing.mjs): unknown sub-paths are real 404s
+[[redirects]]
+  from = "/usafiri/*"
+  to = "/404.html"
+  status = 404
+
+[[redirects]]
+  from = "/ulinzi/*"
+  to = "/404.html"
+  status = 404
+
+[[redirects]]
+  from = "/usimamizi-wa-biashara/*"
+  to = "/404.html"
+  status = 404
 
 [[headers]]
   for = "/sitemap*.xml"

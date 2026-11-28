@@ -39,6 +39,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { GUIDES, PARTNERS_PAGE } from './seo-content.mjs';
+import { landingPages } from './seo-landing.mjs';   // [SEO 2026-11-28] /bidhaa/ /huduma/ /usafiri/ /ulinzi/ /usimamizi-wa-biashara/
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -81,7 +82,7 @@ function img(u, w) {
 const imagesOf = (d) => [...new Set([].concat(Array.isArray(d.images) ? d.images : [], d.image || [], d.imageUrl || []).map(x => typeof x === 'string' ? x : (x && x.url) || '').filter(u => /^https:\/\//.test(u)))].slice(0, 6);
 const catLabel = (id) => { try { return CAT.categoryLabel(id) || ''; } catch (e) { return ''; } };
 function write(rel, html) {
-  if (!/^(bidhaa|huduma|duka|soko|chapa|mwongozo)\/|^(404\.html|washirika\.html|robots\.txt|sitemap[a-z0-9-]*\.xml)$/.test(rel)) throw new Error('refusing to write ' + rel);
+  if (!/^(bidhaa|huduma|duka|soko|chapa|mwongozo|usafiri|ulinzi|usimamizi-wa-biashara)\/|^(404\.html|washirika\.html|robots\.txt|sitemap[a-z0-9-]*\.xml)$/.test(rel)) throw new Error('refusing to write ' + rel);
   const f = path.join(OUT, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, html); written.push(rel);
 }
 const written = [];
@@ -159,7 +160,10 @@ const PRIVATE_ATTR = PTP.PRIVATE_ATTR;
 const pathOf = (d) => d.collectionName === 'services' ? SP.service(d) : SP.product(d);
 
 // ------------------------------------------------------------------ page shell
-const NAV = [['/', 'Fungua SokoHai'], ['/soko/', 'Soko kwa kategoria'], ['/mwongozo/', 'Miongozo'], ['/about.html', 'Kuhusu'], ['/support.html', 'Msaada']];
+// [SEO 2026-11-28] one site structure on every public page (header + footer): the destinations Google may show as sitelinks
+const NAV = [['/bidhaa/', 'Bidhaa'], ['/huduma/', 'Huduma'], ['/usafiri/', 'Usafiri'], ['/ulinzi/', 'Ulinzi'], ['/usimamizi-wa-biashara/', 'Usimamizi wa Biashara'], ['/about.html', 'Kuhusu']];
+const FOOT_DISCOVER = [['/bidhaa/', 'Gundua Bidhaa'], ['/huduma/', 'Gundua Huduma'], ['/usafiri/', 'Usafiri na Usafirishaji'], ['/ulinzi/', 'Ulinzi wa Wanunuzi na Wauzaji'], ['/usimamizi-wa-biashara/', 'Usimamizi wa Biashara']];
+const FOOT_ACCOUNT = [['/?fungua=jisajili', 'Jisajili'], ['/?fungua=ingia', 'Ingia'], ['/?fungua=ongeza-bidhaa', 'Anza kutangaza bidhaa'], ['/?fungua=ongeza-huduma', 'Anza kutoa huduma'], ['/?fungua=ongeza-usafiri', 'Anza kutangaza usafiri']];
 const FOOT_INFO = [['/about.html', 'About SokoHai'], ['/support.html', 'Help Center'], ['/contact.html', 'Contact & legal requests'], ['/soko/', 'Soko kwa kategoria'], ['/mwongozo/', 'Miongozo ya kununua na kuuza'], ['/washirika.html', 'Washirika na viungo']];
 const FOOT_POL = [['/privacy.html', 'Privacy Policy'], ['/terms.html', 'Terms of Service'], ['/cookies.html', 'Cookies & device storage'], ['/refund-policy.html', 'Refunds, cancellations & disputes'], ['/seller-policy.html', 'Seller policy'], ['/community-guidelines.html', 'Community guidelines']];
 function shell({ path: p, title, description, h1, kicker, lead, body, crumbs, jsonld, ogImage, ogType, robots, lang }) {
@@ -167,7 +171,7 @@ function shell({ path: p, title, description, h1, kicker, lead, body, crumbs, js
   const ld = [].concat(jsonld || []);
   if (crumbs && crumbs.length) ld.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs.map((c, i) => Object.assign({ '@type': 'ListItem', position: i + 1, name: c[1] }, c[0] ? { item: abs(c[0]) } : {})) });
   const crumbHtml = crumbs && crumbs.length ? '<nav class="sp-crumbs" aria-label="Breadcrumb"><ol>' + crumbs.map((c, i) => '<li>' + (c[0] && i < crumbs.length - 1 ? '<a href="' + esc(c[0]) + '">' + esc(c[1]) + '</a>' : '<span aria-current="page">' + esc(c[1]) + '</span>') + '</li>').join('') + '</ol></nav>' : '';
-  const og = ogImage || abs('/assets/img/brand/sokohai-icon-maskable-512.png');
+  const og = ogImage || abs('/assets/img/brand/sokohai-og-1200x630.png');   // [BRAND 2026-11-28] official flat mark + wordmark
   return `<!doctype html>
 <html lang="${lang || 'sw'}">
 <head>
@@ -185,20 +189,20 @@ function shell({ path: p, title, description, h1, kicker, lead, body, crumbs, js
 <meta property="og:image" content="${esc(og)}">
 <meta property="og:locale" content="sw_TZ">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/assets/img/brand/sokohai-icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="/assets/img/brand/apple-touch-icon-180.png">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" type="image/png" sizes="48x48" href="/assets/img/brand/sokohai-mark-48.png"><link rel="icon" type="image/png" sizes="192x192" href="/assets/img/brand/sokohai-mark-192.png"><link rel="apple-touch-icon" sizes="180x180" href="/assets/img/brand/apple-touch-icon-180.png">
 <meta name="theme-color" content="#0F7A5C">
 <link rel="stylesheet" href="/fonts/inter.css">
 <link rel="stylesheet" href="/css/legal-pages.css?v=20261121legal1">
-<link rel="stylesheet" href="/css/seo-pages.css?v=20261121seo1">
+<link rel="stylesheet" href="/css/seo-pages.css?v=20261128seo2">
 ${ld.map(o => '<script type="application/ld+json">' + JSON.stringify(o).replace(/</g, '\\u003c') + '</script>').join('\n')}
 </head>
 <body>
 <a class="lp-skip" href="#main">Ruka hadi maudhui</a>
 <header class="lp-top"><div class="lp-top-in">
-  <a class="lp-brand" href="/soko/" aria-label="SokoHai — soko kwa kategoria"><img src="/assets/img/brand/sokohai-icon-192.png" alt="" width="40" height="40"><span class="lp-word"><b>Soko</b><b>Hai</b></span></a>
+  <a class="lp-brand" href="/" aria-label="SokoHai — ukurasa wa mwanzo"><img src="/assets/img/brand/sokohai-mark-96.png" alt="" width="40" height="40"><span class="lp-word"><b>Soko</b><b>Hai</b></span></a>
   <form class="sp-search" action="/" method="get" role="search"><label class="sp-vh" for="spq">Tafuta kwenye SokoHai</label><input id="spq" name="q" type="search" placeholder="Tafuta bidhaa, huduma…" maxlength="100"><button type="submit">Tafuta</button></form>
   <a class="lp-app" href="/">Fungua SokoHai</a>
-</div></header>
+</div><nav class="sp-nav" aria-label="SokoHai"><div class="sp-nav-in">${NAV.map(([h, t]) => '<a href="' + h + '"' + (h === p ? ' aria-current="page"' : '') + '>' + esc(t) + '</a>').join('')}<a class="sp-nav-acc" href="/?fungua=ingia" rel="nofollow">Ingia</a><a class="sp-nav-acc" href="/?fungua=jisajili" rel="nofollow">Jisajili</a></div></nav></header>
 <div class="lp-hero sp-hero"><div class="lp-hero-in">
   ${crumbHtml}
   ${kicker ? '<span class="lp-kicker">' + esc(kicker) + '</span>' : ''}
@@ -207,7 +211,9 @@ ${ld.map(o => '<script type="application/ld+json">' + JSON.stringify(o).replace(
 </div></div>
 <main id="main" class="sp-main">${body}</main>
 <footer class="lp-foot"><div class="lp-foot-in">
-  <div><b>SokoHai</b><small>Soko la mtandaoni la kununua, kuuza na kugundua · <a href="${ORIGIN}/">${esc(ORIGIN.replace(/^https?:\/\//, ''))}</a><br>Ukurasa huu umetengenezwa kutoka matangazo ya umma tarehe ${TODAY}.</small></div>
+  <div><b>SokoHai</b><small>A Trusted, Protected &amp; Inclusive Digital Marketplace · <a href="${ORIGIN}/">${esc(ORIGIN.replace(/^https?:\/\//, ''))}</a><br>Ukurasa huu umetengenezwa kutoka matangazo ya umma tarehe ${TODAY}.</small></div>
+  <div><b>Gundua</b><ul>${FOOT_DISCOVER.map(([h, t]) => '<li><a href="' + h + '">' + esc(t) + '</a></li>').join('')}</ul></div>
+  <div><b>Akaunti</b><ul>${FOOT_ACCOUNT.map(([h, t]) => '<li><a href="' + h + '" rel="nofollow">' + esc(t) + '</a></li>').join('')}</ul></div>
   <div><b>Information</b><ul>${FOOT_INFO.map(([h, t]) => '<li><a href="' + h + '">' + esc(t) + '</a></li>').join('')}</ul></div>
   <div><b>Policies</b><ul>${FOOT_POL.map(([h, t]) => '<li><a href="' + h + '">' + esc(t) + '</a></li>').join('')}</ul></div>
 </div></footer>
@@ -472,6 +478,12 @@ urls.push({ loc: abs('/mwongozo/'), lastmod: TODAY, group: 'pages' });
 write('washirika.html', shell({ path: '/washirika.html', title: PARTNERS_PAGE.title + ' | SokoHai', description: PARTNERS_PAGE.description, h1: PARTNERS_PAGE.title, kicker: 'Washirika', lead: esc(PARTNERS_PAGE.description),
   body: '<article class="sp-article">' + PARTNERS_PAGE.sections.map(([h, b]) => '<section class="sp-sec"><h2>' + esc(h) + '</h2>' + b + '</section>').join('') + '</article>' }));
 urls.push({ loc: abs('/washirika.html'), lastmod: TODAY, group: 'pages' });
+// [SEO 2026-11-28] public discovery + information pages (tools/seo-landing.mjs)
+const LANDING = landingPages({ esc, grid, itemListLd, abs, SP, listings, services, catEntries, catLabel, MIN_LIST, ts });
+for (const L of LANDING) {
+  write(L.path.slice(1) + 'index.html', shell({ path: L.path, title: L.title, description: L.description, h1: L.h1, kicker: L.kicker, lead: esc(L.lead), body: L.body, crumbs: L.crumbs, jsonld: L.jsonld }));
+  urls.push({ loc: abs(L.path), lastmod: TODAY, group: 'pages' });
+}
 // 404
 write('404.html', shell({ path: '/404.html', title: 'Ukurasa haukupatikana | SokoHai', description: 'Ukurasa huu haupo au tangazo limeondolewa.', h1: 'Ukurasa haukupatikana', kicker: '404', robots: 'noindex, follow',
   lead: 'Tangazo hili huenda limeuzwa, limeondolewa au kiungo kimekosewa.', body: '<p class="sp-cta"><a class="sp-btn" href="/">Fungua SokoHai</a><a class="sp-btn sp-btn--ghost" href="/soko/">Vinjari soko</a></p>' }));
@@ -504,7 +516,7 @@ write('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmln
 const robots = fs.readFileSync(path.join(ROOT, 'robots.txt'), 'utf8');
 write('robots.txt', robots);
 
-const report = { source, strict: STRICT, fetchError, rawListings: raw, publicListings: listings.length, sellers: sellers.size, categories: catEntries.length,
+const report = { landing: LANDING.map(L => L.path), source, strict: STRICT, fetchError, rawListings: raw, publicListings: listings.length, sellers: sellers.size, categories: catEntries.length,
   categoryRegions: sellersRegionPage.size, brands: brandEntries.length, guides: GUIDES.length, sitemapUrls: uniq.length, files: written.length, origin: ORIGIN, date: TODAY };
 console.log('[seo] ' + JSON.stringify(report));
 if (args.includes('--report')) fs.writeFileSync(arg('--report'), JSON.stringify(report, null, 2));

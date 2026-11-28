@@ -45,8 +45,8 @@ function ratio(a, b) {
     t('SEO: canonical ni absolute https',
         /<link rel="canonical"[^>]*href="https:\/\/[^"]+"/.test(head));
     t('SEO: favicon si data:, (brand mark)',
-        head.includes('<link rel="icon" href="/favicon.ico" sizes="48x48">') && fs.existsSync(path.join(ROOT, 'favicon.ico'))   // [BRAND 2026-11-23] master icon set
-        && head.includes('type="image/png" sizes="192x192" href="/assets/img/brand/sokohai-icon-192.png"') && fs.existsSync(path.join(ROOT, 'assets/img/brand/sokohai-icon-192.png')));
+        /<link rel="icon" href="\/favicon\.ico" sizes="[^"]*48x48">/.test(head) && head.includes('href="/assets/img/brand/sokohai-mark-48.png"') && fs.existsSync(path.join(ROOT, 'favicon.ico')) && fs.existsSync(path.join(ROOT, 'assets/img/brand/sokohai-mark-48.png'))   // [BRAND 2026-11-28] official flat mark: ICO 16/32/48 + PNG 48 (was: [BRAND 2026-11-23] glossy set)
+        && head.includes('type="image/png" sizes="192x192" href="/assets/img/brand/sokohai-mark-192.png"') && fs.existsSync(path.join(ROOT, 'assets/img/brand/sokohai-mark-192.png')));
     t('SEO: manifest imeunganishwa kwenye <head>',
         head.includes('<link rel="manifest" href="sokohai-manifest.json">'));
     t('SEO: theme-color ipo', head.includes('name="theme-color"'));

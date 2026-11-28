@@ -1,5 +1,5 @@
 <!-- 1. Top Row -->
-    <div class="top-nav-row">
+    <div class="top-nav-row" data-nosnippet><!-- [SEO 2026-11-28] app chrome: never quoted as the search snippet -->
         <div class="top-nav-left">
             <span class="menu-btn" onclick="openSidebarMenu()" data-skh-icon="menu" data-skh-size="19" data-i18n-aria="nav_menu_desc" data-i18n-title="nav_menu_desc" role="button" tabindex="0" aria-label="Menyu — akaunti na mipangilio" title="Menyu — akaunti na mipangilio"></span>
             <!-- SokoHai brand: one user-provided cart mark + exact product name. -->
@@ -66,7 +66,7 @@
     </div>
 
     <!-- Upau wa Location kwa juu — chujio la Mkoa (mikoa yote ya Tanzania) -->
-    <div id="locationFilterBar" style="display:flex; justify-content:space-between; align-items:center; gap:10px; background:#f1f5f9; border-bottom:1.5px solid #cbd5e1; padding:8px 15px; font-size: 13px; font-weight:800; color:var(--primary-dark);">
+    <div id="locationFilterBar" data-nosnippet style="display:flex; justify-content:space-between; align-items:center; gap:10px; background:#f1f5f9; border-bottom:1.5px solid #cbd5e1; padding:8px 15px; font-size: 13px; font-weight:800; color:var(--primary-dark);">
         <span id="userLocationStatus" onclick="window.requestUserLocation(true)" data-i18n="ui3_018" style="cursor:pointer; display:flex; align-items:center; gap:5px; color:var(--primary-blue); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; flex:1 1 auto;">Chagua eneo</span><!-- [LOCATION 2026-11-24] start with the neutral label: 84-location-fast replaces it only when it knows a place -->
         <div style="display:flex; align-items:center; gap:6px; flex:0 0 auto; justify-content:flex-end;">
             <select id="regionFilterSelect" aria-label="Chagua mkoa" onchange="window.filterByRegion(this.value)" style="padding:7px 8px; border-radius:999px; border:1.5px solid #cbd5e1; background:white; font-weight:800; font-size:12px; color:var(--primary-dark); outline:none; cursor:pointer;">
@@ -120,7 +120,7 @@
          chini ya mpaka wa kategoria (js/app/99-ads-marketplace.js). -->
 
     <!-- SEHEMU YA TABS ZA KUUZA BIDHAA (zilizofichwa kwa default ili kuzuia clutter) -->
-    <div class="market-modes-nav" id="marketModesNav" style="display:none;">
+    <div class="market-modes-nav" id="marketModesNav" data-nosnippet style="display:none;">
         <button class="mode-tab-btn active" data-skh-mode="all_modes" data-i18n="mode_all" onclick="setMarketMode('all_modes', this)" data-skh-icon="all" data-skh-size="15">Vyote</button>
         <button class="mode-tab-btn" data-skh-mode="free_market" data-i18n="mode_free_market" onclick="setMarketMode('free_market', this)" data-skh-icon="shop" data-skh-size="15">Soko Huru</button>
         <button class="mode-tab-btn" data-skh-mode="auction" data-i18n="mode_auction" onclick="setMarketMode('auction', this)" data-skh-icon="gavel" data-skh-size="15">Mnada (Live)</button>
@@ -130,7 +130,7 @@
     </div>
 
     <!-- SEHEMU YA TABS ZA HUDUMA -->
-    <div class="market-modes-nav" id="serviceModesNav" style="display:none; border-bottom: 2px solid var(--primary-blue);">
+    <div class="market-modes-nav" id="serviceModesNav" data-nosnippet style="display:none; border-bottom: 2px solid var(--primary-blue);">
         <button class="mode-tab-btn active" data-i18n="svc_all" onclick="setServiceSection('all', this)" data-skh-icon="wrench" data-skh-size="15">Huduma Zote</button>
         <button class="mode-tab-btn" data-i18n="svc_physical" onclick="setServiceSection('physical', this)" data-skh-icon="map" data-skh-size="15">Physical Services</button>
         <button class="mode-tab-btn" data-i18n="svc_online" onclick="setServiceSection('online', this)" data-skh-icon="globe" data-skh-size="15">Online Services</button>
@@ -139,7 +139,7 @@
     </div>
 
     <!-- SEHEMU YA TABS ZA USAFIRI -->
-    <div class="market-modes-nav" id="deliveryModesNav" style="display:none; border-bottom: 2px solid var(--terracotta);">
+    <div class="market-modes-nav" id="deliveryModesNav" data-nosnippet style="display:none; border-bottom: 2px solid var(--terracotta);">
         <button class="mode-tab-btn active" data-i18n="dlv_all" onclick="setDeliverySection('all', this)" data-skh-icon="all" data-skh-size="15">Zote</button>
         <button class="mode-tab-btn" data-i18n="dlv_passenger" onclick="setDeliverySection('Passenger', this)" data-skh-icon="user" data-skh-size="15">Watu (Ride)</button>
         <button class="mode-tab-btn" data-i18n="dlv_parcels" onclick="setDeliverySection('Product', this)" data-skh-icon="package" data-skh-size="15">Kawaida (Parcels)</button>
@@ -156,8 +156,11 @@
         <!-- [SEO 2026-11-22] Visible introduction (Home tab only). Google needs real text that says what SokoHai is;
              without it the snippet was taken from hidden checkout/payment dialogs (now data-nosnippet). -->
         <section class="skh-home-intro" id="skhHomeIntro" aria-labelledby="skhHomeIntroTitle">
-            <h1 id="skhHomeIntroTitle" data-i18n="home_intro_h1">Nunua, Uza na Gundua kwa Urahisi</h1>
-            <p data-i18n="home_intro_p">Pata bidhaa, huduma na usafiri. Ungana moja kwa moja na wauzaji na watoa huduma, linganisha chaguo na upate unachohitaji.</p>
-            <nav class="skh-home-intro-links" aria-label="SokoHai"><a href="/soko/" data-i18n="home_intro_browse">Vinjari Kategoria</a><a href="/" data-i18n="home_intro_products" onclick="if(window.updateApp){updateApp('bidhaa');return false;}">Gundua Bidhaa</a><a href="/" data-i18n="home_intro_services" onclick="if(window.updateApp){updateApp('services');return false;}">Gundua Huduma</a><a href="/" data-i18n="home_intro_transport" onclick="if(window.updateApp){updateApp('delivery');return false;}">Tafuta Usafiri</a><a href="/mwongozo/" data-i18n="home_intro_guides">Miongozo ya Ununuzi</a></nav>
+            <!-- [SEO 2026-11-28] approved explanatory heading + introduction; the links are real crawlable pages
+                 (/bidhaa/, /huduma/, /usafiri/, /ulinzi/, /usimamizi-wa-biashara/), inside the app they open the tab directly -->
+            <h1 id="skhHomeIntroTitle" data-i18n="home_intro_h1">SokoHai — Mfumo wa Soko, Ulinzi na Usimamizi wa Biashara</h1>
+            <p data-i18n="home_intro_p">SokoHai inaunganisha wanunuzi, wauzaji, watoa huduma na wasafirishaji katika mfumo mmoja wa kidijitali unaolenga kuimarisha ulinzi wa pande zote mbili, kupunguza utapeli mtandaoni na kurahisisha biashara za aina mbalimbali.</p>
+            <p data-i18n="home_intro_p2">Kupitia SokoHai, watumiaji wanaweza kugundua bidhaa, kutafuta huduma, kupata watoa huduma za usafiri na kusimamia shughuli zao za kibiashara. Mfumo unazingatia pia upatikanaji wa huduma katika mazingira yenye changamoto za muunganisho wa intaneti.</p>
+            <nav class="skh-home-intro-links" aria-label="SokoHai"><a href="/bidhaa/" data-i18n="home_intro_products" onclick="if(window.updateApp){updateApp('bidhaa');return false;}">Gundua Bidhaa</a><a href="/huduma/" data-i18n="home_intro_services" onclick="if(window.updateApp){updateApp('services');return false;}">Gundua Huduma</a><a href="/usafiri/" data-i18n="home_intro_transport" onclick="if(window.updateApp){updateApp('delivery');return false;}">Tafuta Usafiri</a><a href="/ulinzi/" data-i18n="home_intro_protect">Ulinzi wa Wanunuzi na Wauzaji</a><a href="/usimamizi-wa-biashara/" data-i18n="home_intro_bizmgmt">Usimamizi wa Biashara</a><a href="/soko/" data-i18n="home_intro_browse">Vinjari Kategoria</a><a href="/mwongozo/" data-i18n="home_intro_guides">Miongozo ya Ununuzi</a></nav>
         </section>
         

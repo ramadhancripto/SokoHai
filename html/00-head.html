@@ -21,29 +21,35 @@
          hufungua DNS+TLS mapema — hint pekee, haibadilishi tabia yoyote. -->
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-    <title>SokoHai | The Most Trusted Escrow Marketplace</title>
+    <title>SokoHai | A Trusted, Protected &amp; Inclusive Digital Marketplace</title>
     <!-- [SEO / PUBLIC LINKS] Meta za Google + viungo vya umma vya bidhaa.
          IDs hizi zinasasishwa na JS (window.skhUpdateSeoMeta) kila bidhaa ikifunguliwa. -->
-    <meta name="description" content="Buy and sell products, discover services, arrange transportation and manage your business with greater trust and transparency." id="skhMetaDescription">
+    <meta name="description" content="SokoHai ni mfumo wa soko la kidijitali unaolenga kulinda wanunuzi na wauzaji, kupunguza utapeli mtandaoni na kurahisisha biashara. Gundua bidhaa, huduma na usafiri, simamia shughuli zako za kibiashara na ungana na watoa huduma katika mazingira yanayozingatia usalama na uwazi." id="skhMetaDescription">
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
     <meta property="og:site_name" content="SokoHai">
-    <meta property="og:title" content="SokoHai | The Most Trusted Escrow Marketplace" id="skhOgTitle">
-    <meta property="og:description" content="Buy and sell products, discover services, arrange transportation and manage your business with greater trust and transparency." id="skhOgDescription">
+    <meta property="og:title" content="SokoHai | A Trusted, Protected &amp; Inclusive Digital Marketplace" id="skhOgTitle">
+    <meta property="og:description" content="SokoHai ni mfumo wa soko la kidijitali unaolenga kulinda wanunuzi na wauzaji, kupunguza utapeli mtandaoni na kurahisisha biashara. Gundua bidhaa, huduma na usafiri, simamia shughuli zako za kibiashara na ungana na watoa huduma katika mazingira yanayozingatia usalama na uwazi." id="skhOgDescription">
     <meta property="og:locale" content="sw_TZ">
     <meta property="og:locale:alternate" content="en_GB">
     <meta property="og:type" content="website">
     <meta property="og:url" id="skhOgUrl" content="https://sokohai.com/">
-    <meta property="og:image" id="skhOgImage" content="https://sokohai.com/assets/img/brand/sokohai-icon-maskable-512.png">
+    <!-- [BRAND 2026-11-28] owner decision: the flat teal cart mark is the search / social identity (glossy cart = app icon) -->
+    <meta property="og:image" id="skhOgImage" content="https://sokohai.com/assets/img/brand/sokohai-og-1200x630.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="SokoHai | The Most Trusted Escrow Marketplace" id="skhTwTitle">
-    <meta name="twitter:description" content="Buy and sell products, discover services, arrange transportation and manage your business with greater trust and transparency." id="skhTwDescription">
-    <meta property="og:image:alt" content="Nembo ya SokoHai">
-    <meta name="twitter:image:alt" content="Nembo ya SokoHai">
+    <meta name="twitter:title" content="SokoHai | A Trusted, Protected &amp; Inclusive Digital Marketplace" id="skhTwTitle">
+    <meta name="twitter:description" content="SokoHai ni mfumo wa soko la kidijitali unaolenga kulinda wanunuzi na wauzaji, kupunguza utapeli mtandaoni na kurahisisha biashara. Gundua bidhaa, huduma na usafiri, simamia shughuli zako za kibiashara na ungana na watoa huduma katika mazingira yanayozingatia usalama na uwazi." id="skhTwDescription">
+    <meta property="og:image:alt" content="SokoHai — A Trusted, Protected &amp; Inclusive Digital Marketplace">
+    <meta name="twitter:image:alt" content="SokoHai — A Trusted, Protected &amp; Inclusive Digital Marketplace">
     <link rel="canonical" id="skhCanonical" href="https://sokohai.com/">
-<!-- [BRAND 2026-11-23] master icon (assets/img/brand/): favicon.ico 16/32/48 + PNG 96/192 for browser tabs and Google results -->
-<link rel="icon" href="/favicon.ico" sizes="48x48">
-    <link rel="icon" type="image/png" sizes="96x96" href="/assets/img/brand/sokohai-icon-96.png">
-    <link rel="icon" type="image/png" sizes="192x192" href="/assets/img/brand/sokohai-icon-192.png">
+<!-- [BRAND 2026-11-28] Favicon for browser tabs and Google Search = the official flat SokoHai cart mark (#18A982, gold rim),
+     built by tools/build_brand_icons.py: favicon.ico 16/32/48 + square PNG 48/96/192 (multiples of 48 px, as Google asks).
+     The glossy cart (assets/img/brand/sokohai-icon-*) remains the APP icon: manifest + apple-touch-icon. -->
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+    <link rel="icon" type="image/png" sizes="48x48" href="/assets/img/brand/sokohai-mark-48.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="/assets/img/brand/sokohai-mark-96.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/assets/img/brand/sokohai-mark-192.png">
     <!-- [SEO/PWA 2026-11-08] Manifest ilikuwa ipo (sokohai-manifest.json) lakini
          HAIKUWA imeunganishwa kwenye <head> — kwa hiyo browser haikuiona kamwe. -->
     <link rel="manifest" href="sokohai-manifest.json">
@@ -62,16 +68,20 @@
           "@id": "https://sokohai.com/#organization",
           "name": "SokoHai",
           "url": "https://sokohai.com/",
-          "logo": "https://sokohai.com/assets/img/brand/sokohai-icon-512.png",
+          "logo": { "@type": "ImageObject", "url": "https://sokohai.com/assets/img/brand/sokohai-mark-512.png", "width": 512, "height": 512 },
+          "image": "https://sokohai.com/assets/img/brand/sokohai-og-1200x630.png",
           "alternateName": "Soko Hai",
-          "description": "SokoHai ni soko la mtandaoni la kununua na kuuza bidhaa, kugundua huduma, usafiri na biashara, na kuwasiliana na wauzaji na watoa huduma."
+          "slogan": "A Trusted, Protected & Inclusive Digital Marketplace",
+          "description": "SokoHai is a digital marketplace, business protection and business management platform connecting buyers, sellers, service providers and transport operators."
         },
         {
           "@type": "WebSite",
           "@id": "https://sokohai.com/#website",
           "url": "https://sokohai.com/",
           "name": "SokoHai",
-          "inLanguage": "sw",
+          "alternateName": "Soko Hai",
+          "description": "SokoHai ni mfumo wa soko la kidijitali, ulinzi wa biashara na usimamizi wa shughuli za kibiashara unaowaunganisha wanunuzi, wauzaji, watoa huduma na wasafirishaji.",
+          "inLanguage": ["sw", "en"],
           "publisher": { "@id": "https://sokohai.com/#organization" },
           "potentialAction": {
             "@type": "SearchAction",
