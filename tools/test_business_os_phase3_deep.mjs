@@ -154,6 +154,13 @@ const HARNESS = ({ mode, seed, callableMode }) => {
         return { data: canned[name2] || { ok: true } };
     };
     window.skh.callFunction = (name2, payload) => window.skh.wrapCallable(name2)(payload);
+    /* [C-13/L-08 2026-11-28] the app archives through skh.runTransaction (30-seller-products.js mpRemoveProducts):
+       minimal transaction over this same store (tx.get / tx.update / tx.set through the double's getDoc/updateDoc/setDoc) */
+    window.skh.runTransaction = async (dbx, fn) => fn({
+        get: (ref) => window.skh.getDoc(ref),
+        update: (ref, patch) => { window.__txq = (window.__txq || []).concat([() => window.skh.updateDoc(ref, patch)]); },
+        set: (ref, data, opt) => { window.__txq = (window.__txq || []).concat([() => window.skh.setDoc(ref, data, opt)]); }
+    }).then(async (r) => { const q = window.__txq || []; window.__txq = []; for (const w of q) await w(); return r; });
     window.skh.httpsCallable = () => (payload) => window.skh.wrapCallable('generic')(payload);
     window.skh.getFunctions = () => ({});
     window.skh.loadMarketSearchSignals = async () => [];
@@ -850,7 +857,8 @@ function pass_(b) { return b ? 'filters zote tatu zimepimwa' : 'sehemu ya filter
     await goTab(page, 'my_products');
     const r = await page.evaluate(async () => {
         window.__writes.length = 0;
-        const btn = Array.from(document.querySelectorAll('#dashWorkspace button')).find(b => /Weka Kumbukumbu/i.test(b.textContent || ''));
+        /* [C-13/L-08 2026-11-28] archive is now "Hamisha" (move to the Recycle Bin, data-mp-remove) in Bidhaa Zangu */
+        const btn = document.querySelector('#dashWorkspace [data-mp-remove]') || Array.from(document.querySelectorAll('#dashWorkspace button')).find(b => /Weka Kumbukumbu/i.test(b.textContent || ''));
         const clicked = !!btn;
         if (btn) btn.click(); else await window.skhSetProductPublication('p1', 'archived');
         await new Promise(x => setTimeout(x, 900));

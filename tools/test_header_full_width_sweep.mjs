@@ -15,7 +15,7 @@ try {
   await page.setViewportSize({width,height:900});
   const x=await page.evaluate(()=>{
    const rect=el=>{const r=el.getBoundingClientRect();return {l:r.left,r:r.right,t:r.top,b:r.bottom,w:r.width,h:r.height}};
-   const q=s=>document.querySelector(s), icons=[...document.querySelectorAll('.top-nav-icons .skh-icon-btn')];
+   const q=s=>document.querySelector(s), icons=[...document.querySelectorAll('.top-nav-icons .skh-icon-btn')].filter(el=>getComputedStyle(el).display!=='none'); /* [MASTER L-11] role-dependent buttons (#skhKaziBtn: dashboard, sellers only) are display:none for this visitor — measure the buttons that are shown */
    const controls=[q('.top-nav-left .menu-btn'),q('.top-nav-left .skh-brand'),q('#skhPostBtn'),...icons];
    const hits=controls.map(el=>{const r=el.getBoundingClientRect(), hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!hit&&(hit===el||el.contains(hit))});
    const badges=[...document.querySelectorAll('.top-nav-row .skh-count')].map(el=>({badge:rect(el),button:rect(el.closest('button'))}));

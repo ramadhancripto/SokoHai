@@ -18,8 +18,8 @@ function ok(name, cond, extra) {
 }
 
 const SEED = (uid, partner, partnerName, myName) => {
-  window.skh.currentUser = { uid, email: uid + '@example.test', displayName: myName };
-  window.skh.currentUserData = { displayName: myName, role: 'seller' };
+  if (!(window.skh.currentUser && window.skh.currentUser.uid === uid)) window.skh.currentUser = { uid, email: uid + '@example.test', displayName: myName };
+  window.skh.currentUserData = Object.assign({}, window.skh.currentUserData || {}, { displayName: myName, role: 'seller' });
   window.__authResolved = true;
   window.skh.chatCore = Object.assign(window.skh.chatCore || {}, {
     convId: 'c_' + uid, partnerUid: partner, partnerName,
@@ -30,8 +30,28 @@ const SEED = (uid, partner, partnerName, myName) => {
   const l = document.getElementById('chatListModal'); if (l) l.style.display = 'none';
 };
 
-async function boot(ctx, uid, partner, partnerName, myName) {
+/* [MASTER L-04 2026-11-27] The app now has a real backend (emulator) wherever this test runs, so the call engine
+   picks its Firestore transport (js/app/105-calls.js createTransportBase). A FAKE uid seeded into skh.currentUser
+   then has no auth token and every write to calls/{id} is refused by the rules — the engine correctly gives up.
+   When the Auth emulator is available each "device" is therefore a REAL signed-in user in its own browser context
+   and the call is signalled through Firestore + rules (the production path). Without emulators the old
+   single-context BroadcastChannel mode is kept. */
+const AUTH_EMU = process.env.FIREBASE_AUTH_EMULATOR_HOST || '';
+const REAL = !!AUTH_EMU;
+const PW = 'Siri-' + Date.now().toString(36) + '-9';
+async function realUser(tag) {
+  const email = tag + '-' + Date.now().toString(36) + '@example.test';
+  const r = await fetch(`http://${AUTH_EMU}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: PW, returnSecureToken: true }) });
+  const j = await r.json(); return { uid: j.localId, email };
+}
+async function boot(ctx, uid, partner, partnerName, myName, email) {
   const p = await ctx.newPage();
+  if (email) {
+    await p.goto(BASE, { waitUntil: 'domcontentloaded' });
+    await p.waitForFunction(() => window.skh && window.skh.__authResolved !== undefined && window.skh.signInWithEmailAndPassword, null, { timeout: 60000 }).catch(() => {});
+    await p.evaluate(async ([e, pw]) => { await window.skh.signInWithEmailAndPassword(window.skh.auth, e, pw); }, [email, PW]);
+    await p.waitForTimeout(1500);
+  }
   p.on('pageerror', e => console.log('[pageerror]', uid, e.message.slice(0, 140)));
   await p.goto(BASE, { waitUntil: 'domcontentloaded' });
   await p.waitForTimeout(6500);
@@ -62,10 +82,13 @@ const b = await chromium.launch({
   ]
 });
 const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, permissions: ['microphone', 'camera'] });
+const ctxB = REAL ? await b.newContext({ viewport: { width: 1280, height: 900 }, permissions: ['microphone', 'camera'] }) : ctx;
+const UA = REAL ? await realUser('calla') : { uid: 'userA' }, UB = REAL ? await realUser('callb') : { uid: 'userB' };
 
 console.log('\n[1] Vifaa viwili: A (mwigizaji) na B (mpokeaji)');
-const A = await boot(ctx, 'userA', 'userB', 'Duka la Kariakoo', 'Duka la Kariakoo');
-const B = await boot(ctx, 'userB', 'userA', 'Amina Mwikwabe', 'Amina Mwikwabe');
+const A = await boot(ctx, UA.uid, UB.uid, 'Duka la Kariakoo', 'Duka la Kariakoo', UA.email);
+const B = await boot(ctxB, UB.uid, UA.uid, 'Amina Mwikwabe', 'Amina Mwikwabe', UB.email);
+console.log('  transport: ' + (REAL ? 'firestore (real users, emulator rules)' : 'local BroadcastChannel'));
 
 await A.bringToFront();
 console.log('\n[2] A anapiga SIMU YA VIDEO');
@@ -188,7 +211,7 @@ ok('vitufe vya simu vinaingia kwenye skrini ya simu', ctrlFits && !ctrlFits.over
 await A.evaluate(() => window.skhCall.hangup('ended'));
 await A.waitForTimeout(800);
 
-await ctx.close();
+await ctx.close(); if (ctxB !== ctx) await ctxB.close();
 await b.close();
 console.log('\nCALLS (WebRTC): ' + pass + '/' + (pass + fail) + ' passed');
 process.exit(fail ? 1 : 0);

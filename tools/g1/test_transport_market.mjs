@@ -147,13 +147,18 @@ async function main() {
     eq(use.ok, false, 'revoked PK rejected');
   });
 
-  await test('C4 cancel rules: mteja + pre-pickup tu (REST)', async () => {
+  /* [C-04 2026-11-28] cancellation moved from a browser status write to the deliveryCancel callable (server checks the
+     customer and the pre-pickup states). The browser write is now refused for everyone; the callable is the path. */
+  await test('C4 cancel: browser status writes refused; deliveryCancel = customer + pre-pickup only', async () => {
     const CU = await idToken('tmcus2'), ST = await idToken('tmstr');
     await db.doc('ride_requests/tm4').set({ customerId: CU.uid, status: 'searching', fare: 500 });
     await db.doc('ride_requests/tm5').set({ customerId: CU.uid, status: 'picked_up', fare: 500, driverId: 'dx', currentCustodian: 'dx' });
-    eq(await restPatch(CU.token, 'ride_requests/tm4', { status: 'cancelled' }), 200, 'customer pre-pickup cancel ok');
-    eq(await restPatch(CU.token, 'ride_requests/tm5', { status: 'cancelled' }), 403, 'post-pickup cancel denied');
+    eq(await restPatch(CU.token, 'ride_requests/tm4', { status: 'cancelled' }), 403, 'browser cancel write refused (server path only)');
     eq(await restPatch(ST.token, 'ride_requests/tm4', { status: 'searching' }), 403, 'stranger denied');
+    const st = await call('deliveryCancel', 'tmstr', { rideId: 'tm4' }); eq(st.code, 'permission-denied', 'stranger cannot cancel');
+    const post = await call('deliveryCancel', CU.uid, { rideId: 'tm5' }); eq(post.code, 'failed-precondition', 'post-pickup cancel refused');
+    const okc = await call('deliveryCancel', CU.uid, { rideId: 'tm4' }); eq(okc.ok, true, 'customer pre-pickup cancel ok: ' + okc.message);
+    eq((await db.doc('ride_requests/tm4').get()).data().status, 'cancelled', 'cancelled by the server');
   });
 
   await test('C5 revoke: mtu wa nje hawezi kubatilisha tokeni', async () => {

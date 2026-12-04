@@ -117,8 +117,9 @@ await step('EMPTY: kurasa 4 zinaonyesha — / "Hakuna data" (hakuna namba za kub
   await setData('empty');
   for (const t of PAGES) {
     const r = await text(t);
-    ok(r.text.includes('—'), t + ': hakuna alama ya — kwa data isiyopo');
-    ok(/Hakuna data|Hakuna bidhaa|Hakuna wafanyakazi|Hakuna miamala|Hakuna madeni|Hakuna maoni|Hakuna rekodi/i.test(r.text), t + ': hakuna empty state ya maandishi');
+    ok(r.text.includes('—'), t + ': hakuna alama ya — kwa data isiyopo :: ' + r.text.slice(0, 500));
+    // [C-06 2026-11-28] the dashboard is now localized: in English the empty states read "No products loaded" etc.
+    ok(/Hakuna data|Hakuna bidhaa|Hakuna wafanyakazi|Hakuna miamala|Hakuna madeni|Hakuna maoni|Hakuna rekodi|No products loaded|No [a-z ]+ loaded|No data|No records/i.test(r.text), t + ': hakuna empty state ya maandishi :: ' + r.text.slice(0, 200));
     for (const f of FAKE) ok(!r.text.includes(f), t + ': namba ya kubuni imebaki → ' + f);
   }
 });
@@ -155,7 +156,8 @@ await step('DATA: matumizi/mapato/madeni yanahesabiwa kutoka shop_ledger', async
   ok(r.text.includes('NET PROFIT TZS 100,000'), 'NET PROFIT si 100,000');
   ok(r.text.includes('RECEIVABLES (MATEJA) TZS 20,000'), 'RECEIVABLES si 20,000');
   ok(/Kodi ya pango/.test(r.text) && /Umeme/.test(r.text), 'miamala halisi haipo kwenye journal');
-  ok(r.text.includes('General Ledger haijajengwa bado'), 'bango la GL limepotea');
+  // [C-06 2026-11-28] the Swahili UI now shows the localized banner (32-i18n.js KEYS8: "Daftari Kuu (General Ledger) bado halijajengwa")
+  ok(/General Ledger haijajengwa bado|Daftari Kuu \(General Ledger\) bado halijajengwa|General Ledger not built yet/.test(r.text), 'bango la GL limepotea');
 });
 
 await step('DATA: wafanyakazi/mishahara kutoka shop_staff', async () => {

@@ -73,6 +73,10 @@ async function openPage(isAdmin) {
     page.on('dialog', d => d.dismiss().catch(() => { }));
     await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.waitForFunction(() => !!window.skh && !!window.skhRenderBusinessOSShell, null, { timeout: 30000 });
+    /* [MASTER L-07 2026-11-27] wait for the app's own auth state to resolve first: when it resolved AFTER the stub,
+       onAuthStateChanged (signed out) reset skh.currentUser to null and "Bidhaa Zangu" correctly refused to render
+       for nobody — the "my_products (tupu)" flake (1 of 2-3 runs; probe: uid=null while the page said "Inapakia"). */
+    await page.waitForFunction(() => window.skh && window.skh.__authResolved === true, null, { timeout: 30000 }).catch(() => { });
     await page.evaluate(STUB, !!isAdmin);
     // Subiri boot ikamilike: sehemu ya app hufunga modal zote baada ya ~2s,
     // hivyo kubonyeza kabla ya hapo kunapima muda usio sahihi.

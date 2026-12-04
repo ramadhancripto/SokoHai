@@ -29,7 +29,10 @@ const tryLogin = (p, e, pw) => p.evaluate(async ([e, pw]) => { try { await windo
   await P.p.evaluate(() => { try { localStorage.removeItem('skh_reset_at'); unlockSystem(); closeWelcome(); } catch (e) {} });
   let neutral = '';
   await L.step('"Umesahau Nenosiri?" with an empty e-mail asks for the e-mail first (no request sent)', async () => {
+    // [MASTER L-01] since AUTH-UI 2026-11-21 the e-mail fields sit behind "Ingia kwa Barua Pepe" (js/08-auth-polish.js);
+    // open them the way a user does (same as test_auth_ui_browser's ensureEmail) before typing.
     await P.p.evaluate(() => { openAuthModal && openAuthModal(); document.getElementById('loginEmail').value = ''; });
+    if (!(await P.p.isVisible('#loginEmail'))) await P.p.click('[data-skh-auth-email]');
     const t = await msgAfterReset(P); L.assert(/Andika barua pepe/.test(t), t);
     L.assert((await codesFor(EMAIL)).length === 0, 'no code'); return t.slice(0, 60); });
   await L.step('existing account: neutral message + one reset code issued by Auth', async () => {
