@@ -76,13 +76,14 @@ import { skh } from './00-bootstrap.js';
         sec_searched_sub: ['What buyers are searching now', 'Wanunuzi wanatafuta nini sasa'],
         see_all:      ['SEE ALL', 'ONA ZOTE'],
         feed_title:   ['Marketplace', 'Soko la Mtandaoni'],
-        home_intro_h1: ['Buy, Sell & Discover with Confidence', 'Nunua, Uza na Gundua kwa Urahisi'],
-        home_intro_p:  ['Discover products, services and transportation. Connect with sellers and service providers, compare your options and find what you need.', 'Pata bidhaa, huduma na usafiri. Ungana moja kwa moja na wauzaji na watoa huduma, linganisha chaguo na upate unachohitaji.'],
-        home_intro_browse: ['Browse Categories', 'Vinjari Kategoria'],
-        home_intro_guides: ['Buying Guides', 'Miongozo ya Ununuzi'],
-        home_intro_products: ['Explore Products', 'Gundua Bidhaa'],
-        home_intro_services: ['Discover Services', 'Gundua Huduma'],
-        home_intro_transport: ['Find Transport', 'Tafuta Usafiri'],
+        home_intro_h1: ['Products, services and transport marketplace', 'Soko la bidhaa, huduma na usafiri'],   // [UI 2026-11-29] one short visible heading; the long intro moved out of the home UI
+        home_intro_protect: ['Protection', 'Ulinzi'],
+        home_intro_bizmgmt: ['Business Management', 'Usimamizi wa Biashara'],
+        home_intro_browse: ['Explore', 'Gundua'],
+        home_intro_guides: ['Guides', 'Miongozo'],
+        home_intro_products: ['Products', 'Bidhaa'],
+        home_intro_services: ['Services', 'Huduma'],
+        home_intro_transport: ['Transport', 'Usafiri'],
         loading_more: ['Loading more results...', 'Inatafuta matokeo zaidi...'],
 
         // --- Maelezo ya modes (setMarketMode modal) ---
@@ -1489,8 +1490,8 @@ import { skh } from './00-bootstrap.js';
         rate_it:              ['Rate this item', 'Toa Tathmini'],
         attach_product:       ['Product attached', 'Bidhaa imeambatishwa'],
         attach_remove:        ['Remove product', 'Ondoa bidhaa'],
-        meta_home_title:      ['SokoHai | The Most Trusted Escrow Marketplace', 'SokoHai | The Most Trusted Escrow Marketplace'],   // [SEO 2026-11-23] one brand title in both languages (owner's search appearance)
-        meta_home_desc:       ['Buy and sell products, discover services, arrange transportation and manage your business with greater trust and transparency.', 'Buy and sell products, discover services, arrange transportation and manage your business with greater trust and transparency.'],
+        meta_home_title:      ['SokoHai | A Trusted, Protected & Inclusive Digital Marketplace', 'SokoHai | A Trusted, Protected & Inclusive Digital Marketplace'],   // [SEO 2026-11-28] approved brand title, same in both languages
+        meta_home_desc:       ['SokoHai is a trusted and protected digital marketplace designed to protect buyers and sellers, reduce online fraud, simplify commerce and connect products, services and transport providers through a transparent business ecosystem.', 'SokoHai ni mfumo wa soko la kidijitali unaolenga kulinda wanunuzi na wauzaji, kupunguza utapeli mtandaoni na kurahisisha biashara. Gundua bidhaa, huduma na usafiri, simamia shughuli zako za kibiashara na ungana na watoa huduma katika mazingira yanayozingatia usalama na uwazi.'],   // [SEO 2026-11-28] approved descriptions (en, sw)
         meta_for_tsh:         [' for TSh ', ' kwa TSh '],
         meta_on_skh:          [' on SokoHai.', ' kwenye SokoHai.'],
 
@@ -1770,6 +1771,34 @@ import { skh } from './00-bootstrap.js';
         KEYS3.push(['card_per', 'per', 'kwa'], ['card_stock_low', 'Low stock', 'Stock ndogo'], ['card_in_stock', 'In stock', 'Inapatikana'],
             ['card_off_title', 'Price drop', 'Punguzo la bei'], ['card_actions_label', 'Product actions', 'Vitendo vya bidhaa'], ['card_open', 'Open', 'Fungua'],
             ['attach_removed', 'Product removed from the attachment', 'Bidhaa imeondolewa kwenye kiambatisho']);
+        // [MASTER 2026-11-27] notification preferences panel (DEF-016) and staff invitation card: same dictionary.
+        // [C-08 2026-11-28] smart-search "no results" panel (js/23-smart-search.js) — the 4 strings left by the live switch
+        KEYS3.push(['ss_none_for', 'No results for', 'Hakuna matokeo ya'], ['ss_tip_short', 'Try a different or shorter word', 'Jaribu neno tofauti au fupi'],
+            ['ss_tip_spell', 'Check the spelling', 'Angalia tahajia'], ['ss_tip_lang', 'Use a Kiswahili or English word (e.g. simu / phone)', 'Tumia neno la Kiswahili au Kiingereza (mf. simu / phone)']);
+        KEYS3.push(['np_title', 'Notification preferences', 'Mapendeleo ya taarifa'],
+            ['np_help', 'Choose the updates you want inside SokoHai. Order, payment and security updates are always on.', 'Chagua taarifa unazotaka kupokea ndani ya SokoHai. Taarifa za oda, malipo na usalama hazizimwi.'],
+            ['np_seller_new', 'New products from sellers I follow', 'Bidhaa mpya za wauzaji ninaowafuata'],
+            ['np_seller_drop', 'Price drops from sellers I follow', 'Bei kushuka kwa wauzaji ninaowafuata'],
+            ['np_seller_restock', 'Back in stock (sellers)', 'Bidhaa kurudi stoo (wauzaji)'],
+            ['np_seller_deals', 'Offers from sellers I follow', 'Ofa za wauzaji ninaowafuata'],
+            ['np_product_drop', 'Price drops on products I saved', 'Bei kushuka kwa bidhaa nilizohifadhi'],
+            ['np_product_restock', 'A product I saved is back in stock', 'Bidhaa niliyohifadhi imerudi stoo'],
+            ['np_chat_msg', 'New chat messages', 'Ujumbe mpya wa chat'],
+            ['np_chat_offer', 'New offers in chat', 'Ofa mpya kwenye chat'],
+            ['np_comment_new', 'New comments', 'Maoni mapya'],
+            ['np_comment_reply', 'Replies to my comments', 'Majibu kwa maoni yangu'],
+            ['np_saved', 'Saved.', 'Imehifadhiwa.'],
+            ['np_save_failed', 'Could not save. Try again.', 'Imeshindikana kuhifadhi. Jaribu tena.'],
+            ['si_title', 'Invite an employee with a code', 'ALIKA MFANYAKAZI KWA KODI'],
+            ['si_role', 'Position / Role', 'Nafasi / Role'],
+            ['si_create', 'Create invitation code', 'Tengeneza kodi ya mwaliko'],
+            ['si_help', 'Give this code to the employee. They enter it under "Shop employee". A code works once and expires.', 'Mpe mfanyakazi kodi hii. Ataiingiza kwenye "Mfanyakazi wa Duka". Kodi inatumika mara moja na inaisha muda wake.'],
+            ['si_none', 'No pending invitations.', 'Hakuna mwaliko unaosubiri.'],
+            ['si_revoke', 'Revoke', 'Batilisha'],
+            ['si_send_code', 'Send code', 'Tuma kodi'],
+            ['si_linked', 'Linked', 'Imeunganishwa'],
+            ['si_remove', 'Remove', 'Ondoa'],
+            ['si_account', 'Account', 'Akaunti']);
         KEYS3.forEach(function (e) { try { LMS.register(e[0], e[1], e[2], 'reviewed'); } catch (er) {} });
         // [I18N 2026-11-22] Product, service and edit forms: every Swahili label, help text, placeholder and option that
         // stayed Swahili in English mode (found by an English-mode scan of #sellerForm, #serviceForm, #editModal). Same
@@ -2012,6 +2041,7 @@ import { skh } from './00-bootstrap.js';
         // which then matched nothing. The clean form becomes the value and both forms stay known.
         try { if (typeof window.skhLangReword === 'function') ['sw', 'en'].forEach(function (lg) { Object.keys(LMS.dict[lg]).forEach(function (k) {
             var v = LMS.dict[lg][k]; if (typeof v !== 'string' || v.length < 3 || /[{}]/.test(v)) return;
+            if (/^meta_/.test(k)) return;   // [SEO 2026-11-28] search metadata is approved text: the word sweep made the title "A Trusted, Imelindwa & ..."
             var c = window.skhLangReword(lg, v), o = String(LMS.dict[lg === 'sw' ? 'en' : 'sw'][k] || ''); if (!c || c === v || c === o || (o && (c.indexOf(o) !== -1 || o.indexOf(c) !== -1))) return;
             LMS.dict[lg][k] = c; if (!LMS.phraseKey[c]) LMS.phraseKey[c] = k; if (!LMS.phraseKey[v]) LMS.phraseKey[v] = k; }); }); } catch (er) {}
         // [L10N 2026-11-23] Views built from strings at render time (counts, prices, a language-dependent sentence) do not

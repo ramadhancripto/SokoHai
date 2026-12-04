@@ -380,12 +380,14 @@
 
 /* ------------------------------------------------- 3. KADI NDANI YA CHAT --- */
 /* Ujumbe wenye kadi pekee: bubble isiwe fremu ya pili (kadi yenyewe ni fremu) */
-.ch-msg .chat-bubble:has(.ch-card),
-.ch-msg .chat-bubble:has(.ch-offer-msg),
-.ch-msg[data-mine="0"] .chat-bubble:has(.ch-card),
-.ch-msg[data-mine="1"] .chat-bubble:has(.ch-card),
-.ch-msg[data-mine="0"] .chat-bubble:has(.ch-offer-msg),
-.ch-msg[data-mine="1"] .chat-bubble:has(.ch-offer-msg) {
+/* [N-07] ID-bearing selectors so these stay above css/77's later blanket bubble
+   chrome (same double-frame defect class as css/47's nego/offer rules). */
+html body #chatModal #chatMessages .ch-msg .chat-bubble:has(.ch-card),
+html body #chatModal #chatMessages .ch-msg .chat-bubble:has(.ch-offer-msg),
+html body #chatModal #chatMessages .ch-msg[data-mine="0"] .chat-bubble:has(.ch-card),
+html body #chatModal #chatMessages .ch-msg[data-mine="1"] .chat-bubble:has(.ch-card),
+html body #chatModal #chatMessages .ch-msg[data-mine="0"] .chat-bubble:has(.ch-offer-msg),
+html body #chatModal #chatMessages .ch-msg[data-mine="1"] .chat-bubble:has(.ch-offer-msg) {
     background: transparent !important;
     border-color: transparent !important;
     box-shadow: none !important;

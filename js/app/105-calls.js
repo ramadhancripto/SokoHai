@@ -40,6 +40,12 @@
         busy: false,
         appliedRemote: 0,
         pendingRemote: [],
+        monitor: null,          // [RTC-NAT] shared media-truth monitor (104-ice-connect.js)
+        monitorState: 'new',
+        mediaVerified: false,
+        lastAnswerSdp: '',
+        lastOfferSdp: '',
+        lastRemoteOfferSdp: '',
         lobbyUnsub: null,
         lobbyBc: null,
         camFacing: 'user',
@@ -316,8 +322,84 @@
         }
     }
 
+    /* --------------------------------------------------- 5b. ICE + NAT */
+    // [RTC-NAT 2026-12-03] STUN/TURN come from the shared module
+    // js/app/104-ice-connect.js (window.skhRtc). Precedence:
+    //   window.SKH_ICE_CONFIG (generated from env by tools/gen_ice_env.mjs)
+    //   → window.SKH_ICE → <meta name="skh-ice"> → window.SKH_CALL_ICE → default.
+    // No credential is ever hardcoded in this file.
+    function rtcConfig() {
+        try { if (window.skhRtc && window.skhRtc.config) return window.skhRtc.config(); } catch (e) {}
+        return { iceServers: (window.SKH_CALL_ICE || DEFAULT_ICE) };
+    }
+    function mediaFailReason(info) {
+        var r = (info && info.reason) || '';
+        if (r === 'no-media') return 'Simu imeunganishwa lakini sauti/kamera haipiti — mtandao huu unahitaji TURN relay.';
+        if (r === 'ice-failed') return 'Muunganisho umeshindikana (NAT kali/firewall) — TURN relay inahitajika.';
+        return 'Simu imeshindikana — angalia mtandao (TURN inaweza kuhitajika).';
+    }
+
+    // Media-truth monitor: "connected" is only reported once RTP actually flows.
+    function attachMonitor(pc, role) {
+        if (!(window.skhRtc && window.skhRtc.createMonitor)) {
+            // Legacy fallback (pre-2026-12 behaviour) so a stale cached module
+            // can never leave calls without any state handling.
+            pc.onconnectionstatechange = function () {
+                var cs = pc.connectionState;
+                if (cs === 'connected') { setState('connected', 'Inaunganishwa'); startTimer(); }
+                else if (cs === 'failed') {
+                    setState('failed', 'Muunganisho umeshindikana');
+                    toast(mediaFailReason({ reason: 'ice-failed' }), 'error', 4200);
+                    setTimeout(function () { hangup('failed'); }, 1600);
+                } else if (cs === 'disconnected') { setState('connecting', 'Muunganisho unadhoofika…'); }
+            };
+            return null;
+        }
+        return window.skhRtc.createMonitor(pc, {
+            mode: 'recv',
+            onState: function (st, info) {
+                S.monitorState = st;
+                if (st === 'verifying-media') {
+                    setState('connecting', 'Inaangalia sauti/kamera…');
+                } else if (st === 'connected') {
+                    S.mediaVerified = true;
+                    setState('connected', 'Inaunganishwa');
+                    startTimer();
+                } else if (st === 'reconnecting') {
+                    if (S.state === 'connected') stopTimer();
+                    setState('connecting', 'Muunganisho unadhoofika…');
+                } else if (st === 'failed') {
+                    stopTimer();
+                    setState('failed', 'Muunganisho umeshindikana');
+                    toast(mediaFailReason(info), 'error', 4600);
+                    setTimeout(function () { hangup('failed'); }, 1600);
+                }
+            },
+            onRestart: function (attempt, reason) { return requestIceRestart(attempt, reason); }
+        });
+    }
+
+    // One ICE restart = a new offer through the SAME signalling doc (no new fields,
+    // so firestore.rules for `calls` needs no change). Only the caller initiates;
+    // the callee answers a re-offer (see the callee watcher below).
+    async function requestIceRestart(attempt, reason) {
+        if (!S.pc || !S.transport || !S.call) return false;
+        if (S.call.role !== 'caller') return false;
+        if (S.pc.signalingState !== 'stable') return false;
+        try {
+            if (typeof S.pc.restartIce === 'function') S.pc.restartIce();
+            var offer = await S.pc.createOffer({ iceRestart: true });
+            await S.pc.setLocalDescription(offer);
+            S.lastOfferSdp = offer.sdp || '';
+            var patch = { offer: { type: offer.type, sdp: offer.sdp } };
+            if (S.state === 'connected') patch.state = 'accepted';
+            await S.transport.update(patch);
+            return true;
+        } catch (e) { return false; }
+    }
+
     function makePC(callId, transport, role) {
-        var pc = new RTCPeerConnection({ iceServers: (window.SKH_CALL_ICE || DEFAULT_ICE) });
+        var pc = new RTCPeerConnection(rtcConfig());
         S.pc = pc;
         S.appliedRemote = 0;
 
@@ -352,19 +434,10 @@
             }
         };
 
-        pc.onconnectionstatechange = function () {
-            var cs = pc.connectionState;
-            if (cs === 'connected') {
-                setState('connected', 'Inaunganishwa');
-                startTimer();
-            } else if (cs === 'failed') {
-                setState('failed', 'Muunganisho umeshindikana');
-                toast('Simu imeshindikana — angalia mtandao (TURN inaweza kuhitajika).', 'error', 4200);
-                setTimeout(function () { hangup('failed'); }, 1600);
-            } else if (cs === 'disconnected') {
-                setState('connecting', 'Muunganisho unadhoofika…');
-            }
-        };
+        // [RTC-NAT 2026-12-03] connection state is owned by the shared monitor:
+        // 'connected' only after media is verified, ICE restart on failure,
+        // explicit 'failed' when nothing recovers.
+        S.monitor = attachMonitor(pc, role);
         return pc;
     }
 
@@ -417,6 +490,8 @@
         if (partnerUid === me()) { toast('Huwezi kupiga simu kwako mwenyewe.', 'error'); return; }
 
         var partnerName = core.partnerName || 'Mawasiliano';
+        // [RTC-NAT 2026-12-03] refresh short-lived TURN credentials if a config URL is set
+        try { if (window.skhRtc && window.skhRtc.ensureFresh) window.skhRtc.ensureFresh(); } catch (eIce) {}
         var callId = 'call_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
         var call = { id: callId, from: me(), to: partnerUid, fromName: myName(), toName: partnerName, kind: kind, role: 'caller' };
         S.call = call;
@@ -468,11 +543,16 @@
             if (!d || !S.pc) return;
             if (d.state === 'declined') { setState('declined', 'Amekataa simu'); setTimeout(function () { cleanup(); }, 1200); return; }
             if (d.state === 'ended' || d.state === 'failed') { setState('ended', 'Simu imekatika'); setTimeout(function () { cleanup(); }, 1000); return; }
-            if (d.answer && S.pc.signalingState === 'have-local-offer' && !S.gotAnswer) {
+            // [RTC-NAT 2026-12-03] Accept a first answer AND a re-answer produced by
+            // an ICE restart (same signalling fields, new SDP). Replays are ignored.
+            if (d.answer && (!window.skhRtc || !window.skhRtc.shouldApplyAnswer
+                ? (S.pc.signalingState === 'have-local-offer' && !S.gotAnswer && d.answer.sdp !== S.lastAnswerSdp)
+                : window.skhRtc.shouldApplyAnswer(S.pc.signalingState, S.lastAnswerSdp, d.answer))) {
                 S.gotAnswer = true;
+                S.lastAnswerSdp = d.answer.sdp || '';
                 try {
                     await S.pc.setRemoteDescription(new RTCSessionDescription(d.answer));
-                    setState('connecting', 'Inaunganisha…');
+                    if (S.state !== 'connected') setState('connecting', 'Inaunganisha…');
                 } catch (e) {}
             }
             applyRemoteCandidates(d.toCandidates || []);
@@ -501,6 +581,7 @@
 
     async function acceptIncoming() {
         if (!S.call || !S.pendingOffer) return;
+        try { if (window.skhRtc && window.skhRtc.ensureFresh) window.skhRtc.ensureFresh(); } catch (eIce) {}
         hideIncoming();
         S.accepted = true;
         if (S.incomingTimeout) clearTimeout(S.incomingTimeout);
@@ -525,6 +606,7 @@
         S.transport = S.incomingTransport || createTransport(S.call.id);
         var pc = makePC(S.call.id, S.transport, 'callee');
         await pc.setRemoteDescription(new RTCSessionDescription(S.pendingOffer));
+        S.lastRemoteOfferSdp = (S.pendingOffer && S.pendingOffer.sdp) || '';
         var answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
         try {
@@ -534,9 +616,23 @@
             });
         } catch (e) {}
 
-        S.unwatch = S.transport.watchCall(function (d) {
+        S.unwatch = S.transport.watchCall(async function (d) {
             if (!d) return;
             if (d.state === 'ended' || d.state === 'failed') { setState('ended', 'Simu imeisha'); setTimeout(function () { cleanup(); }, 900); return; }
+            // [RTC-NAT 2026-12-03] A re-offer arrives when the caller restarts ICE
+            // after a NAT/firewall failure. Answer it in place — no new call doc.
+            var fresh = d.offer && (!window.skhRtc || !window.skhRtc.shouldApplyReoffer
+                ? (S.pc && S.pc.signalingState === 'stable' && d.offer.sdp !== S.lastRemoteOfferSdp)
+                : window.skhRtc.shouldApplyReoffer(S.pc && S.pc.signalingState, S.lastRemoteOfferSdp, d.offer));
+            if (fresh && S.pc) {
+                S.lastRemoteOfferSdp = d.offer.sdp || '';
+                try {
+                    await S.pc.setRemoteDescription(new RTCSessionDescription(d.offer));
+                    var reAnswer = await S.pc.createAnswer();
+                    await S.pc.setLocalDescription(reAnswer);
+                    await S.transport.update({ answer: { type: reAnswer.type, sdp: reAnswer.sdp } });
+                } catch (e) {}
+            }
             applyRemoteCandidates(d.fromCandidates || []);
         });
     }
@@ -614,6 +710,7 @@
         hideIncoming();
         setTimeout(hideOverlay, 200);
         try { if (S.unwatch) S.unwatch(); } catch (e) {}
+        try { if (S.monitor) S.monitor.stop(); } catch (e0) {}
         try { if (S.pc) { S.pc.getSenders().forEach(function (s) { try { s.track && s.track.stop(); } catch (e) {} }); S.pc.close(); } } catch (e2) {}
         try { if (S.localStream) S.localStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e3) {}
         try { if (S.transport) S.transport.close(); } catch (e4) {}
@@ -625,6 +722,8 @@
         S.pc = null; S.localStream = null; S.remoteStream = null;
         S.call = null; S.transport = null; S.incomingTransport = null;
         S.pendingOffer = null; S.unwatch = null; S.appliedRemote = 0;
+        S.monitor = null; S.monitorState = 'new'; S.mediaVerified = false;
+        S.lastAnswerSdp = ''; S.lastOfferSdp = ''; S.lastRemoteOfferSdp = '';
         S.busy = false; S.state = 'idle'; S.accepted = false; S.gotAnswer = false;
     }
 
@@ -716,8 +815,25 @@
         hangup: hangup,
         accept: acceptIncoming,
         decline: declineIncoming,
-        state: function () { return { state: S.state, mode: S.mode, call: S.call }; }
+        state: function () { return { state: S.state, mode: S.mode, call: S.call }; },
+        // [RTC-NAT 2026-12-03] sanitised diagnostics for device testing and bug reports:
+        // never contains a TURN credential.
+        diagnostics: function () {
+            var desc = null;
+            try { if (window.skhRtc && window.skhRtc.describe) desc = window.skhRtc.describe(); } catch (e) {}
+            return {
+                state: S.state,
+                mode: S.mode,
+                mediaVerified: S.mediaVerified,
+                monitor: S.monitorState,
+                restarts: S.monitor ? S.monitor.restarts() : 0,
+                stats: S.monitor ? S.monitor.stats() : null,
+                rtc: desc
+            };
+        }
     };
+    // [RTC-NAT] convenience aliases used by the device-test checklist
+    window.skhRtcDiagnostics = function () { return window.skhCall.diagnostics(); };
     window.skhCallWatchLobby = watchLobby;
 
     var lobbyStarted = false;

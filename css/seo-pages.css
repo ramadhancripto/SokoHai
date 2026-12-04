@@ -74,3 +74,22 @@
 .sp-guides a b { display: block; color: var(--lp-navy); margin-bottom: 4px; } .sp-guides a span { color: var(--lp-muted); font-size: 14.5px; }
 .sp-article .sp-sec p, .sp-article .sp-sec li { max-width: 74ch; }
 @media print { .lp-top, .sp-search, .sp-cta { display: none; } }
+
+/* [SEO 2026-11-28] site navigation (same on every public page) + discovery / information pages (tools/seo-landing.mjs) */
+.sp-nav { border-top: 1px solid var(--lp-line); background: #fff; }
+.sp-nav-in { max-width: 1080px; margin: 0 auto; padding: 0 16px; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.sp-nav-in::-webkit-scrollbar { display: none; }
+.sp-nav a { flex: 0 0 auto; padding: 11px 10px; font-size: 14px; font-weight: 600; color: var(--lp-ink); text-decoration: none; border-bottom: 2.5px solid transparent; white-space: nowrap; }
+.sp-nav a:hover { color: var(--lp-green-d); }
+.sp-nav a[aria-current="page"] { color: var(--lp-green-d); border-bottom-color: var(--lp-green); }
+.sp-nav a.sp-nav-acc { color: var(--lp-blue); }
+.sp-nav a.sp-nav-acc:first-of-type { margin-left: auto; }
+.sp-points { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.sp-points li { border-left: 3px solid var(--lp-green); padding: 2px 0 2px 12px; max-width: 78ch; }
+.sp-points li b { display: block; color: var(--lp-navy); }
+.sp-points li span { color: var(--lp-ink); font-size: 15px; }
+.sp-status--part .sp-points li { border-left-color: #d9a400; }
+.sp-status--off .sp-points li { border-left-color: #94a3b8; }
+.sp-status--off h2::after { content: ''; }
+.sp-chip { border: 1px solid #c9ead9; background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 14px; }
+.sp-en p { color: var(--lp-muted); max-width: 78ch; }

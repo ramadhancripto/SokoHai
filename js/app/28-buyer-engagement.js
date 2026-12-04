@@ -175,6 +175,17 @@ import './128-personal-recycle.js';
         return skh.doc(skh.db, (p.collectionName || 'products'), p.id);
     }
 
+    /* [MASTER BUY-02 2026-11-27] The like/save RELATION doc (productLikes / savedProducts, owner-only by the rules) is
+       the source of truth. The product-level counters (likes/likeCount/savedCount) may only be written by the seller
+       (firestore.rules products: no buyer counter rule), so that update was always refused for buyers — and because it
+       sat in the same try as the relation write, the UI rolled back to "not saved/liked" although the relation doc
+       existed, and the next tap (setDoc on an existing doc = update) was refused too: the buyer could never undo.
+       The counter is now best-effort and cannot undo the buyer's own action. */
+    async function bumpProductCounter(p, patch) {
+        try { await skh.updateDoc(productRef(p), patch); }
+        catch (e) { console.info('[engage] product counter not updated (seller-only field):', e && (e.code || e.message)); }
+    }
+
     // ---------- LIKE ----------
     window.skhToggleLike = async function (p, btnEl) {
         if (!skh.requireAuth()) return;
@@ -189,11 +200,11 @@ import './128-personal-recycle.js';
             const relRef = skh.doc(skh.db, "productLikes", relId(skh.currentUser.uid, id));
             if (!wasLiked) {
                 await skh.setDoc(relRef, { userId: skh.currentUser.uid, productId: id, collectionName: p.collectionName || 'products', likedAt: now() });
-                await skh.updateDoc(productRef(p), { likes: skh.arrayUnion(skh.currentUser.uid), likeCount: skh.increment(1) });
+                await bumpProductCounter(p, { likes: skh.arrayUnion(skh.currentUser.uid), likeCount: skh.increment(1) });
                 logEvent('PRODUCT_LIKED', { productId: id, collectionName: p.collectionName, sellerId: p.userId || null });
             } else {
                 await skh.deleteDoc(relRef);
-                await skh.updateDoc(productRef(p), { likes: skh.arrayRemove(skh.currentUser.uid), likeCount: skh.increment(-1) });
+                await bumpProductCounter(p, { likes: skh.arrayRemove(skh.currentUser.uid), likeCount: skh.increment(-1) });
                 logEvent('PRODUCT_UNLIKED', { productId: id, collectionName: p.collectionName });
             }
         } catch (e) {
@@ -231,11 +242,11 @@ import './128-personal-recycle.js';
                     sellerName: ownerNameOf(p),
                     savedAt: now()
                 });
-                await skh.updateDoc(productRef(p), { savedCount: skh.increment(1) });
+                await bumpProductCounter(p, { savedCount: skh.increment(1) });
                 logEvent('PRODUCT_SAVED', { productId: id, collectionName: p.collectionName, sellerId: p.userId || null });
             } else {
                 await skh.deleteDoc(relRef);
-                await skh.updateDoc(productRef(p), { savedCount: skh.increment(-1) });
+                await bumpProductCounter(p, { savedCount: skh.increment(-1) });
                 logEvent('PRODUCT_UNSAVED', { productId: id, collectionName: p.collectionName });
             }
         } catch (e) {
@@ -487,6 +498,81 @@ import './128-personal-recycle.js';
         var p = window.skhGetNotifPrefs();
         return !!(p[group] && p[group][key]);
     };
+
+    /* [MASTER DEF-016 2026-11-27] PREFERENCE SCREEN. The preference engine above already existed and is honoured when
+     * notifications are sent (prefsForUser), but no screen could change it. This adds a compact panel to the existing
+     * "Taarifa Zako" page (same insertion pattern as the push panel in 126-push.js; no new page, no new engine).
+     * Source of truth: notificationPreferences/{uid} (owner-only write in firestore.rules). */
+    var PREF_LABELS = [
+        ['seller', 'newProducts', 'Bidhaa mpya za wauzaji ninaowafuata'],
+        ['seller', 'priceDrops', 'Bei kushuka kwa wauzaji ninaowafuata'],
+        ['seller', 'restock', 'Bidhaa kurudi stoo (wauzaji)'],
+        ['seller', 'deals', 'Ofa za wauzaji ninaowafuata'],
+        ['product', 'priceDrop', 'Bei kushuka kwa bidhaa nilizohifadhi'],
+        ['product', 'restock', 'Bidhaa niliyohifadhi imerudi stoo'],
+        ['chat', 'newMessage', 'Ujumbe mpya wa chat'],
+        ['chat', 'newOffer', 'Ofa mpya kwenye chat'],
+        ['comments', 'newComment', 'Maoni mapya'],
+        ['comments', 'reply', 'Majibu kwa maoni yangu']
+    ];
+    async function loadMyPrefs() {
+        if (!skh.currentUser) return window.skhGetNotifPrefs();
+        try {
+            var d = await skh.getDoc(skh.doc(skh.db, "notificationPreferences", skh.currentUser.uid));
+            if (snapExists(d)) {
+                prefsCache = mergePrefs(d.data());
+                try { skh.localStorage.setItem('sokohai_notif_prefs', JSON.stringify(prefsCache)); } catch (e) {}
+            }
+        } catch (e) {}
+        return window.skhGetNotifPrefs();
+    }
+    window.skhRenderNotifPrefsPanel = async function () {
+        var list = document.getElementById('notifList');
+        if (!list || !skh.currentUser) return;
+        var p = await loadMyPrefs();
+        var old = document.getElementById('skhNotifPrefsPanel'); if (old) old.remove();
+        var box = document.createElement('details');
+        box.id = 'skhNotifPrefsPanel';
+        box.style.cssText = 'border:1px solid #e2e8f0;border-radius:14px;padding:10px 12px;margin:0 0 12px;font-size:13px;color:#334155;background:#fff;';
+        var h = '<summary style="cursor:pointer;font-weight:800;color:#13231e;">Mapendeleo ya taarifa</summary>'
+            + '<p style="margin:6px 0 8px;color:#475569;">Chagua taarifa unazotaka kupokea ndani ya SokoHai. Taarifa za oda, malipo na usalama hazizimwi.</p>'
+            + '<div style="display:grid;grid-template-columns:1fr;gap:6px;">';
+        PREF_LABELS.forEach(function (r) {
+            var on = !!(p[r[0]] && p[r[0]][r[1]]);
+            h += '<label style="display:flex;gap:8px;align-items:center;min-height:32px;"><input type="checkbox" data-notif-pref="' + r[0] + '.' + r[1] + '"' + (on ? ' checked' : '') + '> ' + r[2] + '</label>';
+        });
+        h += '</div><p id="skhNotifPrefsMsg" role="status" style="margin:6px 0 0;color:#475569;"></p>';
+        box.innerHTML = h;
+        list.parentNode.insertBefore(box, list);
+        var msg = box.querySelector('#skhNotifPrefsMsg');
+        box.querySelectorAll('[data-notif-pref]').forEach(function (cb) {
+            cb.onchange = async function () {
+                var k = cb.getAttribute('data-notif-pref').split('.');
+                var next = window.skhGetNotifPrefs();
+                if (next[k[0]]) next[k[0]][k[1]] = !!cb.checked;
+                try { skh.localStorage.setItem('sokohai_notif_prefs', JSON.stringify(next)); } catch (e) {}
+                try {
+                    await skh.setDoc(skh.doc(skh.db, "notificationPreferences", skh.currentUser.uid), next, { merge: true });
+                    msg.style.color = '#0a6b4f'; msg.textContent = 'Imehifadhiwa.';
+                } catch (e) {
+                    cb.checked = !cb.checked;
+                    if (next[k[0]]) next[k[0]][k[1]] = !!cb.checked;
+                    msg.style.color = '#b91c1c'; msg.textContent = 'Imeshindikana kuhifadhi. Jaribu tena.';
+                }
+            };
+        });
+    };
+    (function () {
+        var orig = window.openNotifications;
+        if (typeof orig !== 'function' || orig.__skhNotifPrefs) return;
+        var wrapped = async function () {
+            var r = await orig.apply(this, arguments);
+            try { await window.skhRenderNotifPrefsPanel(); } catch (e) {}
+            return r;
+        };
+        wrapped.__skhNotifPrefs = true;
+        window.openNotifications = wrapped;
+    })();
 
     // ---------- NOTIFICATION ENGINE ----------
     function sendNotif(userId, title, body, type, meta) {
@@ -848,6 +934,19 @@ import './128-personal-recycle.js';
         var c=cfg[tab]; try{var items=buyerCache[tab]||await buyerQuery(c[0],c[1],80);buyerCache[tab]=items;box.innerHTML='<div class="byd-wrap">'+buyerTitle(c[2],c[3])+'<section class="byd-card" data-drc-bulk-scope>'+window.skhPersonalRecycle.toolbar()+(items.length?items.map(c[4]).join(''):buyerEmpty(tab==='requests'?'Bado huna ombi':tab==='negotiations'?'Bado huna majadiliano':'Bado huna usafirishaji','Shughuli zako zitaonekana hapa.'))+'</section></div>';}catch(e){box.innerHTML='<div class="byd-wrap">'+buyerError(e)+'</div>';}
     }
 
+    /* [MASTER BUY-01 2026-11-27] renderEngagement called relCard(), which was never defined: the Saved and Liked tabs of
+       My SokoHai failed with "relCard is not defined" as soon as the buyer had one saved/liked item (empty lists were
+       fine). Same row markup as the Recently Viewed tab; the row opens the product. */
+    function relCard(it, kind) {
+        it = it || {};
+        var pid = it.productId || it.id || '', col = it.collectionName || 'products';
+        var when = kind === 'saved' ? (it.savedAt || it.createdAt) : (it.likedAt || it.createdAt);
+        var price = Number(it.price || 0) > 0 ? ' · TSh ' + Number(it.price).toLocaleString() : '';
+        return '<article class="byd-row" onclick="window.openProduct(\'' + skh.skhJsEsc(pid) + '\',\'' + skh.skhJsEsc(col) + '\')">'
+            + '<img class="byd-thumb" src="' + buyerEsc(it.image || '') + '" onerror="this.style.visibility=\'hidden\'">'
+            + '<div class="byd-row-main"><b>' + buyerEsc(it.title || 'Item') + '</b><small>' + buyerEsc(it.sellerName || '') + buyerEsc(price) + ' · ' + buyerDate(when) + '</small></div>'
+            + '<span class="byd-pill">' + (kind === 'saved' ? 'Imehifadhiwa' : 'Umependa') + '</span></article>';
+    }
     async function renderEngagement(box,tab) {
         var cfg=tab==='saved'?['savedProducts','savedAt','Saved','Vitu ulivyohifadhi kwa baadaye.']:['productLikes','likedAt','Liked','Vitu ulivyopenda.'];
         try{var items=buyerCache[tab]||await buyerQuery(cfg[0],'userId',80);buyerCache[tab]=items;box.innerHTML='<div class="byd-wrap">'+buyerTitle(cfg[2],cfg[3])+'<section class="byd-card">'+(items.length?items.map(function(it){return relCard(it,tab==='saved'?'saved':'liked');}).join(''):buyerEmpty(tab==='saved'?'Hakuna vitu vilivyohifadhiwa':'Hakuna vitu ulivyopenda','Vitu utakavyoweka hapa vitaonekana hapa.'))+'</section></div>';}catch(e){box.innerHTML='<div class="byd-wrap">'+buyerError(e)+'</div>';}

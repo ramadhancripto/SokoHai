@@ -68,7 +68,9 @@ window.smartCartCalculate = function(){
     let shipping = method==='pickup' ? 0 : method==='express' ? 6000*sellers.length : 3000*sellers.length;
     const insurance = document.getElementById('smartInsurance')?.checked ? Math.round(productsTotal*0.01) : 0;
     const tax = 0;
-    const escrowFee = Math.round(productsTotal*0.015);
+    /* [M2-PRICE-1 2026-11-27] Owner decision A: the buyer pays NO escrow fee. The server charges order.amount (goods) only;
+     commission is taken from the seller by the server at release. Field kept (0) for existing readers. */
+    const escrowFee = 0;
     const discount = window.smartCartState.discount || 0;
     const grandTotal = Math.max(0, productsTotal + shipping + insurance + tax + escrowFee - discount);
     return { itemsCount:items.reduce((s,x)=>s+skh.smartCartQty(x),0), productsTotal, sellersCount:sellers.length, shipping, insurance, tax, escrowFee, discount, grandTotal };
@@ -786,7 +788,9 @@ window.openSellerLogisticsTools = async function(){
     const productsTotal = items.reduce((s,x)=>s + itemPrice(x)*itemQty(x), 0);
     const selected = window.smartCartState?.selectedCarrier || null;
     const shipping = selected ? Number(selected.price || 0) : 0;
-    const escrowFee = Math.round(productsTotal * 0.015);
+    /* [M2-PRICE-1 2026-11-27] Owner decision A: the buyer pays NO escrow fee. The server charges order.amount (goods) only;
+     commission is taken from the seller by the server at release. Field kept (0) for existing readers. */
+    const escrowFee = 0;
     const discount = Number(window.smartCartState?.discount || 0);
     const total = Math.max(0, productsTotal + shipping + escrowFee - discount);
     return { items, count:items.reduce((s,x)=>s+itemQty(x),0), productsTotal, shipping, escrowFee, discount, total, selected };

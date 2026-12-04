@@ -139,6 +139,27 @@ window.toggleNearMeFilter = function() {
     skh.loadMainFeed(skh.currentFeedCollection);
 };
 
+// [UI-STABILITY 2026-11-29] Chujio cha eneo (mkoa / karibu-nawe) ni LA NDANI:
+// renderFeedUI hulitumia skh.filterRegion na skh.filterNearMe bila kuuliza Firestore.
+// Kusababisha loadMainFeed hapa kulivunja feed kuwa kadi-fujo (skeleton) kila mabadiliko —
+// mtumiaji aliona ukurasa "unapakia upya" anapobadilisha chaguo la eneo, na mabadiliko
+// ya haraka haraka yalisababisha mfululizo wa flash. Tunachora upya data tayayo
+// iliyoko kwenye kumbukumbu; loadMainFeed ibaki kama mbadala pale hakuna data bado.
+skh.refilterFeedInPlace = function refilterFeedInPlace() {
+    try {
+        var grid = document.getElementById('mainFeed');
+        if (!grid || typeof skh.renderFeedUI !== 'function') return false;
+        var src = Array.isArray(skh._feedSourceItems) ? skh._feedSourceItems
+            : (Array.isArray(skh.cachedItems) ? skh.cachedItems : null);
+        if (!src) return false;
+        skh.renderFeedUI(src, grid);
+        if (skh._visibleFeedItems && typeof skh.renderMarketplaceSections === 'function') {
+            try { skh.renderMarketplaceSections(skh._visibleFeedItems); } catch (e) {}
+        }
+        return true;
+    } catch (e) { return false; }
+};
+
 // [MIKOA] Chujio la Location kwa kuchagua Mkoa (dropdown ya mikoa yote ya Tanzania)
 window.filterByRegion = function(region) {
     if (region === 'nearme') {
@@ -152,6 +173,7 @@ window.filterByRegion = function(region) {
         skh.filterNearMe = false;
         skh.filterRegion = region || "";
     }
+    if (skh.refilterFeedInPlace()) return;
     skh.loadMainFeed(skh.currentFeedCollection);
 };
 

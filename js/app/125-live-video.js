@@ -56,6 +56,32 @@ function iceConfig() {
 }
 const ICE_SERVERS = iceConfig();
 window.skhLiveIceConfig = iceConfig;
+/* [RTC-NAT 2026-12-03] Shared ICE layer (js/app/104-ice-connect.js). Computed per
+ * connection so env-generated TURN credentials injected after load still apply.
+ * Falls back to the local iceConfig() above if the shared module is unavailable. */
+function rtcCfg() {
+    try { if (window.skhRtc && window.skhRtc.config) return window.skhRtc.config(); } catch (e) {}
+    return { iceServers: iceConfig() };
+}
+/* Media-truth gate: 'live' is only reported once RTP actually moves. */
+function attachLiveMonitor(pc, mode, onLive, onRetry) {
+    if (window.skhRtc && window.skhRtc.createMonitor) {
+        return window.skhRtc.createMonitor(pc, {
+            mode: mode,
+            onState: (st) => {
+                if (st === 'connected') onLive();
+                else if (st === 'reconnecting') this.setStatus('connecting');
+                else if (st === 'failed') this.setStatus('failed');
+            },
+            onRestart: () => { try { return !!(onRetry && onRetry()); } catch (e) { return false; } }
+        });
+    }
+    pc.onconnectionstatechange = () => {
+        if (pc.connectionState === 'failed') this.setStatus('failed');
+        else if (pc.connectionState === 'connected') onLive();
+    };
+    return null;
+}
 
 /* ---------- signalling field sanitize (defence in depth; rules enforce ownership) ---------- */
 function cleanSdp(v) {
@@ -125,6 +151,7 @@ class MeshRtcProvider {
         const st = this.pcs.get(vid);
         if (!st) return;
         try { st.unsubDoc && st.unsubDoc(); } catch (e) {}
+        try { st.monitor && st.monitor.stop(); } catch (e) {}      // [RTC-NAT] no leaked timers
         try { st.pc.close(); } catch (e) {}
         this.pcs.delete(vid);
         this.pendingOffer.delete(vid);
@@ -142,14 +169,24 @@ class MeshRtcProvider {
     }
     async offerTo(vid) {
         if (this.pcs.has(vid)) return;
-        const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
-        const st = { pc, unsubDoc: null, appliedViewer: 0, answeredSdp: null, answering: false, pendingIce: [], offerSdp: null };
+        const pc = new RTCPeerConnection(rtcCfg());
+        const st = { pc, unsubDoc: null, appliedViewer: 0, answeredSdp: null, answering: false, pendingIce: [], offerSdp: null, monitor: null };
         this.pcs.set(vid, st);
         try { this.stream.getTracks().forEach(t => pc.addTrack(t, this.stream)); } catch (e) {}
         pc.onicecandidate = (e) => {
             if (e.candidate) skh.updateDoc(this.rtcDoc(vid), { hostCandidates: skh.arrayUnion({ candidate: e.candidate.candidate, sdpMid: e.candidate.sdpMid, sdpMLineIndex: e.candidate.sdpMLineIndex }) }).catch(() => {});
         };
-        pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') this.setStatus('failed'); };
+        const restartHost = async () => {
+            try {
+                if (typeof pc.restartIce === 'function') pc.restartIce();
+                const offer = await pc.createOffer({ iceRestart: true });
+                await pc.setLocalDescription(offer);
+                st.offerSdp = offer.sdp;
+                await skh.updateDoc(this.rtcDoc(vid), { offer: { type: offer.type, sdp: offer.sdp } });
+                return true;
+            } catch (e) { return false; }
+        };
+        st.monitor = attachLiveMonitor.call(this, pc, 'send', () => this.setStatus('live'), restartHost);
         try {
             const offer = await pc.createOffer();
             await pc.setLocalDescription(offer);
@@ -164,7 +201,8 @@ class MeshRtcProvider {
                 st.answering = true;
                 pc.setRemoteDescription(new RTCSessionDescription(ans)).then(() => {
                     st.answeredSdp = ans.sdp; st.answering = false; this.flushPending(st);
-                    this.setStatus('live');
+                    /* [RTC-NAT] 'live' is set by the monitor once media flows (or by the
+                     * legacy connectionState fallback above). */
                 }).catch(() => { st.answering = false; });
             }
             const cands = cleanCands(d.viewerCandidates);
@@ -187,27 +225,31 @@ class MeshRtcProvider {
         try { await skh.deleteDoc(ref); } catch (e) {}
         try { await skh.setDoc(ref, { viewerCandidates: [] }); }
         catch (e) { this.setStatus('error'); return; }
-        const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
-        const st = { pc, unsubDoc: null, appliedHost: 0, pendingIce: [], answered: false };
+        const pc = new RTCPeerConnection(rtcCfg());
+        const st = { pc, unsubDoc: null, appliedHost: 0, pendingIce: [], answered: false, answeredSdp: '', monitor: null, attach: null };
         this.pcs.set(uid, st);
         pc.ontrack = (e) => {
             const v = document.getElementById('lv7Remote');
             if (v && e.streams && e.streams[0]) { try { v.srcObject = e.streams[0]; v.play().catch(() => {}); } catch (err) {} }
-            this.setStatus('live');
+            st.attach = e.streams && e.streams[0] ? e.streams[0] : null;
+            /* [RTC-NAT] a track arriving is NOT "live": the monitor proves RTP first. */
+            if (!(window.skhRtc && window.skhRtc.createMonitor)) this.setStatus('live');
         };
         pc.onicecandidate = (e) => {
             if (e.candidate) skh.updateDoc(ref, { viewerCandidates: skh.arrayUnion({ candidate: e.candidate.candidate, sdpMid: e.candidate.sdpMid, sdpMLineIndex: e.candidate.sdpMLineIndex }) }).catch(() => {});
         };
-        pc.onconnectionstatechange = () => {
-            if (pc.connectionState === 'failed') this.setStatus('failed');
-            else if (pc.connectionState === 'connected') this.setStatus('live');
-        };
+        const restartViewer = () => { try { if (typeof pc.restartIce === 'function') { pc.restartIce(); return true; } } catch (e) {} return false; };
+        st.monitor = attachLiveMonitor.call(this, pc, 'recv', () => this.setStatus('live'), restartViewer);
         st.unsubDoc = skh.onSnapshot(ref, async (s) => {
             if (!s.exists()) return;
             const d = s.data() || {};
             const offer = cleanSdp(d.offer);
-            if (offer && !st.answered) {
+            /* [RTC-NAT 2026-12-03] accept the first offer AND a re-offer produced by the
+             * host's ICE restart; a replay of the same SDP is ignored. */
+            const isReoffer = !!offer && st.answered && offer.sdp !== st.answeredSdp && pc.signalingState === 'stable';
+            if (offer && (!st.answered || isReoffer)) {
                 st.answered = true;
+                st.answeredSdp = offer.sdp;
                 try {
                     await pc.setRemoteDescription(new RTCSessionDescription(offer));
                     const cands = cleanCands(d.hostCandidates);
@@ -269,7 +311,7 @@ class MeshRtcProvider {
         if (role === 'viewer') {
             const uid = me();
             const st = uid && this.pcs.get(uid);
-            if (st) { try { st.unsubDoc && st.unsubDoc(); } catch (e) {} try { st.pc.close(); } catch (e) {} try { clearTimeout(st.waitT); } catch (e) {} this.pcs.delete(uid); }
+            if (st) { try { st.unsubDoc && st.unsubDoc(); } catch (e) {} try { st.monitor && st.monitor.stop(); } catch (e) {} try { st.pc.close(); } catch (e) {} try { clearTimeout(st.waitT); } catch (e) {} this.pcs.delete(uid); }
             await this.subscribe();
         } else if (role === 'host') {
             // re-offer every viewer (ICE restart path: new offer on existing PC)
@@ -289,6 +331,7 @@ class MeshRtcProvider {
         this.pcs.forEach((st) => {
             try { st.unsubDoc && st.unsubDoc(); } catch (e) {}
             try { clearTimeout(st.waitT); } catch (e) {}
+            try { st.monitor && st.monitor.stop(); } catch (e) {}
             try { st.pc.close(); } catch (e) {}
         });
         this.pcs.clear(); this.pendingOffer.clear();

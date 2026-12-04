@@ -1138,9 +1138,9 @@ window.skhUpdateSeoMeta = function(p, type) {
         const t = String(type || 'products').toLowerCase();
         const typeLabel = t === 'services' ? 'Huduma' : t === 'drivers' || t === 'transport' || t === 'travel' ? 'Usafiri' : t === 'posts' || t === 'post' ? 'Taarifa' : 'Bidhaa';
         const _pT = (window.skhLocField ? window.skhLocField(p, 'title') : null) || (p && (p.title || p.name || p.itemTitle)) || (window.skhTF ? window.skhTF('card_product_def', typeLabel) : typeLabel);
-        const HOME_T = 'SokoHai | The Most Trusted Escrow Marketplace';
-        const HOME_D = 'Buy and sell products, discover services, arrange transportation and manage your business with greater trust and transparency.';
-        const HOME_IMG = 'https://sokohai.com/assets/img/brand/sokohai-icon-maskable-512.png';   // [BRAND 2026-11-23] master icon (social)   // [SEO 2026-11-22] home keeps the brand image (was cleared to '' after closing a product)
+        const HOME_T = 'SokoHai | A Trusted, Protected & Inclusive Digital Marketplace';   // [SEO 2026-11-28] approved title (no escrow claim: escrow is Phase 2)
+        const HOME_D = 'SokoHai ni mfumo wa soko la kidijitali unaolenga kulinda wanunuzi na wauzaji, kupunguza utapeli mtandaoni na kurahisisha biashara. Gundua bidhaa, huduma na usafiri, simamia shughuli zako za kibiashara na ungana na watoa huduma katika mazingira yanayozingatia usalama na uwazi.';
+        const HOME_IMG = 'https://sokohai.com/assets/img/brand/sokohai-og-1200x630.png';   // [BRAND 2026-11-28] official flat mark + wordmark (social)   // [SEO 2026-11-22] home keeps the brand image (was cleared to '' after closing a product)
         const t2 = p ? (_pT + ' — SokoHai') : (window.skhTF ? window.skhTF('meta_home_title', HOME_T) : HOME_T);
         document.title = t2;
         // [SEO 2026-11-21] no escrow promise: escrow / checkout are not switched on (system/launch)

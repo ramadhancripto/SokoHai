@@ -282,6 +282,25 @@ import { skh } from './00-bootstrap.js';
                     x.code +
                     ') â€” najaribu njia ya Firestore'
                 );
+
+                // [D-08] Caller-controlled gate: infra errors that are NOT proof the
+                // endpoint is missing (timeout / unreachable / ambiguous) must NOT
+                // fall back — the request may already have committed server-side.
+                if (typeof opts.canFallback === 'function') {
+                    var kinf = null;
+                    if (typeof skh.fnErrorKind === 'function') {
+                        try { kinf = skh.fnErrorKind(e); } catch (kErr) { kinf = null; }
+                    }
+                    if (kinf == null && e) kinf = e.kind || null;
+                    var allowFallback = false;
+                    try { allowFallback = !!opts.canFallback({ code: x.code, kind: kinf, isInfra: true }, e); } catch (cErr) { allowFallback = false; }
+                    if (!allowFallback) {
+                        if (typeof skhToast === 'function') {
+                            skhToast(x.userMessage, 'error', 4000);
+                        }
+                        return { ok: false, code: x.code, error: x.userMessage, kind: kinf };
+                    }
+                }
             }
         }
 

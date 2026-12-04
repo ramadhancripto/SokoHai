@@ -19,12 +19,16 @@
 
 /* ---------------------------------------------------------------- 1. BUBBLE */
 /* Ujumbe wenye kadi: bubble isiwe fremu ya pili (kadi yenyewe ni fremu). */
-html body #chatMessages .ch-msg .chat-bubble:has(.ch-nego-event),
-html body #chatMessages .ch-msg[data-mine="0"] .chat-bubble:has(.ch-nego-event),
-html body #chatMessages .ch-msg[data-mine="1"] .chat-bubble:has(.ch-nego-event),
-html body #chatMessages .ch-msg .chat-bubble:has(.ch-offer-msg),
-html body #chatMessages .ch-msg[data-mine="0"] .chat-bubble:has(.ch-offer-msg),
-html body #chatMessages .ch-msg[data-mine="1"] .chat-bubble:has(.ch-offer-msg) {
+/* [N-07] Selectors carry #chatModal so their specificity (ID 2) beats the
+   2026-11-19 blanket bubble chrome in css/77-chat-conversations.css (also ID 2,
+   but loaded later) which had re-introduced the second frame (bg +12px padding)
+   around card-bearing bubbles — regression caught by test_chat_nego_cards.mjs. */
+html body #chatModal #chatMessages .ch-msg .chat-bubble:has(.ch-nego-event),
+html body #chatModal #chatMessages .ch-msg[data-mine="0"] .chat-bubble:has(.ch-nego-event),
+html body #chatModal #chatMessages .ch-msg[data-mine="1"] .chat-bubble:has(.ch-nego-event),
+html body #chatModal #chatMessages .ch-msg .chat-bubble:has(.ch-offer-msg),
+html body #chatModal #chatMessages .ch-msg[data-mine="0"] .chat-bubble:has(.ch-offer-msg),
+html body #chatModal #chatMessages .ch-msg[data-mine="1"] .chat-bubble:has(.ch-offer-msg) {
     background: transparent !important;
     border-color: transparent !important;
     box-shadow: none !important;

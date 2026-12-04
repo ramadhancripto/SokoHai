@@ -79,7 +79,14 @@ import '../../shared/location-core.js';
     }
 
     function refreshFeedIfNeeded() {
-        try { var s = skh(); if (s.filterNearMe && typeof s.loadMainFeed === 'function') s.loadMainFeed(s.currentFeedCollection); } catch (e) {}
+        // [UI-STABILITY 2026-11-29] karibu-nawe ni kichujio cha ndani — chorwa upya
+        // bila kupasua feed kwa skeleton (loadMainFeed). Mbadala: loadMainFeed.
+        try {
+            var s = skh();
+            if (!s.filterNearMe) return;
+            if (typeof s.refilterFeedInPlace === 'function' && s.refilterFeedInPlace()) return;
+            if (typeof s.loadMainFeed === 'function') s.loadMainFeed(s.currentFeedCollection);
+        } catch (e) {}
     }
 
     function reverseGeocode(lat, lon, cb) {

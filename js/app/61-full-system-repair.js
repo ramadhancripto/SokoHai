@@ -155,7 +155,13 @@ console.log('[61-full-repair] loading — P0-P4 stabilization...');
 
   // Search debounce — ensure real search with debounce
   function patchSearch() {
-    if (typeof window.handleSearch === 'function' && !window.handleSearch._patched61) {
+    /* [UI-STABILITY 2026-11-29] Idokezo LA KWANZA lilikuwa linawekwa kwenye kazi ya
+       window.handleSearch — moduli nyingine (20-search-chat) hufunika tena na kuondoa
+       alama hiyo, hivyo patch ya pili (setTimeout 1000) ilifungua KIPIMO KIPYA na
+       kuisha na washirika WAWILI wa reload kila utafutaji (loadMainFeed 2× kwa sesha).
+       Sasa ni ishara moja ya kidunia: mara moja kwa session. */
+    if (window.__skhSearchDebounced61) return;
+    if (typeof window.handleSearch === 'function') {
       const orig = window.handleSearch;
       let timeout = null;
       window.handleSearch = function debouncedSearch(val) {
@@ -163,12 +169,26 @@ console.log('[61-full-repair] loading — P0-P4 stabilization...');
         clearTimeout(timeout);
         timeout = setTimeout(() => {
           skh.searchQuery = v;
+          /* [UI-STABILITY 2026-11-29] Tumechukua jukumu la kupakia upya (na marekodi/
+             kikomo) kutoka kwenye kipindi kilichoghairiwa hapa chini — sesha MOJA ya
+             utafutaji = pakia upya MOJA. */
+          skh.currentLimit = 20;
+          if (skh.searchQuery && typeof skh.recordMarketSearch === 'function') {
+            try { skh.recordMarketSearch(skh.searchQuery, 'home'); } catch (eIntel) {}
+          }
           skh.loadMainFeed(skh.currentFeedCollection || 'all');
         }, 300);
         // Also call original for compatibility
-        try { return orig.apply(this, arguments); } catch(e){}
+        try {
+          const r = orig.apply(this, arguments);
+          /* Omba la asili (au fallback ya 600ms) lishapanga pakia upya lingine kwa
+             swali lile lile — lighairiwa ili tusipakie mara mbili kwa sesha moja. */
+          clearTimeout(skh.searchTimeout);
+          return r;
+        } catch(e){}
       };
       window.handleSearch._patched61 = true;
+      window.__skhSearchDebounced61 = true;
     }
   }
   patchSearch();

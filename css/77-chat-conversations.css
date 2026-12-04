@@ -27,7 +27,20 @@ html body #chatListModal .ch-tab.active { background: #18a982 !important; border
 html body #chatModal #chatBody,
 html body #chatModal #chatMainSurface { min-width: 0; min-height: 0; }
 html body #chatModal #chatMessages {
-    background: #f3f6f8 !important;
+    /* [N-07 / MANDHARI FIX] The warm chat theme (#EFE7DD + soft spots) is the
+       documented invariant — css/44-chat-compact.css + js/app/90-chat-fixes.js
+       both enforce it and tools/test_chat_background.mjs locks the contract.
+       The 2026-11-19 conversation polish (ddacd20) reset this higher-specificity
+       !important rule to the cool #f3f6f8, silently reverting the fix (background
+       shorthand also cleared background-image → 'none'). Keep the warm theme here
+       so the highest-specificity rule agrees with the design contract. */
+    background-color: #EFE7DD !important;
+    background-image:
+        radial-gradient(circle at 25% 12%, rgba(18, 104, 168, .06) 0, transparent 42%),
+        radial-gradient(circle at 82% 78%, rgba(24, 169, 130, .07) 0, transparent 46%),
+        linear-gradient(180deg, #F0E9DF 0%, #E9E0D6 100%) !important;
+    background-repeat: no-repeat !important;
+    background-size: 100% 100%, 100% 100%, 100% 100% !important;
     overflow-x: hidden; overscroll-behavior: contain;
     padding: 16px clamp(10px, 2vw, 24px) !important;
 }

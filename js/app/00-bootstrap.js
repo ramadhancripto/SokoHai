@@ -257,6 +257,9 @@ function fnErrorText(e) {
    Only unreachable / missing / busy trip the circuit breaker; an HTTP 500 / 'internal' from the server does not. */
 function fnErrorKind(e) {
     if (!e) return 'server';
+    // [D-08] Kind aliyowekwa na kaboni (syntheticDown) inaongoza: cooldown ya
+    // 404 iliyothibitishwa lazima ibaki 'missing' ili fallback salifu iendelee.
+    if (e.kind === 'missing' || e.kind === 'unreachable' || e.kind === 'busy' || e.kind === 'server') return e.kind;
     var code = fnErrorCode(e).replace(/^functions\//, '');
     var msg = String(e.message || '').trim();
     var d = e.details;
@@ -374,20 +377,24 @@ skh.wrapCallable = function (name) {
     skh._fnMissing = skh._fnMissing || {};
     // A failure in one endpoint must not block unrelated operations (e.g. stock).
     skh._fnDownSinceByName = skh._fnDownSinceByName || {};
-    function syntheticDown() {
+    function syntheticDown(kind) {
         var e = new Error('Cloud Functions hazipatikani kwa muda huu (server haijatumwa au mtandao umekatika).');
         e.code = 'functions/unavailable';
+        // [D-08] 'missing' = 404 iliyothibitishwa kabla (endpoint HAIPO — server
+        // haijatekeleza kitendo chochote => fallback ya moja kwa mwa ni salifu).
+        // 'unreachable' = hitilafu ya muda/njia (ambigu — HAIJARUDIWI).
+        if (kind) e.kind = kind;
         return normalizeFnCallError(name, e);
     }
     function wrapped(data, opts) {
         // Function hii imeshathibitika HAIPO -> usiijaribu tena kwa dakika 10.
         var missAt = skh._fnMissing[name];
         if (missAt && (Date.now() - missAt) < FN_MISSING_COOLDOWN_MS) {
-            return Promise.reject(syntheticDown());
+            return Promise.reject(syntheticDown('missing'));
         }
         var downAt = skh._fnDownSinceByName[name];
         if (downAt && (Date.now() - downAt) < FN_COOLDOWN_MS) {
-            return Promise.reject(syntheticDown());
+            return Promise.reject(syntheticDown('unreachable'));
         }
         return Promise.resolve()
             .then(function () { return raw(data, opts); })

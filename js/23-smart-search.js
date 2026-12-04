@@ -369,7 +369,11 @@
 
     window.skhSearchClose = function () {
         var el = $('skhSmartSearch');
-        if (el) el.classList.remove('open');
+        if (el) { el.classList.remove('open'); el.style.top = ''; }  // [UI-STABILITY 2026-11-29] rudisha nafasi ya kawaida
+        /* [UI-STABILITY 2026-11-29] Simamisha kipimo cha input kilichosubiri — bila hivi,
+           karibio la kisha (Enter / nje ya panel) lilibakiwa na timer ya 180ms ikafungua
+           panel upya baada ya kufungwa ("panel haifungwi / inarudi"). */
+        try { clearTimeout(timer); } catch (eTimer) {}
         document.body.classList.remove('skh-ss-open');
     };
     document.addEventListener('click', function (e) {
@@ -409,6 +413,20 @@
         q = String(q || '').trim();
         el.classList.add('open');
         document.body.classList.add('skh-ss-open');
+        /* [UI-STABILITY 2026-11-29] Onyesha chini ya Upau wa Eneo, si juu yake.
+           Panel ilikuwa inafunika #locationFilterBar (mto wa utafutaji uko mara moja
+           juu yake), hivyo mibofyo kwenye chaguo la eneo/region ilikuwa inaangukia
+           kwenye panel — "kitufe hakifanyi kazi / hulazimika kubonyeza mara mbili". */
+        try {
+            var bar = document.getElementById('locationFilterBar');
+            var wrapEl = document.querySelector('.search-wrap');
+            if (bar && wrapEl && bar.offsetParent !== null) {
+                var topPx = bar.getBoundingClientRect().bottom - wrapEl.getBoundingClientRect().top + 8;
+                el.style.top = Math.max(8, Math.round(topPx)) + 'px';
+            } else {
+                el.style.top = '';
+            }
+        } catch (ePos) {}
 
         /* ---- Hali tupu: recent + trending (§6, §7) ---- */
         if (q.length < 2) {
@@ -494,11 +512,11 @@
             var fresh = recentlyAdded(4);
             body = '<div class="skh-ss-none" data-skh-noresult="1">' +
                    '<div class="skh-ss-none-ic">' + ico('search', 22) + '</div>' +
-                   '<b>Hakuna matokeo ya "' + esc(q) + '"</b>' +
+                   '<b>' + T('ss_none_for', 'Hakuna matokeo ya') + ' "' + esc(q) + '"</b>' +   /* [C-08 2026-11-28] translated */
                    (fix ? '<p class="skh-ss-dym">Je, ulimaanisha <button type="button" data-skh-fix="1" onclick="window.skhSearchUse(\'' + jsq(fix) + '\')">' + esc(fix) + '</button>?</p>' : '') +
                    (anyFilter ? '<p><button type="button" class="skh-ss-chip" onclick="window.skhSearchResetFilters()">Ondoa vichujio</button></p>' : '') +
-                   '<ul><li>Jaribu neno tofauti au fupi</li><li>Angalia tahajia</li>' +
-                   '<li>Tumia neno la Kiswahili au Kiingereza (mf. simu / phone)</li></ul>' +
+                   '<ul><li>' + T('ss_tip_short', 'Jaribu neno tofauti au fupi') + '</li><li>' + T('ss_tip_spell', 'Angalia tahajia') + '</li>' +
+                   '<li>' + T('ss_tip_lang', 'Tumia neno la Kiswahili au Kiingereza (mf. simu / phone)') + '</li></ul>' +
                    (rel.length ? '<div class="skh-ss-chips">' + rel.map(function (t) { return '<button type="button" class="skh-ss-chip" onclick="window.skhSearchUse(\'' + jsq(t) + '\')">' + esc(t) + '</button>'; }).join('') + '</div>' : '') +
                    '<div class="skh-ss-chips">' +
                    '<button type="button" class="skh-ss-chip" onclick="window.skhImageSearch()">' + ico('camera', 13) + ' Tafuta kwa picha</button>' +
@@ -750,7 +768,13 @@
         input.addEventListener('input', function () {
             clearTimeout(timer);
             var v = input.value;
-            timer = setTimeout(function () { render(v); }, 180);       // §5 debounce
+            timer = setTimeout(function () {
+                /* [UI-STABILITY 2026-11-29] Maandishi yamefutwa -> funga panel.
+                   Ila isibaki wazi iking'aa juu ya upau wa eneo baada ya mtumiaji
+                   kuondoa utafutaji wake (hali iliyothibitishwa: panel ilibaki wazi). */
+                if (!String(v).trim()) { window.skhSearchClose(); return; }
+                render(v);
+            }, 180);       // §5 debounce
         });
         input.addEventListener('keydown', function (e) {
             if (e.key === 'Enter') {

@@ -846,6 +846,9 @@ window.renderActiveTabContent = function() {
                 <td>${salary == null ? SKH_NA : skhMoney(salary)}</td>
                 <td style="color:green; font-weight:bold;">${skhMoney(paid)}</td>
                 <td style="color:red; font-weight:bold;">${pending == null ? SKH_NA : skhMoney(pending)}</td>
+                <td>${(s.userId && s.status === 'active')
+                    ? `<span style="color:#0a6b4f; font-weight:800;">Imeunganishwa</span> <button type="button" data-staff-uid="${skh.skhEscape(String(s.userId))}" onclick="window.skhStaffRemove && window.skhStaffRemove(this.dataset.staffUid)" style="margin-left:4px; padding:4px 8px; border:1px solid #fecaca; background:#fff; color:#b91c1c; border-radius:8px; font-size:11px; font-weight:800; cursor:pointer;">Ondoa</button>`
+                    : `<button type="button" data-staff-row="${skh.skhEscape(String(s.id || ''))}" data-staff-role="${skh.skhEscape(String(s.role || ''))}" data-staff-name="${skh.skhEscape(String(s.name || s.fullName || ''))}" onclick="window.skhStaffInviteCreate && window.skhStaffInviteCreate(this.dataset.staffRow, this.dataset.staffRole, this.dataset.staffName)" style="padding:4px 8px; border:1px solid #cbd5e1; background:#fff; color:#18352D; border-radius:8px; font-size:11px; font-weight:800; cursor:pointer;">Tuma kodi</button>`}</td>
             </tr>`;
         });
 
@@ -897,6 +900,21 @@ window.renderActiveTabContent = function() {
                 </form>
             </div>
 
+            <!-- [MASTER STAFF-INVITE 2026-11-27] Mwaliko wa mfanyakazi kwa kodi (server: staffInviteCreate / Accept / Revoke / staffRemove).
+                 Mfanyakazi anaingiza kodi kupitia "Mfanyakazi wa Duka" kwenye menyu ya modes (skhJoinShopWithCode). -->
+            <div id="staffInviteCard" style="background:white; border:1px solid #E1EDE8; border-radius:16px; padding:20px;">
+                <b style="font-size:12px; text-transform:uppercase; display:block; margin-bottom:12px; border-bottom:2px solid #f1f5f9; padding-bottom:8px; color:#18352D;"> ALIKA MFANYAKAZI KWA KODI</b>
+                <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end;">
+                    <label style="display:flex; flex-direction:column; gap:4px; font-size:11.5px; font-weight:800; color:#526962;">Nafasi / Role
+                        <select id="staffInviteRole" aria-label="Nafasi ya mfanyakazi anayealikwa" style="padding:9px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; font-weight:600; color:#0f172a; background:#fff;">${staffRoleOptions}</select>
+                    </label>
+                    <button type="button" onclick="window.skhStaffInviteCreate && window.skhStaffInviteCreate()" style="padding:10px 14px; background:#18A982; color:#fff; border:none; border-radius:9px; font-weight:800; font-size:13px; cursor:pointer;">Tengeneza kodi ya mwaliko</button>
+                </div>
+                <p style="margin:8px 0 0; font-size:12px; color:#526962;">Mpe mfanyakazi kodi hii. Ataiingiza kwenye "Mfanyakazi wa Duka". Kodi inatumika mara moja na inaisha muda wake.</p>
+                <div id="staffInviteMsg" role="status" aria-live="polite" style="min-height:16px; font-size:12px; font-weight:700; color:#526962; margin-top:6px;"></div>
+                <div id="staffInviteRow" style="display:flex; flex-direction:column; gap:6px; margin-top:8px;"></div>
+            </div>
+
             <div style="background:white; border:1px solid #cbd5e1; border-radius:16px; padding:20px;">
                 <b style="font-size:12px; text-transform:uppercase; display:block; margin-bottom:15px; border-bottom:2px solid #f1f5f9; padding-bottom:8px;"> EMPLOYEES DIRECTORY &amp; PAYROLL DETAILS</b>
                 <div class="bos-grid-2" style="margin-bottom:14px;">
@@ -906,15 +924,16 @@ window.renderActiveTabContent = function() {
                 </div>
                 <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left;">
                     <thead>
-                        <tr style="border-bottom:1px solid #e2e8f0; color:gray;"><th style="padding:6px 0;">Name</th><th>Role</th><th>Status</th><th>Salary</th><th>Paid</th><th>Pending</th></tr>
+                        <tr style="border-bottom:1px solid #e2e8f0; color:gray;"><th style="padding:6px 0;">Name</th><th>Role</th><th>Status</th><th>Salary</th><th>Paid</th><th>Pending</th><th>Akaunti</th></tr>
                     </thead>
                     <tbody>
-                        ${staffRows.length ? staffRows.join('') : skhTableEmpty(6, 'Hakuna wafanyakazi waliosajiliwa bado. Ongeza mfanyakazi kwenye mipangilio ya duka ili aanze kuonekana hapa.')}
+                        ${staffRows.length ? staffRows.join('') : skhTableEmpty(7, 'Hakuna wafanyakazi waliosajiliwa bado. Ongeza mfanyakazi kwenye mipangilio ya duka ili aanze kuonekana hapa.')}
                     </tbody>
                 </table>
             </div>
         </div>`;
 
+        setTimeout(() => { try { if (window.skhStaffInvitesPaint) window.skhStaffInvitesPaint(); } catch (e) {} }, 0);
         setTimeout(() => {
             try {
                 if (hasRoleData) {

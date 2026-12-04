@@ -867,14 +867,26 @@ import { skh } from './00-bootstrap.js';
                 // A dispatched request may already have committed: never retry as
                 // a direct write on an ambiguous response.
                 if (session !== C.sessionSeq) return;
-                alert(T('cm_publish_fail', 'Imeshindwa kutuma maoni.') + ' ' + (typeof window.skhFnErrText === 'function' ? window.skhFnErrText(e, 'commentsPublish') : (e && e.message ? e.message : '')));
-                unlock();
-                var currentInput = document.getElementById('skhCommentInput'); if (currentInput) currentInput.focus();
-                return;
+                // [D-08] Endpoint IMETHIBITISHWA haipo ('missing' = 404 halisi au
+                // cooldown iliyothibitishwa) — server haijatekeleza kitendo chochote,
+                // hivyo andika moja kwa moja kupitia njia ya legacy hapo chini.
+                // Makosa YOYOTE mengine (muda, network, server) hubaki kama zamani:
+                // HAIJARUDIWI — response inaweza kuwa imepotea baada ya maoni
+                // kuandikwa (hali ya 'ambiguous').
+                var pubKind = null;
+                if (typeof skh.fnErrorKind === 'function') { try { pubKind = skh.fnErrorKind(e); } catch (kErr) { pubKind = null; } }
+                if (pubKind == null && e) pubKind = e.kind || null;
+                if (pubKind !== 'missing') {
+                    alert(T('cm_publish_fail', 'Imeshindwa kutuma maoni.') + ' ' + (typeof window.skhFnErrText === 'function' ? window.skhFnErrText(e, 'commentsPublish') : (e && e.message ? e.message : '')));
+                    unlock();
+                    var currentInput = document.getElementById('skhCommentInput'); if (currentInput) currentInput.focus();
+                    return;
+                }
+                console.warn('[commentsPublish] endpoint haipo (missing) — fallback salifu ya moja kwa moja');
             }
         }
-        // Legacy direct-write fallback only when no callable can be constructed;
-        // never repeat a request after the server has been contacted.
+        // Legacy direct-write fallback: hakuna callable, AU endpoint
+        // ime-thibitishwa haipo (D-08). Never repeat after an ambiguous response.
         if (!published) {
             try {
                 var parentDoc = parent ? findCommentById(parent.id) : null;
@@ -953,9 +965,29 @@ import { skh } from './00-bootstrap.js';
     window.skhCommentsLike = async function (id) {
         if (!skh.requireAuth()) return;
         var fn = cfCallable('commentsLike');
+        var desired = !C.liked[id]; // nia ya mtumiaji kulingana na hali anayoiona
+        // [D-08] skhCallOrFirestore: server kwanza; fallback = native batch MOJA
+        // (rules ndio mlinzi) PEKEE pale endpoint ime-thibitishwa haipo ('missing').
+        // Hakuna operesheni ya fedha/wallet/escrow hapa — like pekee (rules-safe).
+        if (typeof window.skhCallOrFirestore === 'function') {
+            var r = await window.skhCallOrFirestore({
+                name: 'commentsLike',
+                operation: 'update',
+                collection: 'commentLikes',
+                entityId: id,
+                callable: fn ? function () { return fn({ commentId: id, liked: desired }); } : null,
+                canFallback: function (info) { return !!info && info.kind === 'missing'; },
+                firestore: function () { return window.skhCommentsLikeNative(id); }
+            });
+            if (!r.ok) return; // ujumbe tayari umeonyeshwa na helper
+            C.loaded = false;
+            await window.skhCommentsOpen(C.product);
+            return;
+        }
+        // Hakuna helper (mf. preview fixture bila 54-error-core): njia ya zamani.
         if (fn) {
             try {
-                await fn({ commentId: id });
+                await fn({ commentId: id, liked: desired });
                 C.loaded = false;
                 await window.skhCommentsOpen(C.product);
                 return;
