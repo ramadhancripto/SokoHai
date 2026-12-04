@@ -121,7 +121,8 @@ async function deliver(notifId, n, sender) {
         tokens,
         notification: { title: cut(n.title || 'SokoHai', 80), body: cut(n.body || n.message || '', 160) },
         data: { notifId: String(notifId), category: cat, url: '/?notif=' + encodeURIComponent(String(notifId)) },
-        webpush: { fcmOptions: { link: '/?notif=' + encodeURIComponent(String(notifId)) }, notification: { icon: '/assets/img/sokohai-app-192-v2.png', badge: '/assets/img/sokohai-app-192-v2.png', tag: 'skh-' + cat } }
+        // [BRAND 2026-11-28] the old blue-green "S" (sokohai-app-192-v2) was still the push icon: same app icon as sokohai-sw.js now
+        webpush: { fcmOptions: { link: '/?notif=' + encodeURIComponent(String(notifId)) }, notification: { icon: '/assets/img/brand/sokohai-icon-192.png', badge: '/assets/img/brand/sokohai-icon-96.png', tag: 'skh-' + cat } }
     };
     const res = await sender(msg);
     const dead = [];

@@ -2,7 +2,9 @@ rules_version = '2';
 // =====================================================================
 // SokoHai Firestore Security Rules
 // [REPAIR 2026-10] Full hardening pass (see docs/repair/IMPLEMENTATION-REPORT.md).
-//  * Admin = custom claim; email fallback only when email_verified.
+//  * Admin = custom claim ONLY (D-05 2026-11: a verified e-mail address is
+//    never sufficient admin authorization; admins are granted through the
+//    adminSetRole callable -> setCustomUserClaims, server policy in functions/authz.js).
 //  * Privileged profile fields (agent approval, verification, wallet,
 //    role, suspension) are admin/server only.
 //  * No collection is open to "any signed-in user" for writes anymore.
@@ -22,22 +24,21 @@ service cloud.firestore {
     function isAdmin() {
       // [GROUP STAGE 1] token.get(): token isiyo na custom claims haitoi
       // evaluation error (ilikuwa inasababisha deny kwa makosa badala ya false).
+      // [D-05 2026-11] Barua-pepe HAIKUWI ruhusa ya admin hata iliyothibitishwa.
+      // Ruhusa: claims pekee (admin | role:'admin' | superAdmin) — kama ambavyo
+      // server (functions/authz.js) hufanya; tofauti ni kwamba server pia
+      // hulinganisha SUPER_ADMIN_EMAILS/ADMIN_EMAILS kutoka kwenye .env, si
+      // anwani iliyowekwa kwenye msimbo.
       return request.auth != null && (
         request.auth.token.get('admin', false) == true ||
         request.auth.token.get('role', '') == 'admin' ||
-        request.auth.token.get('superAdmin', false) == true ||
-        (request.auth.token.get('email_verified', false) == true &&
-         request.auth.token.get('email', '') != '' &&
-         request.auth.token.get('email', '').lower() == 'rshabansaid@gmail.com')
+        request.auth.token.get('superAdmin', false) == true
       );
     }
     function isSuperAdmin() {
-      return request.auth != null && (
-        request.auth.token.superAdmin == true ||
-        (request.auth.token.email_verified == true &&
-         request.auth.token.email != null &&
-         request.auth.token.email.lower() == 'rshabansaid@gmail.com')
-      );
+      // [D-05 2026-11] superAdmin claim pekee (hapana barua-pepe).
+      return request.auth != null &&
+        request.auth.token.get('superAdmin', false) == true;
     }
 
     function myUserExists() {
@@ -123,6 +124,58 @@ service cloud.firestore {
         && (!ch.hasAny(productPrivateKeys()) || !request.resource.data.keys().hasAny(productPrivateKeys()))
         && (!ch.hasAny(['isBoosted','boostDays','boostedAt','boostPaidRef','boostExpiresAt','boostPlacement']) || promoBoostOk(pid))
         && (!ch.hasAny(['adminHidden','moderationStatus']) || moderationAuditOk());
+    }
+    // [REMEDIATION 2026-11 C4] Same checks as launchUpdateOk/adminStampOk but reusing
+    // the caller's single diff (affectedKeys) instead of recomputing it per call.
+    function launchUpdateOkCh(pid, ch) {
+      return (!ch.hasAny(['saleMode','modeData']) || saleModeAllowed(request.resource.data))
+        && (!ch.hasAny(productPrivateKeys()) || !request.resource.data.keys().hasAny(productPrivateKeys()))
+        && (!ch.hasAny(['isBoosted','boostDays','boostedAt','boostPaidRef','boostExpiresAt','boostPlacement']) || promoBoostOk(pid))
+        && (!ch.hasAny(['adminHidden','moderationStatus']) || moderationAuditOk());
+    }
+    function adminStampOkCh(ch) {
+      return request.resource.data.get('lastChangedBy', '') == request.auth.uid
+        && (resource == null || ch.hasAny(['lastChangedAt']));
+    }
+    // Pre-bid seller edit of auction/group runtime: nobody has participated on
+    // either side and no server-side auction result exists yet. Exactly the
+    // original deep conjunction from the update rule, extracted as a function.
+    function modeDataPreBidEditOk() {
+      return resource.data.get('modeData', {}).get('totalBids', 0) == 0
+        && resource.data.get('modeData', {}).get('queueEntries', 0) == 0
+        && resource.data.get('modeData', {}).get('participants', []).size() == 0
+        && request.resource.data.get('modeData', {}).get('totalBids', 0) == 0
+        && request.resource.data.get('modeData', {}).get('maxBidder', null) == null
+        && request.resource.data.get('modeData', {}).get('participants', []).size() == 0
+        && request.resource.data.get('modeData', {}).get('bidderCount', 0) == 0
+        && request.resource.data.get('modeData', {}).get('bidders', []).size() == 0
+        && noServerAuctionResult(request.resource.data);
+    }
+    // [REMEDIATION 2026-11 C4] Original products update clause, restructured so the
+    // whole evaluation shares ONE diff. Boolean logic is equivalent to the previous
+    // inline clause (same operators, same operands, same short-circuit order).
+    function productOwnerUpdateOk(id) {
+      let ch = request.resource.data.diff(resource.data).affectedKeys();
+      return request.resource.data.userId == resource.data.userId
+        && (isAdmin() || resource.data.get('permanentlyDeleted', false) != true)
+        && (isAdmin() || !ch.hasAny(['permanentlyDeleted','permanentlyDeletedAt']))
+        && launchUpdateOkCh(id, ch)
+        && searchTokensUntouched()
+        && (resource.data.userId == request.auth.uid
+            || (('managedByAgentUid' in resource.data) && resource.data.managedByAgentUid == request.auth.uid)
+            || adminStampOkCh(ch))
+        && (!ch.hasAny(['lastChangedBy','lastChangedAt']) || request.resource.data.get('lastChangedBy', '') == request.auth.uid)
+        && !ch.hasAny(['reservedStock','variantCombinations'])
+        && (isAdmin() || !ch.hasAny(['quantityPrecision']))
+        && (isAdmin() || !ch.hasAny(listingTrustKeys()))
+        && !ch.hasAny(['trust'])
+        && (isAdmin() || !ch.hasAny(['comments','stock','businessId','storeId','ownerUid','shopOwnerUid','shopOwnerId','sellerId','userId','openingStockPending','openingStockInitialized','moderationStatus','moderatedBy','moderatedAt','adminHidden','isBoosted','boostTargetViews','boostedViewsCount','boostDays','boostedAt','boostExpiresAt','boostPaidRef','boostPrice']))
+        && (isAdmin() || !ch.hasAny(['modeData']) || modeDataPreBidEditOk())
+        && (isAdmin() || request.resource.data.get('modeData', {}).get('livePaused', false)
+            == resource.data.get('modeData', {}).get('livePaused', false))
+        && (isAdmin() || !ch.hasAny(['saleMode'])
+            || (resource.data.get('modeData', {}).get('totalBids', 0) == 0
+                && resource.data.get('modeData', {}).get('participants', []).size() == 0));
     }
     // An admin hiding/restoring a listing from the browser leaves an audit record in the same write.
     function moderationAuditOk() {
@@ -230,48 +283,11 @@ service cloud.firestore {
         && (request.resource.data.userId == request.auth.uid
           || (('managedByAgentUid' in request.resource.data) && request.resource.data.managedByAgentUid == request.auth.uid && isApprovedAgent())
           || isAdmin());
-      allow update: if ownsProduct(resource.data) && validProduct(request.resource.data)
-        && request.resource.data.userId == resource.data.userId
-        // [RECYCLE 2026-11-21] a permanently deleted listing is final for its owner (admin may still act)
-        && (isAdmin() || resource.data.get('permanentlyDeleted', false) != true)
-        // ...and the tombstone keys are set ONLY through the Recycle Bin purge rule below
-        && (isAdmin() || unchanged(['permanentlyDeleted','permanentlyDeletedAt']))
-        // [SOKOHURU 2026-11-21] disabled sale modes cannot be (re)configured; private contact keys cannot be added;
-        // a browser boost needs an active promotion request; browser moderation needs an audit record.
-        && launchUpdateOk(id)
-        && searchTokensUntouched()
-        // [PHASE 9 B-18] admin changing another seller's listing must sign it
-        // (productsAdminAudit logs it); nobody may sign as someone else.
-        && (resource.data.userId == request.auth.uid
-            || (('managedByAgentUid' in resource.data) && resource.data.managedByAgentUid == request.auth.uid)
-            || adminStampOk())
-        && (unchanged(['lastChangedBy','lastChangedAt']) || request.resource.data.get('lastChangedBy', '') == request.auth.uid)
-        // [PHASE 3 2026-10-31] reservedStock and variant stock/reserved are server-only for everyone.
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['reservedStock','variantCombinations'])
-        // [POS 2026-11-01] decimal precision is fixed once stock exists in that precision (server/admin only after create).
-        && (isAdmin() || unchanged(['quantityPrecision']))
-        && (isAdmin() || unchanged(listingTrustKeys()))
-        && unchanged(['trust'])
-        && (isAdmin() || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['comments','stock','businessId','storeId','ownerUid','shopOwnerUid','shopOwnerId','sellerId','userId','openingStockPending','openingStockInitialized','moderationStatus','moderatedBy','moderatedAt','adminHidden','isBoosted','boostTargetViews','boostedViewsCount','boostDays','boostedAt','boostExpiresAt','boostPaidRef','boostPrice']))
-        // [REPAIR 2026-10 Phase 5] Once buyers took part (a bid, or a Group Buy join)
-        // the mode runtime belongs to the server (auctionPlaceBid / groupBuyJoin);
-        // the seller can no longer rewrite it (e.g. reset the winner or the group).
-        && (isAdmin() || unchanged(['modeData'])
-            || (resource.data.get('modeData', {}).get('totalBids', 0) == 0
-                && resource.data.get('modeData', {}).get('queueEntries', 0) == 0
-                && resource.data.get('modeData', {}).get('participants', []).size() == 0
-                && request.resource.data.get('modeData', {}).get('totalBids', 0) == 0
-                && request.resource.data.get('modeData', {}).get('maxBidder', null) == null
-                && request.resource.data.get('modeData', {}).get('participants', []).size() == 0
-                && request.resource.data.get('modeData', {}).get('bidderCount', 0) == 0
-                && request.resource.data.get('modeData', {}).get('bidders', []).size() == 0
-                && noServerAuctionResult(request.resource.data)))
-        // [AUCTION-LIVE] only the server (livePause/liveResume/liveEnd) flips livePaused —
-        // even pre-bid, when the seller may still edit the rest of modeData.
-        && (isAdmin() || request.resource.data.get('modeData', {}).get('livePaused', false)
-            == resource.data.get('modeData', {}).get('livePaused', false))
-        && (isAdmin() || unchanged(['saleMode']) || (resource.data.get('modeData', {}).get('totalBids', 0) == 0
-                && resource.data.get('modeData', {}).get('participants', []).size() == 0));
+      // [REMEDIATION 2026-11 C4] Kila mahesabu hutumia diff MOJA (ch). Awali kila
+      // `unchanged()`/`adminStampOk()`/`launchUpdateOk()` ilihesabu diff yake mwenyewe
+      // (~12 diffs kwa ombi) na mabadiliko ya modeData yaligusa kikomo cha expression 1000.
+      // Mantiki ni sawa kabisa — hakuna ruhusa imeongezewa wala kupunguzwa.
+      allow update: if ownsProduct(resource.data) && validProduct(request.resource.data) && productOwnerUpdateOk(id);
       // A legacy product may no longer satisfy today's full schema (e.g. missing
       // stock or an old zero price). Its owner or approved managing agent can
       // still REMOVE it from the public market without rewriting any commerce
@@ -390,8 +406,7 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
     function adminStampOk() {
-      return request.resource.data.get('lastChangedBy', '') == request.auth.uid
-        && (resource == null || request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastChangedAt']));
+      return adminStampOkCh(request.resource.data.diff(resource.data).affectedKeys());
     }
     match /creatives/{id} {
       allow read: if signedIn() && (isAdmin() || resource.data.ownerId == request.auth.uid);
@@ -2572,8 +2587,9 @@ service cloud.firestore {
     // A signed-in user files a request under a random reference (SR-…); only they and admins can read it.
     // Fixed fields and lengths; no e-mail/phone/attachments (the account identifies the person).
     match /support_requests/{rid} {
-      allow get: if signedIn() && (isAdmin() || resource.data.get('uid', '') == request.auth.uid);
-      allow list: if signedIn() && (isAdmin() || (resource.data.get('uid', '') == request.auth.uid && smallQuery(50)));
+      // [OD-12 APPROVED 2026-11-28] admin-portal "support" role (custom claim role:'support', set server-side only) may READ support requests
+      allow get: if signedIn() && (isAdmin() || request.auth.token.get('role', '') == 'support' || resource.data.get('uid', '') == request.auth.uid);
+      allow list: if signedIn() && (isAdmin() || (request.auth.token.get('role', '') == 'support' && smallQuery(50)) || (resource.data.get('uid', '') == request.auth.uid && smallQuery(50)));
       allow create: if signedIn()
         && rid.matches('^SR-[A-Z0-9]{8,24}$')
         && request.resource.data.keys().hasOnly(['reference','uid','category','subject','description','relatedRef','status','createdAt','appVersion','page'])
@@ -2600,6 +2616,11 @@ service cloud.firestore {
         && request.resource.data.get('adminReply', '') is string && request.resource.data.get('adminReply', '').size() <= 1000;
       allow delete: if false;
     }
+
+    // [OD-5 2026-11-28] unified audit trail: written ONLY by Cloud Functions (append-only), read by admins only.
+    match /audit_events/{id} { allow read: if isAdmin(); allow write: if false; }
+    // [OD-11 2026-11-28] rate-limit counters: server only.
+    match /rate_limits/{id} { allow read, write: if false; }
 
     match /{document=**} { allow read, write: if false; }
   }

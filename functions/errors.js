@@ -36,6 +36,13 @@ function firestoreCode(e) {
     const field = (/field "([^"]{1,80})"/.exec(msg) || [])[1];
     return { code: 'invalid-argument', reason: 'INVALID_FIELD', message: 'INVALID_FIELD: taarifa iliyotumwa haijakamilika' + (field ? ' (' + field + ')' : '') + '.' };
   }
+  /* [C-09 2026-11-28] an id with a '/' (path injection, e.g. rideId "x/../y") made the Admin SDK throw a path error that
+     surfaced as INTERNAL. It is the caller's malformed input: answer invalid-argument INVALID_ID (no data was touched). */
+  if (/argument "(documentPath|collectionPath)"|must point to a (document|collection)|even number of components|Paths must not contain|Path must be a non-empty string|resource path/i.test(msg)) {
+    return { code: 'invalid-argument', reason: 'INVALID_ID', message: 'INVALID_ID: kitambulisho kilichotumwa si sahihi.' };
+  }
+  // gRPC 3 INVALID_ARGUMENT from Firestore (e.g. 'Document name ... contains a resource id ".."'): malformed caller input
+  if (n === 3 || s === 'invalid-argument') return { code: 'invalid-argument', reason: 'INVALID_ID', message: 'INVALID_ID: kitambulisho au taarifa iliyotumwa si sahihi.' };
   if (n === 10 || s === 'aborted') return { code: 'aborted', reason: 'CONTENTION', message: 'Ombi limegongana na jingine kwa wakati mmoja. Jaribu tena.' };
   if (n === 8 || s === 'resource-exhausted') return { code: 'resource-exhausted', reason: 'RESOURCE_EXHAUSTED', message: 'Huduma ina shughuli nyingi kwa sasa. Jaribu tena baadaye.' };
   if ((n === 9 || s === 'failed-precondition') && /index/i.test(msg)) return { code: 'failed-precondition', reason: 'INDEX_UNAVAILABLE', message: 'INDEX_UNAVAILABLE: huduma hii bado inaandaliwa kwenye server. Jaribu tena baadaye.' };
@@ -95,11 +102,16 @@ function withErrors(handler, label) {
   const wrapped = async function (req, res) {
     const requestId = newRequestId();
     const started = Date.now();
+    const trail = require('./audit-trail');   // [OD-5/OD-11 2026-11-28] lazy: firebase-admin is initialised by index.js first
     try {
-      return await handler(req, res);
+      await trail.guardCallable(label.name, req, HttpsError);   // rate limits BEFORE the handler: a refused call has no side effect
+      const out = await handler(req, res);
+      await trail.auditCallable(label.name, req, 'ok', requestId, null);
+      return out;
     } catch (e) {
       const err = toHttpsError(e, requestId);
       try { logFailure(label, requestId, req, err, e, started); } catch (logErr) { /* logging must never change the response */ }
+      try { await trail.auditCallable(label.name, req, err.code, requestId, String(err.message || '').split(':')[0]); } catch (auditErr) { /* never changes the response */ }
       throw err;
     }
   };

@@ -287,7 +287,9 @@ function resolveLineVariant(product, line) {
  * (stock -= q, checks available). Returns working copies, never partial.
  */
 function planLines(lines, products, { mode, order = {}, reservationLines = null } = {}) {
-  if (!['reserve', 'commit_reserved', 'reserve_and_commit', 'release'].includes(mode)) throw new Error('PLAN_MODE_INVALID');
+  // 'restock' (D-07): increases stock only — used by the dispute-refund path to
+  // return COMMITTED physical stock through the same authority as every other move.
+  if (!['reserve', 'commit_reserved', 'reserve_and_commit', 'release', 'restock'].includes(mode)) throw new Error('PLAN_MODE_INVALID');
   const working = {};
   const planned = [];
   const source = reservationLines || lines;
@@ -307,7 +309,8 @@ function planLines(lines, products, { mode, order = {}, reservationLines = null 
     const delta = mode === 'reserve' ? { reserved: q }
       : mode === 'commit_reserved' ? { stock: -q, reserved: -q }
         : mode === 'release' ? { reserved: -q }
-          : { stock: -q };
+          : mode === 'restock' ? { stock: q }
+            : { stock: -q };
     const before = stockOf(current, variantId);
     if (!before.ok) return { ok: false, error: before.error, lineIndex: i };
     if ((mode === 'reserve' || mode === 'reserve_and_commit') && before.available < q) {
@@ -318,7 +321,12 @@ function planLines(lines, products, { mode, order = {}, reservationLines = null 
       // release of a reservation whose counter already drifted: clamp to 0, flag for reconciliation
       if (mode === 'release' && e.code === 'RESERVED_NEGATIVE') {
         working[line.productId] = applyDelta(current, variantId, { reserved: -before.reserved });
-        planned.push({ ...line, variantId, drift: q - before.reserved, before });
+        // [D-07] legacy lines may lack stockKey — always materialise it so the
+        // location check below (l.stockKey.split) cannot throw on a drifted release.
+        planned.push({
+          ...line, variantId, drift: q - before.reserved, before,
+          stockKey: line.stockKey || stockKey({ businessId: original.businessId, sellerId: original.userId || order.sellerId, storeId: original.storeId, productId: line.productId, variantId, unitId: line.unitId || null })
+        });
         continue;
       }
       return { ok: false, error: e.code || e.message, lineIndex: i };

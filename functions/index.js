@@ -2732,6 +2732,7 @@ function custodyMaskToken(t) {
 
 async function custodyGetRide(rideId) {
     if (!rideId) throw new HttpsError('invalid-argument', 'rideId inahitajika.');
+    if (rideId.indexOf('/') !== -1 || rideId.length > 200) throw new HttpsError('invalid-argument', 'INVALID_ID: rideId si sahihi.');   // [C-09]
     const ref = db.doc('ride_requests/' + rideId);
     const snap = await ref.get();
     if (!snap.exists) throw new HttpsError('not-found', 'Safari haipatikani.');
@@ -4299,22 +4300,39 @@ exports.commentsPublish = onCall({ region: REGION }, async (req) => {
  * ============================================================ */
 exports.commentsLike = onCall({ region: REGION }, async (req) => {
     const auth = requireAuth(req);
-    const commentId = String((req.data || {}).commentId || '');
+    const data = req.data || {};
+    const commentId = String(data.commentId || '');
     if (!commentId) throw new HttpsError('invalid-argument', 'commentId inahitajika.');
+    // [D-06 2026-11] Toggle ya kihistoria (bila uga `liked`) inabaki ikitumika;
+    // mteja anaweza kutuma `liked` (nia halisi) ili duplicate za kwa wakati mmoja
+    // zisiongeze likeCount mara mbili — set IDEMPOTENT ndani ya transaction.
+    const intent = data.liked;
+    const hasIntent = intent === true || intent === false;
     const cRef = db.doc('comments/' + commentId);
-    const snap = await cRef.get();
-    if (!snap.exists) throw new HttpsError('not-found', 'Maoni hayapo.');
     const likeId = commentId + '__' + auth.uid;
     const likeRef = db.doc('commentLikes/' + likeId);
-    const ls = await likeRef.get();
-    if (ls.exists) {
-        await likeRef.delete();
-        await cRef.update({ likeCount: FieldValue.increment(-1) });
-        return { ok: true, liked: false, likeCount: Math.max(0, (snap.data().likeCount || 0) - 1) };
-    }
-    await likeRef.set({ commentId: commentId, userId: auth.uid, createdAt: new Date().toISOString() });
-    await cRef.update({ likeCount: FieldValue.increment(1) });
-    return { ok: true, liked: true, likeCount: (snap.data().likeCount || 0) + 1 };
+    let out = null;
+    await db.runTransaction(async (t) => {
+        const snap = await t.get(cRef);
+        if (!snap.exists) throw new HttpsError('not-found', 'Maoni hayapo.');
+        const ls = await t.get(likeRef);
+        const exists = ls.exists;
+        const wantLike = hasIntent ? (intent === true) : !exists;
+        const base = Number((snap.data() || {}).likeCount || 0);
+        if (wantLike && !exists) {
+            t.set(likeRef, { commentId: commentId, userId: auth.uid, createdAt: new Date().toISOString() });
+            t.update(cRef, { likeCount: FieldValue.increment(1) });
+            out = { ok: true, liked: true, likeCount: base + 1 };
+        } else if (!wantLike && exists) {
+            t.delete(likeRef);
+            t.update(cRef, { likeCount: FieldValue.increment(-1) });
+            out = { ok: true, liked: false, likeCount: Math.max(0, base - 1) };
+        } else {
+            // Hali tayari ipo sawa: duplicate ya wakati mmoja / replay — hakuna kuandika.
+            out = { ok: true, liked: exists, likeCount: base, already: true };
+        }
+    });
+    return out;
 });
 
 /* ============================================================
@@ -4592,6 +4610,13 @@ exports.adminBackfillUserCards = userCards.adminBackfillUserCards;
 Object.defineProperty(exports, '_userCardsForTest', { enumerable: false, value: userCards._testing });
 // [REPAIR 2026-10 M7] Every change to system/* settings is copied to admin_audit_log.
 const systemAudit = require('./system-audit');
+/* [OD-5 + OD-11 2026-11-28] unified audit trail + rate-limit triggers (functions/audit-triggers.js) */
+const auditTriggers = require('./audit-triggers');
+exports.auditWalletLedger = auditTriggers.auditWalletLedger;
+exports.auditEscrowHolds = auditTriggers.auditEscrowHolds;
+exports.auditOrderState = auditTriggers.auditOrderState;
+exports.supportRequestGuard = auditTriggers.supportRequestGuard;
+exports.chatMessageRateGuard = auditTriggers.chatMessageRateGuard;
 exports.systemConfigAudit = systemAudit.systemConfigAudit;
 exports.announcementsAudit = systemAudit.announcementsAudit;
 exports.adminMediaAudit = systemAudit.adminMediaAudit;
@@ -4788,11 +4813,19 @@ exports.adminResolveDispute = onCall({ region: REGION }, async (req) => {
     const disputeRef = db.collection('disputes').doc(kind + '_' + safeKey(id));
     const now = new Date().toISOString();
     let applied = false;
+    let stockAction = null;
     await db.runTransaction(async (t) => {
         const hs = await t.get(holdRef);
         if (hs.exists && hs.data().released === true) return; // already paid out
         const cur = (await t.get(ref)).data() || {};
         if (['completed', 'refunded_by_admin', 'split_refund_resolved'].indexOf(String(cur.status || '')) !== -1) return;
+        // [D-07 2026-11] Rudisha stoo kwa refund kamili ya bidhaa za kimwili — NDANI
+        // ya tx hii na KABLA ya kuandika pesa (reads zote zilizotangulia). Guard ya
+        // status hapo juu + stockRestoredAt ndani ya helper = mara MOJA tu.
+        const stockRes = kind === 'order'
+            ? await inventoryReservation._internal.disputeRefundStock(t, id, cur, { now, actorUid: auth.uid, outcome })
+            : null;
+        stockAction = stockRes ? stockRes.action : null;
         if (buyerAmt > 0) {
             t.set(db.doc('wallet_ledger/dispute_' + kind + '_' + safeKey(id) + '_buyer'), { userId: bdoc.id, callerUid: auth.uid, amountTSh: buyerAmt, type: 'refund', note: 'Uamuzi wa mgogoro: ' + reason.slice(0, 200), byAdmin: true, createdAt: now });
             t.update(db.doc('users/' + bdoc.id), { walletBalance: FieldValue.increment(buyerAmt) });
@@ -4804,7 +4837,9 @@ exports.adminResolveDispute = onCall({ region: REGION }, async (req) => {
         t.set(holdRef, Object.assign(hs.exists ? {} : (ev.hold || {}), { released: true, releasedAt: now, releasedFor: 'admin_dispute', releaseTrigger: 'admin_dispute', disputePaid: total }), { merge: true });
         const status = outcome === 'refund_buyer' ? 'refunded_by_admin' : (outcome === 'release_seller' ? 'completed' : 'split_refund_resolved');
         t.update(ref, { status, disputeResolvedAt: now, disputeWinner: outcome === 'split' ? 'split' : (outcome === 'refund_buyer' ? 'buyer' : 'seller'),
-            buyerRefund: buyerAmt, sellerEarned: sellerAmt, completedAt: now, refundStatus: buyerAmt > 0 ? 'refunded_to_wallet' : null });
+            buyerRefund: buyerAmt, sellerEarned: sellerAmt, completedAt: now, refundStatus: buyerAmt > 0 ? 'refunded_to_wallet' : null,
+            // [D-07] alama ya stoo (RESTOCKED / RELEASED / SKIPPED_*) kutoka helper.
+            ...(stockRes && stockRes.orderPatch ? stockRes.orderPatch : {}) });
         t.set(disputeRef, { targetKind: kind, targetId: id, targetKey: kind + '_' + id, buyerId: buyerUid, sellerId: sellerUid,
             status: 'resolved', outcome, buyerAmount: buyerAmt, sellerAmount: sellerAmt, resolvedBy: auth.uid, resolvedAt: now, resolutionReason: reason, updatedAt: now }, { merge: true });
         t.set(db.collection('admin_audit_log').doc(), adminAuth.auditEntry(req, 'DISPUTE_RESOLVED', { kind, id }, { outcome, buyerAmt, sellerAmt, total, reason }));
@@ -4814,7 +4849,7 @@ exports.adminResolveDispute = onCall({ region: REGION }, async (req) => {
     for (const [uid, amt, who] of [[buyerUid, buyerAmt, 'mnunuzi'], [sellerUid, sellerAmt, 'muuzaji']]) {
         try { await db.collection('notifications').add({ userId: uid, title: 'Uamuzi wa mgogoro', body: 'Admin ametoa uamuzi. Kiasi kwako (' + who + '): TSh ' + amt.toLocaleString() + '. Sababu: ' + reason.slice(0, 200), createdAt: now, read: false, type: 'dispute' }); } catch (e) { logBestEffort('notify', e); }
     }
-    return { ok: true, outcome, buyerAmount: buyerAmt, sellerAmount: sellerAmt };
+    return { ok: true, outcome, buyerAmount: buyerAmt, sellerAmount: sellerAmt, stockAction };
 });
 
 /* [PHASE 3 2026-10-31] T6 — admin decision on a PAID order whose goods were not

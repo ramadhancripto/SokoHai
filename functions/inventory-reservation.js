@@ -63,7 +63,7 @@ function movementDocs(tx, kind, orderId, attemptTag, lines, extra, now) {
     tx.set(db.doc('inventory_movements/' + id), {
       movementId: id, type: kind, source: 'ONLINE_ORDER', orderId,
       productId: l.productId, variantId: l.variantId || null, unitId: l.unitId || null, stockKey: l.stockKey,
-      quantity: kind === 'ONLINE_SALE' ? -l.quantity : 0,
+      quantity: kind === 'ONLINE_SALE' ? -l.quantity : (kind === 'ONLINE_REFUND' ? l.quantity : 0),
       reservedDelta: kind === 'RESERVE' ? l.quantity : (kind === 'ONLINE_SALE' && extra.fromReservation ? -l.quantity : (kind === 'RELEASE' || kind === 'EXPIRE' ? -l.quantity : 0)),
       previousStock: l.before.stock, resultingStock: l.after.stock,
       previousReserved: l.before.reserved, resultingReserved: l.after.reserved,
@@ -299,6 +299,63 @@ async function reconcileSeller(sellerId, { nowIso = null } = {}) {
   return { ok: issues.length === 0 && drift.length === 0, checkedAt: now, products: prods.size, activeReservations: reservations.length, issues, drift, overdueReservations: overdue };
 }
 
+/* ---------------- D-07: dispute refund stock restore ----------------
+ * Called INSIDE the caller's transaction (adminResolveDispute) BEFORE any writes
+ * (Firestore: every read must precede every write in a tx). This helper touches
+ * ONLY stock/reservation/movement — money, escrow hold and dispute state stay
+ * with the caller. Stock movement reuses planLines (the one stock authority);
+ * exactly-once comes from three layers: the caller's terminal-status guard, the
+ * order.stockRestoredAt marker, and terminal reservation states.
+ * Returns { action, orderPatch } — merge orderPatch into the caller's order update. */
+async function disputeRefundStock(t, orderId, order, { now = new Date().toISOString(), actorUid = null, outcome = '' } = {}) {
+  const marker = (act, extra) => Object.assign({ stockRestoredAt: now, stockRestoredBy: actorUid, stockRestoredAction: act }, extra || {});
+  if (!order || typeof order !== 'object') return { action: 'SKIPPED_NOT_ORDER', orderPatch: null };
+  // Only a FULL refund to the buyer returns goods: split/release keep them with the seller.
+  if (outcome !== 'refund_buyer') return { action: 'SKIPPED_OUTCOME', orderPatch: null };
+  if (order.stockRestoredAt) return { action: 'SKIPPED_ALREADY_RESTORED', orderPatch: null };
+  const parsed = core.orderStockLines(order);
+  if (parsed.skip || !parsed.lines.length) {
+    const a = 'SKIPPED_' + String(parsed.skip || 'NO_LINES').toUpperCase();
+    return { action: a, orderPatch: marker(a) };
+  }
+  // Only a server-created reservation may drive a stock increase (never client items).
+  if (!order.reservationId) return { action: 'SKIPPED_NO_RESERVATION', orderPatch: marker('SKIPPED_NO_RESERVATION') };
+  const rRef = db.doc(RES + '/' + order.reservationId);
+  const rs = await t.get(rRef);
+  if (!rs.exists) return { action: 'SKIPPED_NO_RESERVATION', orderPatch: marker('SKIPPED_NO_RESERVATION') };
+  const r = rs.data() || {};
+  const rLines = Array.isArray(r.lines) ? r.lines : [];
+  if (!rLines.length) return { action: 'SKIPPED_NO_RESERVATION', orderPatch: marker('SKIPPED_NO_RESERVATION') };
+  const mode = r.status === 'ACTIVE' ? 'release' : (r.status === 'COMMITTED' ? 'restock' : null);
+  // RELEASED / EXPIRED / unknown = already ended or never valid -> idempotent skip.
+  if (!mode) {
+    const a = 'SKIPPED_' + String(r.status || 'UNKNOWN').toUpperCase();
+    return { action: a, orderPatch: marker(a) };
+  }
+  const products = await readProducts(t, [...new Set(rLines.map(l => l.productId))]);
+  const plan = core.planLines(null, products, { mode, order, reservationLines: rLines });
+  if (!plan.ok) {
+    if (mode === 'release') {
+      // Mirror endReservation: an ACTIVE hold is still ended when the product vanished.
+      t.update(rRef, { status: core.assertTransition('reservation', 'ACTIVE', 'RELEASED'), endedAt: now, endedBy: 'dispute_refund', releaseError: plan.error });
+      return { action: 'RELEASED_WITH_ERROR', orderPatch: marker('RELEASED_WITH_ERROR', { stockRestoreError: plan.error }) };
+    }
+    // Restock failed (e.g. product deleted): record it, never block the money refund.
+    return { action: 'SKIPPED_ERROR', error: plan.error, orderPatch: marker('SKIPPED_ERROR', { stockRestoreError: plan.error }) };
+  }
+  writeProductPatches(t, products, plan.working, now);
+  if (mode === 'release') {
+    t.update(rRef, { status: core.assertTransition('reservation', 'ACTIVE', 'RELEASED'), endedAt: now, endedBy: 'dispute_refund' });
+    movementDocs(t, 'RELEASE', orderId, '-' + order.reservationId, plan.lines, { sellerId: order.sellerId, actorUid }, now);
+    return { action: 'RELEASED', orderPatch: marker('RELEASED') };
+  }
+  // restock of a COMMITTED reservation: stock goes back; COMMITTED stays terminal,
+  // stamped so audits can see WHY the stock moved after the sale.
+  movementDocs(t, 'ONLINE_REFUND', orderId, '', plan.lines, { sellerId: order.sellerId, actorUid }, now);
+  t.update(rRef, { endedAt: now, endedBy: 'dispute_refund', disputeRefundedAt: now });
+  return { action: 'RESTOCKED', orderPatch: marker('RESTOCKED') };
+}
+
 /* ---------------- exported Cloud Functions ---------------- */
 exports.inventoryReserve = onCall({ region: REGION }, async req => {
   if (!req.auth) throw new HttpsError('unauthenticated', 'Ingia kwanza.');
@@ -348,4 +405,4 @@ exports.inventoryOrderUpdated = onDocumentUpdated({ document: 'orders/{orderId}'
 // off must still expire, so stock is never held forever.
 exports.inventoryReservationSweep = onSchedule({ schedule: 'every 5 minutes', region: REGION, timeZone: 'Africa/Dar_es_Salaam' }, async () => runSweep());
 
-exports._internal = { loadConfig, reserveOrder, endReservation, releaseOrderReservation, runSweep, settlementPrepare, settlementDecide, settlementFlush, reconcileSeller, isAdminAuth };
+exports._internal = { loadConfig, reserveOrder, endReservation, releaseOrderReservation, runSweep, settlementPrepare, settlementDecide, settlementFlush, reconcileSeller, isAdminAuth, disputeRefundStock };

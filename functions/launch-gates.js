@@ -10,9 +10,12 @@
  *   { auction, priceDrop, groupBuy, wallet, escrow, checkout, delivery, paidEntitlements : boolean }
  * Resolution, per feature:
  *   1. system/launch.<feature> is a boolean -> that value;
- *   2. otherwise, with SKH_LAUNCH_SCOPE=sokohuru in the functions environment -> OFF (production default);
- *   3. otherwise -> ON (historic behaviour; emulator suites and staging keep working).
- * The document is cached for 30 s per instance. */
+ *   2. otherwise, with SKH_LAUNCH_SCOPE=sokohuru in the functions environment -> OFF;
+ *   3. otherwise, on the emulator (FUNCTIONS_EMULATOR=true) -> ON (historic behaviour; suites keep working);
+ *   4. otherwise — a REAL deployment with no document and no scope -> OFF (fail-safe default:
+ *      [REMEDIATION 2026-11 C2] money/delivery features never switch themselves on).
+ * The document is cached for CACHE_TTL_MS (30 s) per instance: an emergency toggle reaches every
+ * instance within one TTL. */
 const admin = require('firebase-admin');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
@@ -51,8 +54,9 @@ const SCHEDULE_FEATURE = {
 const FEATURES = ['auction', 'priceDrop', 'groupBuy', 'wallet', 'escrow', 'checkout', 'delivery', 'paidEntitlements'];
 
 let cache = { at: 0, data: null };
+const CACHE_TTL_MS = 30000;
 async function launchDoc() {
-    if (cache.data && Date.now() - cache.at < 30000) return cache.data;
+    if (cache.data && Date.now() - cache.at < CACHE_TTL_MS) return cache.data;
     let data = {};
     try { const s = await admin.firestore().doc('system/launch').get(); data = (s.exists && s.data()) || {}; }
     catch (e) { logger.warn('[launch] system/launch unreadable; using environment default', { code: e && e.code }); }
@@ -62,7 +66,14 @@ async function launchDoc() {
 async function featureEnabled(feature) {
     const d = await launchDoc();
     if (typeof d[feature] === 'boolean') return d[feature];
-    return String(process.env.SKH_LAUNCH_SCOPE || '').toLowerCase() !== 'sokohuru';
+    if (String(process.env.SKH_LAUNCH_SCOPE || '').toLowerCase() === 'sokohuru') return false;
+    /* [REMEDIATION 2026-11 C2] Fail-safe: historic ON behaviour is kept only on the emulator.
+       Either emulator marker counts: FUNCTIONS_EMULATOR=true (battery children, tests) or
+       FIRESTORE_EMULATOR_HOST (functions/local-server.js and the documented e2e/CI starts set
+       only this one — without it every gated callable failed closed and broke e2e s8–s11).
+       A real deployment with no system/launch document and no explicit scope keeps every
+       gated feature OFF until the owner turns it on. */
+    return process.env.FUNCTIONS_EMULATOR === 'true' || !!process.env.FIRESTORE_EMULATOR_HOST;
 }
 function resetCache() { cache = { at: 0, data: null }; }
 
@@ -117,4 +128,4 @@ function applyLaunchGates(exp) {
     return gated;
 }
 
-module.exports = { applyLaunchGates, featureEnabled, resetCache, CALLABLE_FEATURE, SCHEDULE_FEATURE, FEATURES };
+module.exports = { applyLaunchGates, featureEnabled, resetCache, CALLABLE_FEATURE, SCHEDULE_FEATURE, FEATURES, CACHE_TTL_MS };
