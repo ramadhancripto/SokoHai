@@ -5,6 +5,10 @@ User-agent: *
 Allow: /
 # App actions, not content: support / search deep links and server paths
 Disallow: /*?support=
+# [SEO 2026-11-28] app actions opened from the public pages (/?fungua=ongeza-bidhaa ...): never a search result
+Disallow: /*?fungua=
+# Signed-in app views reached by share links are the app shell, not content
+Disallow: /*?notif=
 Disallow: /functions/
 Disallow: /__fn/
 Disallow: /admin/
