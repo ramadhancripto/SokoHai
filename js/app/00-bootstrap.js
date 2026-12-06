@@ -4,11 +4,9 @@
 // Faili zote za feature (01..24) zinaimportia `skh` kutoka hapa.
 // Mutable state & helpers zote za kiwango cha juu zimehamia kwenye `skh` object.
 
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
-import { getAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithCustomToken, signOut, updateProfile, signInWithPopup, GoogleAuthProvider, sendPasswordResetEmail, sendEmailVerification, verifyPasswordResetCode, confirmPasswordReset } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
-import { getFirestore, connectFirestoreEmulator, collection, addDoc, onSnapshot, query, orderBy, limit, where, updateDoc, doc, increment, arrayUnion, arrayRemove, getDocs, getDoc, getCountFromServer, startAfter, setDoc, deleteDoc, runTransaction, writeBatch, serverTimestamp, deleteField, documentId } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
-import { getFunctions, httpsCallable, httpsCallableFromURL } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-functions.js";
-import { initializeAppCheck, ReCaptchaEnterpriseProvider, getToken } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app-check.js";
+// Firebase services are now loaded lazily via js/app/lazy-firebase.js
+// This file only imports shared modules and sets up core skh object
+import { skhFirebase } from './lazy-firebase.js';
 import '../../shared/search-dictionary.js'; // [SEARCH-INTEL 2026-11-21] globalThis.SKHSearchDictionary (language data)
 import '../../shared/search-tokens.js'; // [SEARCH 2026-11-14] globalThis.SKHSearchTokens
 import '../../shared/location-core.js'; // [LOCATION 2026-11-21] globalThis.SKHLocationCore (one set of location rules)

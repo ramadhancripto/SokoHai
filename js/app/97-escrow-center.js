@@ -62,6 +62,7 @@ import { skh } from './00-bootstrap.js';
         } else if (role === 'buyer') {
             if (['held', 'shipped', 'awaiting_pickup', 'in_transit'].indexOf(o.status) !== -1) {
                 btns += B('Namba ya Kupokea', "window.skhOrderShowDeliveryCode('" + id + "')", '#00509d');
+                btns += B('Thibitisha Kupokea kwa Namba', "window.skhOrderConfirmDeliveryBuyer('" + id + "')", '#16a34a');
             }
             if (['held', 'shipped', 'awaiting_pickup', 'in_transit', 'delivered'].indexOf(o.status) !== -1) {
                 btns += B('Nimepokea — Toa Malipo', "window.skhOrderConfirmReceipt('" + id + "')", '#16a34a');
@@ -180,6 +181,17 @@ import { skh } from './00-bootstrap.js';
         try {
             var r = await call('orderConfirmDelivery')({ orderId: orderId, code: String(code).trim() });
             alert('Makabidhiano yamethibitishwa na server. Fedha zitatolewa mnunuzi akithibitisha, au kwa mujibu wa sera ya SokoPay iliyowekwa na Admin.');
+            if (window.skhOpenEscrowCenter) window.skhOpenEscrowCenter();
+            return r && r.data;
+        } catch (e) { alert('Kosa: ' + errText(e)); }
+    };
+
+    window.skhOrderConfirmDeliveryBuyer = async function (orderId) {
+        var code = window.skhPrompt ? await window.skhPrompt('Andika Namba ya Kupokea uliyopata (mf. DL-XXXXXXXX):') : prompt('Namba ya Kupokea:');
+        if (!code) return;
+        try {
+            var r = await call('confirmDelivery')({ orderId: orderId, code: String(code).trim().toUpperCase() });
+            alert('Hongera! Umefidhiana kupokea mzigo. Fedha zitatolewa kwa muuzaji kwa mujibu wa sera ya SokoPay.');
             if (window.skhOpenEscrowCenter) window.skhOpenEscrowCenter();
             return r && r.data;
         } catch (e) { alert('Kosa: ' + errText(e)); }

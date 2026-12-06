@@ -1,0 +1,42 @@
+# Favicon verification evidence (Task E)
+
+All checks below were executed on 2026-11-29 during the remediation session.
+No claim is made that Google has updated its cached icon.
+
+## 1. Production site (read-only fetches)
+
+| Check | Result |
+|---|---|
+| `GET https://sokohai.com/favicon.ico` | HTTP 200, **md5 `de63ea66…` = primary flat teal cart mark** (already live in production) |
+| `GET https://sokohai.com/assets/img/brand/sokohai-mark-48.png` | HTTP 200 |
+| `GET https://sokohai.com/assets/img/brand/sokohai-mark-96.png` | HTTP 200 (8,261 bytes) |
+
+## 2. Google's cached icon (the reason a recrawl is needed)
+
+| Check | Result |
+|---|---|
+| `GET https://www.google.com/s2/favicons?domain=sokohai.com&sz=128` | 301 → gstatic `faviconV2` → 128×128 **JPEG of the OLD glossy cart** (viewed and compared) |
+| Verdict | **Google Search cache is stale.** Website-side icons are correct; Google must be asked to recrawl. |
+
+## 3. Repository state at commit `eab6747` (this handover)
+
+| File | State |
+|---|---|
+| `/favicon.ico` (root) | Primary flat mark, md5 `de63ea66…` |
+| `firebase-auth-public/favicon.ico` | **Replaced in this commit**: was stale glossy (md5 `9dadc915…` = `_originals/brand/favicon-glossy-20261123.ico`), now flat `de63ea66…` |
+| `firebase-auth-public/index.html` | Full icon set declared: ico 16/32/48 + PNG 48 + 96; logo → `sokohai-mark-192.png` (flat) |
+| `firebase-auth-public/404.html` | Icon sizes corrected to ico 16/32/48 + PNG 48 |
+| `index.html` / `html/00-head.html` | 48/96/192 + ico + apple-touch — correct, no obsolete refs |
+| `tools/build_seo.mjs` | **Fixed in this commit**: emits the missing 96×96 link (all future `build:seo` pages consistent) |
+| `about.html`, `support.html`, `admin/index.html` | Icon lines synced to 48/96/192 set |
+| `sokohai-manifest.json`, `apple-touch-icon-180.png` | Glossy app icon kept **intentionally** (owner decision 2026-11-28: flat = tab/search/social identity, glossy = app icon) |
+| Assets | No image assets deleted; flat copies `firebase-auth-public/sokohai-mark-{48,96,192}.png` added |
+
+## 4. Owner action required (documented in report §8)
+
+1. Deploy the branch (site + `firebase-auth-public` hosting target).
+2. In Google Search Console: request indexing/recrawl for the homepage (and re-submit the favicon property if used).
+3. Re-check `google.com/s2/favicons?domain=sokohai.com&sz=128` on later days.
+4. **Do not claim Google's icon changed until it is independently verified.**
+
+Detailed narrative: `SOKOHAI-UI-STABILITY-REMEDIATION-REPORT.md` §8.

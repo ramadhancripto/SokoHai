@@ -4742,6 +4742,57 @@ exports.orderConfirmDelivery = onCall({ region: REGION }, async (req) => {
     return result;
 });
 
+/* Buyer: confirm delivery with the code they received = release escrow. */
+exports.confirmDelivery = onCall({ region: REGION }, async (req) => {
+    const auth = requireAuth(req);
+    const d = req.data || {};
+    const orderId = String(d.orderId || '');
+    const code = String(d.code || '').trim().toUpperCase();
+    if (!orderId || orderId.indexOf('/') !== -1 || !code) throw new HttpsError('invalid-argument', 'orderId na code zinahitajika.');
+    const orderRef = db.doc('orders/' + orderId);
+    const tokRef = db.doc('delivery_tokens/order_' + safeKey(orderId));
+    const cfg = await escrowConfig();
+    let result = null;
+    await db.runTransaction(async (t) => {
+        const os = await t.get(orderRef);
+        if (!os.exists) throw new HttpsError('not-found', 'Oda haipatikani.');
+        const o = os.data() || {};
+        if (String(o.buyerId || '') !== auth.uid) throw new HttpsError('permission-denied', 'Mnunuzi pekee anayethibitisha kupokea.');
+        if (['held', 'shipped', 'awaiting_pickup', 'in_transit'].indexOf(String(o.status || '')) === -1) {
+            throw new HttpsError('failed-precondition', 'Oda haiko tayari kwa makabidhiano (status: ' + o.status + ').');
+        }
+        if (o.paymentVerified !== true) {
+            throw new HttpsError('failed-precondition', 'Malipo hayajathibitishwa na server. Subiri uthibitisho wa malipo.');
+        }
+        const ts = await t.get(tokRef);
+        if (!ts.exists) throw new HttpsError('failed-precondition', 'Namba ya kupokea haikupatikani. Omba mpya kwenye oda yako.');
+        const tk = ts.data() || {};
+        if (Number(tk.attempts || 0) >= 5) throw new HttpsError('resource-exhausted', 'Majaribio mengi mno. Omba namba mpya.');
+        if (tk.expiresAt && Date.parse(tk.expiresAt) < Date.now()) throw new HttpsError('deadline-exceeded', 'Namba imeisha muda. Omba mpya.');
+        if (tk.kind !== 'order_delivery' || tk.status !== 'pending' || custodyHash(code) !== tk.tokenHash) {
+            t.update(tokRef, { attempts: FieldValue.increment(1), lastFailAt: new Date().toISOString() });
+            result = { ok: false, reason: 'wrong_code' };
+            return;
+        }
+        const now = new Date().toISOString();
+        const eligible = cfg.autoReleaseAfterDeliveryHours ? new Date(Date.now() + cfg.autoReleaseAfterDeliveryHours * 3600000).toISOString() : null;
+        t.update(tokRef, { status: 'used', usedAt: now, usedBy: auth.uid });
+        t.update(orderRef, {
+            status: 'delivered', deliveredAt: now, deliveryProofAt: now, deliveryProofBy: 'buyer_code',
+            releaseEligibleAt: eligible, updatedAt: now
+        });
+        result = { ok: true, status: 'delivered', releaseEligibleAt: eligible };
+    });
+    if (!result.ok) throw new HttpsError('permission-denied', 'Namba ya kupokea si sahihi.');
+    const o = (await orderRef.get()).data() || {};
+    try {
+        await db.collection('notifications').add({ userId: o.sellerId, title: 'Mteja amekabidhisha',
+            body: 'Mnunuzi amethibitisha kupokea mzigo kwa namba yake. Fedha zitatolewa kwa mujibu wa sera.',
+            createdAt: new Date().toISOString(), read: false, type: 'order', orderId });
+    } catch (e) { logBestEffort('confirmDelivery.notify', e); }
+    return result;
+});
+
 /* Buyer or seller opens a dispute: freezes escrow until an admin decides. */
 exports.disputeOpen = onCall({ region: REGION }, async (req) => {
     const auth = requireAuth(req);
@@ -4962,7 +5013,62 @@ exports.adminApproveOrderPrice = onCall({ region: REGION }, async (req) => {
         const tx = await ppVerifyTransaction(tid);
         if (tx.paid) settled = (await settlePesaPalPayment(tx, 'admin_price_review')).settled;
     }
-    return { ok: true, settled };
+    return { ok: true, settled });
+});
+
+/* Generic admin refund for a paid order — releases escrow to buyer wallet. */
+exports.refundOrder = onCall({ region: REGION }, async (req) => {
+    const auth = requireAuth(req);
+    if (!isAdmin(req)) throw new HttpsError('permission-denied', 'Admin pekee.');
+    const d = req.data || {};
+    const orderId = String(d.orderId || '');
+    const reason = String(d.reason || '').trim();
+    if (!orderId || orderId.indexOf('/') !== -1) throw new HttpsError('invalid-argument', 'orderId inahitajika.');
+    if (reason.length < 10) throw new HttpsError('invalid-argument', 'Andika sababu (angalau herufi 10).');
+    const ref = db.doc('orders/' + orderId);
+    const s = await ref.get();
+    if (!s.exists) throw new HttpsError('not-found', 'Oda haipatikani.');
+    const o = s.data() || {};
+    if (o.paymentVerified !== true) throw new HttpsError('failed-precondition', 'Malipo hayajathibitishwa — haiwezi kurudishwa.');
+    const holdRef = db.collection(ESCROW_HOLDS).doc('order_' + orderId);
+    const hs = await holdRef.get();
+    if (!hs.exists) throw new HttpsError('failed-precondition', 'Hakuna escrow hold ya oda hii.');
+    const hold = hs.data() || {};
+    if (hold.released === true) throw new HttpsError('failed-precondition', 'Escrow hii tayari imetolewa; haiwezi kurudishwa tena.');
+    const buyerUid = String(o.buyerId || '');
+    if (String(hold.payerUid || '') !== buyerUid) throw new HttpsError('failed-precondition', 'Mlipaji wa escrow si mnunuzi wa oda.');
+    const amount = moneyOf(hold.amount);
+    if (!(amount > 0)) throw new HttpsError('failed-precondition', 'Kiasi cha escrow si sahihi.');
+    const bdoc = await userDocFor(buyerUid);
+    if (!bdoc) throw new HttpsError('failed-precondition', 'Akaunti ya mnunuzi haipatikani.');
+    const now = new Date().toISOString();
+    const refundRef = db.collection('refunds').doc(stockCore.ids.refund(orderId));
+    const ledgerRef = db.doc('wallet_ledger/' + stockCore.ids.refundLedger(orderId));
+    let result = null;
+    await db.runTransaction(async (t) => {
+        const ls = await t.get(ledgerRef);
+        const rs = await t.get(refundRef);
+        const curHold = await t.get(holdRef);
+        if (ls.exists || (rs.exists && rs.data().status === 'COMPLETED') || curHold.data()?.released === true) {
+            result = { ok: true, already: true, state: 'REFUNDED' };
+            return;
+        }
+        if (curHold.data()?.released === true) throw new HttpsError('failed-precondition', 'Escrow hii tayari imetolewa.');
+        t.create(ledgerRef, { userId: bdoc.id, callerUid: auth.uid, amountTSh: amount, type: 'refund', orderId,
+            note: 'Admin refund: ' + reason.slice(0, 200), byAdmin: true, createdAt: now });
+        t.update(db.doc('users/' + bdoc.id), { walletBalance: FieldValue.increment(amount) });
+        t.set(holdRef, { released: true, releasedAt: now, releasedFor: 'admin_refund', releaseTrigger: 'admin_refund', refundedAmount: amount }, { merge: true });
+        t.set(refundRef, { refundId: refundRef.id, orderId, buyerId: buyerUid, amount, method: 'wallet', status: 'COMPLETED',
+            ledgerId: ledgerRef.id, reason, createdBy: auth.uid, createdAt: now, completedAt: now });
+        t.update(ref, { status: 'cancelled_not_fulfilled', refundStatus: 'refunded_to_wallet',
+            refundedAt: now, buyerRefund: amount, refundId: refundRef.id, updatedAt: now });
+        t.set(db.collection('admin_audit_log').doc(), adminAuth.auditEntry(req, 'ORDER_REFUNDED', { kind: 'order', id: orderId }, { amount, reason }));
+        result = { ok: true, state: 'REFUNDED', amount };
+    });
+    if (result && result.ok && !result.already) {
+        try { await db.collection('notifications').doc('refund_admin_' + safeKey(orderId)).set({ userId: buyerUid, type: 'refund', system: true, title: 'Refund ya oda', body: 'Admin ametoa uamuzi wa kurudisha TSh ' + Number(result.amount).toLocaleString() + ' kwenye wallet yako. Sababu: ' + reason.slice(0, 160), createdAt: now, read: false }); } catch (e) { logBestEffort('refund.notify', e); }
+    }
+    return result;
 });
 
 /* ---------------------------------------------------------------------

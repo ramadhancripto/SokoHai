@@ -1606,6 +1606,7 @@ service cloud.firestore {
     match /delivery_tokens/{id} {
       // A stale participant must not retain pickup access after cancellation or reassignment.
       // Handover is restricted to current sender and next transporter; delivery keeps its established rule.
+      // order_delivery: buyer confirms delivery with code; only the buyer (participant) may read.
       allow read: if signedIn() && resource.data.participants.hasAny([request.auth.uid])
         && (resource.data.get('kind', '') != 'pickup' || (
           resource.data.get('rideId', '') != ''
@@ -1622,6 +1623,9 @@ service cloud.firestore {
           && rideOf(resource.data.rideId).get('handoverTokenStatus', '') == 'pending'
           && (request.auth.uid == rideOf(resource.data.rideId).get('currentCustodian', rideOf(resource.data.rideId).get('driverId', ''))
               || request.auth.uid == rideOf(resource.data.rideId).get('nextTransporterId', ''))
+        ))
+        && (resource.data.get('kind', '') != 'order_delivery' || (
+          resource.data.participants.hasAny([request.auth.uid])
         ));
       allow write: if false;
     }
