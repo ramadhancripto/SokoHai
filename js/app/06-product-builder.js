@@ -628,6 +628,55 @@ function prefill(t){
   session++;closeEditor();render();
   if(state.options.length){const d=$('sellerVariantsDetails');if(d)d.open=true;notice('Chaguo za variants zimenakiliwa. Bonyeza "Tengeneza variants" upate variants mpya za bidhaa hii.');}
 }
-window.skhProductBuilder={load,collect,stockRequests,resumeCreate,prefill,bulkApply,hasPending:()=>pending>0,afterMetadata:()=>{state.metadataVersion++;},getOriginal:()=>copy(state.original)};
+// [2026-12-07] Quick-specs panel adapters writing directly into authoritative Product Builder state.
+function setQuickAttribute(name, val, filterable = true) {
+  const n = String(name || '').trim(); if (!n) return;
+  const v = String(val == null ? '' : val).trim();
+  const idx = state.attributes.findIndex(a => nameKey(a.name) === nameKey(n));
+  if (!v) {
+    if (idx >= 0) { state.attributes.splice(idx, 1); exportState(); render(); }
+    return;
+  }
+  if (idx >= 0) { state.attributes[idx].value = v; if (filterable) state.attributes[idx].filterable = true; }
+  else { state.attributes.push({ id: uid('attribute'), name: n, value: v, type: 'text', display: true, source: 'SELLER', filterable: !!filterable, filterKey: n }); }
+  exportState(); render();
+}
+function toggleQuickOptionValue(optName, valLabel) {
+  const n = String(optName || '').trim(), v = String(valLabel || '').trim(); if (!n || !v) return false;
+  let opt = state.options.find(o => nameKey(o.name) === nameKey(n));
+  if (!opt) {
+    opt = { id: uid('selector'), name: n, selectorType: /colou?r|rangi/i.test(n) ? 'color' : 'button', display: true, source: 'SELLER', values: [] };
+    state.options.push(opt);
+  }
+  const vi = opt.values.findIndex(x => key(x.label || x.value || x) === key(v));
+  let added = false;
+  if (vi >= 0) {
+    opt.values.splice(vi, 1);
+    if (!opt.values.length) state.options = state.options.filter(o => o !== opt);
+  } else {
+    opt.values.push({ id: uid('value'), label: v, value: v, images: [] });
+    added = true;
+  }
+  state.selectorsDirty = true; exportState(); render();
+  return added;
+}
+function toggleQuickFeature(featName) {
+  const n = String(featName || '').trim(); if (!n) return false;
+  const idx = state.features.findIndex(f => nameKey(f.name || f.label || f) === nameKey(n));
+  let added = false;
+  if (idx >= 0) state.features.splice(idx, 1);
+  else { state.features.push({ id: uid('feature'), name: n, value: 'Yes', type: 'text', display: true, source: 'SELLER', filterable: false }); added = true; }
+  exportState(); render();
+  return added;
+}
+function getQuickState() {
+  return {
+    attributes: copy(state.attributes),
+    options: copy(state.options),
+    features: copy(state.features),
+    variants: state.variants.filter(v => !v.removed).length
+  };
+}
+window.skhProductBuilder={load,collect,stockRequests,resumeCreate,prefill,bulkApply,setQuickAttribute,toggleQuickOptionValue,toggleQuickFeature,getQuickState,hasPending:()=>pending>0,afterMetadata:()=>{state.metadataVersion++;},getOriginal:()=>copy(state.original)};
 window.skhProductBuilderReset=()=>{state=empty();session++;closeEditor();render();};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();

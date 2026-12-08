@@ -199,8 +199,16 @@ function railSlot() {   // fallback only: Chat Discovery's row is not rendered
     const df = document.getElementById('skhDfHali'); if (!df || !df.parentNode) return null;
     el = document.createElement('div'); el.id = 'skhHxRail'; el.className = 'hx-slot hx-standalone'; df.parentNode.insertBefore(el, df); return el;
 }
-const mo = new MutationObserver(() => { const df = document.getElementById('skhDfHali'); if (df && !document.getElementById('skhHxRail')) load(false);
-    else if (df && document.querySelector('#skhDfHali #skhHxRail:empty') && !painting && hasCards()) paintRail(); });
+const mo = new MutationObserver(() => {
+    const df = document.getElementById('skhDfHali');
+    if (!df) return;
+    const slot = document.getElementById('skhHxRail');
+    if (!slot) load(false);
+    else if (slot.parentNode && df.contains(slot) && !slot.childNodes.length && !painting) {
+        if (!lastLoad || Date.now() - lastLoad >= 60000) load(false);
+        else if (hasCards()) paintRail();
+    }
+});
 if (document.body) mo.observe(document.body, { childList: true, subtree: true });
 window.skhStoriesReload = () => load(true);
 // rail may mount before sign-in finishes: reload once auth state is known/changes

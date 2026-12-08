@@ -150,7 +150,10 @@ t('T2: stock commit runs inside the settlement transaction, after the hold check
   assert.match(index, /stockCore\.escrowReleaseBlocked\(o\)/);
 });
 t('F6: rules make variantCombinations and reservedStock server-only; clients use productVariantsSave', () => {
-  assert.match(rules, /affectedKeys\(\)\.hasAny\(\['reservedStock','variantCombinations'\]\)/);
+  assert.match(rules, /(?:!ch\.hasAny\(\['reservedStock','variantCombinations'\]\)|!request\.resource\.data\.diff\(resource\.data\)\.affectedKeys\(\)\.hasAny\(\['reservedStock','variantCombinations'\]\))/);
+  if (/!ch\.hasAny\(\['reservedStock','variantCombinations'\]\)/.test(rules)) {
+    assert.match(rules, /let ch = request\.resource\.data\.diff\(resource\.data\)\.affectedKeys\(\);/);
+  }
   assert.match(rules, /!\('variantCombinations' in request\.resource\.data\)/);
   assert.match(rules, /match \/inventory_reservations\/\{id\}/);
   assert.match(read('js/app/08-app-state.js'), /wrapCallable\('productVariantsSave'\)/);

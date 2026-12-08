@@ -34,7 +34,7 @@ const CALLABLE_FEATURE = {
     walletAdjust: 'wallet', withdrawalRequest: 'wallet', withdrawalResolve: 'wallet',
     // escrow / SokoPay
     escrowRelease: 'escrow', sokopayReleaseLink: 'escrow', sokopayLinkWalletPay: 'escrow', disputeOpen: 'escrow', adminResolveDispute: 'escrow',
-    adminPaymentReviewResolve: 'escrow',
+    adminPaymentReviewResolve: 'escrow', confirmDelivery: 'escrow', refundOrder: 'escrow',
     // checkout
     orderWalletPay: 'checkout', serviceOrderWalletPay: 'checkout', pesapalCheckout: 'checkout', pesapalTransactionStatus: 'checkout',
     orderDeliveryCodeIssue: 'checkout', orderConfirmDelivery: 'checkout', negotiationOrderAction: 'checkout', adminApproveOrderPrice: 'checkout',
@@ -42,7 +42,9 @@ const CALLABLE_FEATURE = {
     deliveryAccept: 'delivery', deliveryOfferAccept: 'delivery', deliveryGenerateToken: 'delivery', deliveryConfirmCustody: 'delivery',
     deliveryStartTransit: 'delivery', deliveryPassengerBoard: 'delivery', deliveryComplete: 'delivery', deliveryDispute: 'delivery',
     deliveryTokenVerify: 'delivery', deliveryRouteBooking: 'delivery', deliveryOfferDecline: 'delivery', deliveryRouteSweep: 'delivery',
-    deliveryRouteRetry: 'delivery', deliveryReportTransportFault: 'delivery',
+    deliveryRouteRetry: 'delivery', deliveryReportTransportFault: 'delivery', deliveryPlanCorridor: 'delivery',
+    deliverySubmitRequest: 'delivery', deliverySubmitQuote: 'delivery', deliverySelectQuote: 'delivery',
+    deliveryRemindProviders: 'delivery', deliverySetProviderAvailability: 'delivery',
     // paid boost / subscription / agent fee through PesaPal (paid promotions use the manual workflow instead)
     entitlementGrant: 'paidEntitlements'
 };

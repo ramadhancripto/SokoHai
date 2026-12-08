@@ -476,6 +476,7 @@ import { skh } from './00-bootstrap.js';
                 skh.wrapCallable('clientErrorReport')({
                     kind: kind, message: msg, source: String(src || (e && e.stack) || '').slice(0, 300),
                     line: Number(line) || null, page: location.pathname,
+                    viewportWidth: (typeof window !== 'undefined' && window.innerWidth) ? Number(window.innerWidth) : 0,
                     appVersion: String(cfg.APP_VERSION || ''), userAgent: String(navigator.userAgent || '').slice(0, 160)
                 }).catch(function () {});
             } catch (er) {}

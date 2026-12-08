@@ -2,117 +2,186 @@
 <div id="rideRequestModal" data-nosnippet class="overlay-menu" role="dialog" aria-modal="true" aria-labelledby="rideRequestTitle" style="z-index:8650;">
     <div class="ride-sheet">
         <header class="ride-head">
-            <div class="ride-brand"><img src="assets/img/sokohai-cart-mark-192.webp" alt="" aria-hidden="true"><span><span class="skh-brand-lockup" aria-label="SokoHai"><span class="skh-brand-word" aria-hidden="true"><b class="skh-brand-soko">Soko</b><b class="skh-brand-hai">Hai</b></span><span class="skh-brand-arc" aria-hidden="true"></span></span><small>USAFIRI &amp; MIZIGO</small></span></div>
-            <button type="button" class="ride-close" onclick="closeModals()" aria-label="Funga na urudi">&#10005;</button>
+            <button type="button" class="skh-dash-back-btn" data-skh-top-back="1" onclick="window.skhBack ? window.skhBack() : closeModals()" aria-label="Rudi nyuma" data-skh-aria-sw="Rudi nyuma" data-skh-aria-en="Go back">&#8592; <span data-skh-sw="Rudi" data-skh-en="Back">Rudi</span></button>
+            <div class="ride-brand"><img src="assets/img/sokohai-cart-mark-192.webp" alt="" aria-hidden="true"><span><span class="skh-brand-lockup" aria-label="SokoHai"><span class="skh-brand-word" aria-hidden="true"><b class="skh-brand-soko">Soko</b><b class="skh-brand-hai">Hai</b></span><span class="skh-brand-arc" aria-hidden="true"></span></span><small data-skh-sw="USAFIRI &amp; MIZIGO" data-skh-en="TRANSPORT &amp; CARGO">USAFIRI &amp; MIZIGO</small></span></div>
+            <button type="button" class="ride-close" onclick="window.skhBack ? window.skhBack() : closeModals()" aria-label="Funga na urudi" data-skh-aria-sw="Funga na urudi" data-skh-aria-en="Close and return">&#10005;</button>
         </header>
+        <div class="skh-ts-tabs" role="tablist" aria-label="Sehemu za Usafiri" data-skh-aria-sw="Sehemu za Usafiri" data-skh-aria-en="Transport sections">
+            <button type="button" role="tab" id="rideTabBtnNew" class="skh-ts-tab is-active" aria-selected="true" onclick="window.skhSwitchTransportModalTab && window.skhSwitchTransportModalTab('new')" data-skh-sw="Ombi Jipya" data-skh-en="New Request">Ombi Jipya</button>
+            <button type="button" role="tab" id="rideTabBtnMy" class="skh-ts-tab" aria-selected="false" onclick="window.skhSwitchTransportModalTab && window.skhSwitchTransportModalTab('my_requests')" data-skh-sw="Maombi &amp; Ofa Zangu" data-skh-en="My Requests &amp; Offers">Maombi &amp; Ofa Zangu</button>
+        </div>
         <div class="ride-scroll">
-            <main class="ride-content">
-                <div class="ride-intro"><div class="ride-kicker">PANGA SAFARI YAKO</div><h3 id="rideRequestTitle">Omba usafiri au mzigo</h3><p>Weka maelezo ya safari ili kutafuta magari yanayopita njia yako.</p></div>
+            <main class="ride-content" id="ridePaneNew">
+                <div class="ride-intro">
+                    <div class="ride-kicker" data-skh-sw="PANGA SAFARI YAKO" data-skh-en="PLAN YOUR TRIP">PANGA SAFARI YAKO</div>
+                    <h3 id="rideRequestTitle" data-skh-sw="Omba usafiri au mzigo" data-skh-en="Request transport or cargo delivery">Omba usafiri au mzigo</h3>
+                    <p data-skh-sw="Chagua mkoa, wilaya na kata ili kulinganishwa na watoa usafiri walio hai, au chagua msafirishaji moja kwa moja." data-skh-en="Select region, district, and ward to match with active transport providers, or pick a specific carrier directly.">Chagua mkoa, wilaya na kata ili kulinganishwa na watoa usafiri walio hai, au chagua msafirishaji moja kwa moja.</p>
+                </div>
+                <div class="skh-ts-mode-toggle" role="group" aria-label="Aina ya ombi la usafiri" data-skh-aria-sw="Aina ya ombi la usafiri" data-skh-aria-en="Transport request mode">
+                    <button type="button" id="rideModeOpen" class="skh-ts-mode-btn is-active" onclick="window.skhSetTransportRequestMode && window.skhSetTransportRequestMode('open_request')" data-skh-sw="Ombi la Wazi · Linganisha Ofa" data-skh-en="Open Request · Compare Quotes">Ombi la Wazi · Linganisha Ofa</button>
+                    <button type="button" id="rideModeSelect" class="skh-ts-mode-btn" onclick="window.skhSetTransportRequestMode && window.skhSetTransportRequestMode('selected_provider')" data-skh-sw="Chagua Msafirishaji" data-skh-en="Select Carrier">Chagua Msafirishaji</button>
+                </div>
+                <div id="rideProviderPickerBox" class="ride-field" style="display:none;margin-bottom:12px;">
+                    <label for="rideProviderSelect"><span data-skh-sw="Chagua mtoa usafiri aliyesajiliwa" data-skh-en="Select registered transport provider">Chagua mtoa usafiri aliyesajiliwa</span> <span aria-hidden="true">*</span></label>
+                    <select id="rideProviderSelect"><option value="" data-skh-sw="-- Chagua Msafirishaji --" data-skh-en="-- Select Carrier --">-- Chagua Msafirishaji --</option></select>
+                </div>
                 <div class="ride-form">
                     <div class="ride-field">
-                        <label for="rideReqCategory">Aina ya safari <span aria-hidden="true">*</span></label>
+                        <label for="rideAutoMatchInput" data-skh-sw="Andika unachotaka kusafirisha (inajaza kiotomatiki)" data-skh-en="Type what you are transporting (auto-match)">Andika unachotaka kusafirisha (inajaza kiotomatiki)</label>
+                        <input type="search" id="rideAutoMatchInput" autocomplete="off" placeholder="Mfano: Ng'ombe 5, saruji mifuko 40, kifurushi, kuhama nyumba, abiria 3..." data-skh-ph-sw="Mfano: Ng'ombe 5, saruji mifuko 40, kifurushi, kuhama nyumba, abiria 3..." data-skh-ph-en="e.g. 5 cattle, 40 bags cement, express parcel, house moving, 3 passengers...">
+                        <div id="rideAutoMatchBar" class="skh-am-bar" aria-live="polite" hidden></div>
+                    </div>
+                    <div class="ride-field">
+                        <label for="rideReqCategory"><span data-skh-sw="Aina ya safari" data-skh-en="Trip category">Aina ya safari</span> <span aria-hidden="true">*</span></label>
                         <select id="rideReqCategory" onchange="window.updateDeliverySubcats()" aria-describedby="rideRequiredNote">
-                            <option value="">Chagua aina ya safari</option>
-                            <option value="Passengers">Usafiri wa abiria</option>
-                            <option value="Cargo">Mzigo / vifurushi</option>
-                            <option value="Livestock">Usafirishaji wa mifugo</option>
+                            <option value="" data-skh-sw="Chagua aina ya safari" data-skh-en="Select trip category">Chagua aina ya safari</option>
+                            <option value="Passengers" data-skh-sw="Usafiri wa abiria" data-skh-en="Passenger transport">Usafiri wa abiria</option>
+                            <option value="Parcel" data-skh-sw="Vifurushi na barua (haraka)" data-skh-en="Parcels &amp; express courier">Vifurushi na barua (haraka)</option>
+                            <option value="Cargo" data-skh-sw="Mzigo / mizigo ya kawaida" data-skh-en="General cargo">Mzigo / mizigo ya kawaida</option>
+                            <option value="Livestock" data-skh-sw="Usafirishaji wa mifugo" data-skh-en="Livestock transport">Usafirishaji wa mifugo</option>
+                            <option value="Agriculture" data-skh-sw="Mazao ya kilimo (magunia / kreti)" data-skh-en="Agricultural produce">Mazao ya kilimo (magunia / kreti)</option>
+                            <option value="ColdChain" data-skh-sw="Dawa / samaki / nyama (jokofu)" data-skh-en="Cold chain (perishables)">Dawa / samaki / nyama (jokofu)</option>
+                            <option value="Relocation" data-skh-sw="Kuhama nyumba / ofisi" data-skh-en="Home / office relocation">Kuhama nyumba / ofisi</option>
+                            <option value="HeavyMachinery" data-skh-sw="Mitambo mikubwa &amp; ujenzi" data-skh-en="Heavy machinery &amp; construction">Mitambo mikubwa &amp; ujenzi</option>
                         </select>
                     </div>
                     <div id="passengerDetailsDiv" class="ride-details ride-details--blue" style="display:none;">
-                        <h4>Maelezo ya abiria</h4>
+                        <h4 data-skh-sw="Maelezo ya abiria" data-skh-en="Passenger details">Maelezo ya abiria</h4>
                         <div class="ride-pair">
-                            <div class="ride-field"><label for="ridePaxCount">Idadi ya abiria</label><input type="number" id="ridePaxCount" value="1" min="1" inputmode="numeric"></div>
-                            <div class="ride-field"><label for="ridePaxLuggage">Nafasi ya mzigo</label><select id="ridePaxLuggage"><option value="No Luggage">Hana mzigo kabisa</option><option value="Small Bag">Mkoba / box ndogo</option><option value="Large Bag">Mizigo mikubwa</option></select></div>
+                            <div class="ride-field"><label for="ridePaxCount" data-skh-sw="Idadi ya abiria" data-skh-en="Number of passengers">Idadi ya abiria</label><input type="number" id="ridePaxCount" value="1" min="1" inputmode="numeric"></div>
+                            <div class="ride-field"><label for="ridePaxLuggage" data-skh-sw="Nafasi ya mzigo" data-skh-en="Luggage size">Nafasi ya mzigo</label><select id="ridePaxLuggage"><option value="No Luggage" data-skh-sw="Hana mzigo kabisa" data-skh-en="No luggage">Hana mzigo kabisa</option><option value="Small Bag" data-skh-sw="Mkoba / boksi dogo" data-skh-en="Small bag / box">Mkoba / boksi dogo</option><option value="Large Bag" data-skh-sw="Mizigo mikubwa" data-skh-en="Large luggage">Mizigo mikubwa</option></select></div>
                         </div>
                     </div>
                     <div id="livestockDetailsDiv" class="ride-details ride-details--green" style="display:none;">
-                        <h4>Maelezo ya mifugo</h4>
+                        <h4 data-skh-sw="Maelezo ya mifugo" data-skh-en="Livestock details">Maelezo ya mifugo</h4>
                         <div class="ride-pair">
-                            <div class="ride-field"><label for="rideAnimalType">Aina ya mifugo</label><select id="rideAnimalType"><option value="Ng'ombe/Mbuzi">Ng'ombe / mbuzi / kondoo</option><option value="Kuku/Poultry">Kuku / ndege</option><option value="Nguruwe">Nguruwe</option></select></div>
-                            <div class="ride-field"><label for="rideAnimalCount">Idadi ya mifugo</label><input type="number" id="rideAnimalCount" value="1" min="1" inputmode="numeric"></div>
+                            <div class="ride-field"><label for="rideAnimalType" data-skh-sw="Aina ya mifugo" data-skh-en="Livestock type">Aina ya mifugo</label><select id="rideAnimalType"><option value="Ng'ombe/Mbuzi" data-skh-sw="Ng'ombe / mbuzi / kondoo" data-skh-en="Cattle / goats / sheep">Ng'ombe / mbuzi / kondoo</option><option value="Kuku/Poultry" data-skh-sw="Kuku / ndege" data-skh-en="Poultry / birds">Kuku / ndege</option><option value="Nguruwe" data-skh-sw="Nguruwe" data-skh-en="Pigs">Nguruwe</option></select></div>
+                            <div class="ride-field"><label for="rideAnimalCount" data-skh-sw="Idadi ya mifugo" data-skh-en="Number of animals">Idadi ya mifugo</label><input type="number" id="rideAnimalCount" value="1" min="1" inputmode="numeric"></div>
                         </div>
                     </div>
                     <div id="cargoDetailsDiv" class="ride-details ride-details--gold" style="display:none;">
-                        <h4>Maelezo ya mzigo</h4>
-                        <div class="ride-field"><label for="cargoName">Jina / maelezo ya mzigo <span aria-hidden="true">*</span></label><input type="text" id="cargoName" placeholder="Mfano: TV inchi 55 na sofa 1"></div>
+                        <h4 data-skh-sw="Maelezo ya mzigo" data-skh-en="Cargo details">Maelezo ya mzigo</h4>
+                        <div class="ride-field"><label for="cargoName"><span data-skh-sw="Jina / maelezo ya mzigo" data-skh-en="Cargo name / description">Jina / maelezo ya mzigo</span> <span aria-hidden="true">*</span></label><input type="text" id="cargoName" placeholder="Mfano: TV inchi 55 na sofa 1" data-skh-ph-sw="Mfano: TV inchi 55 na sofa 1" data-skh-ph-en="e.g. 55-inch TV and 1 sofa"></div>
                         <div class="ride-pair">
-                            <div class="ride-field"><label for="cargoWeight">Uzito wa makadirio (kg)</label><input type="number" id="cargoWeight" placeholder="Uzito (kg)" min="0" inputmode="decimal"></div>
-                            <div class="ride-field"><label for="cargoSize">Idadi ya vifurushi</label><input type="text" id="cargoSize" placeholder="Mfano: box 3"></div>
+                            <div class="ride-field"><label for="cargoWeight" data-skh-sw="Uzito wa makadirio (kg)" data-skh-en="Estimated weight (kg)">Uzito wa makadirio (kg)</label><input type="number" id="cargoWeight" placeholder="Uzito (kg)" data-skh-ph-sw="Uzito (kg)" data-skh-ph-en="Weight (kg)" min="0" inputmode="decimal"></div>
+                            <div class="ride-field"><label for="cargoSize" data-skh-sw="Idadi ya vifurushi" data-skh-en="Number of packages">Idadi ya vifurushi</label><input type="text" id="cargoSize" placeholder="Mfano: maboksi 3" data-skh-ph-sw="Mfano: maboksi 3" data-skh-ph-en="e.g. 3 boxes"></div>
                         </div>
-                        <div class="ride-checks"><label for="isFragile"><input type="checkbox" id="isFragile"> Inavunjika</label><label for="isLiquid"><input type="checkbox" id="isLiquid"> Ni majimaji</label></div>
+                        <div class="ride-checks"><label for="isFragile"><input type="checkbox" id="isFragile"> <span data-skh-sw="Inavunjika" data-skh-en="Fragile">Inavunjika</span></label><label for="isLiquid"><input type="checkbox" id="isLiquid"> <span data-skh-sw="Ni majimaji" data-skh-en="Liquid">Ni majimaji</span></label></div>
                     </div>
                     <div class="ride-field">
-                        <label for="rideReqType">Chombo kinachohitajika <span aria-hidden="true">*</span></label>
-                        <select id="rideReqType" required aria-describedby="rideRequiredNote"><option value="">Chagua aina ya safari kwanza</option></select>
+                        <label for="rideReqType"><span data-skh-sw="Chombo kinachohitajika" data-skh-en="Vehicle required">Chombo kinachohitajika</span> <span aria-hidden="true">*</span></label>
+                        <select id="rideReqType" required aria-describedby="rideRequiredNote"><option value="" data-skh-sw="Chagua aina ya safari kwanza" data-skh-en="Select trip category first">Chagua aina ya safari kwanza</option></select>
+                    </div>
+                    <div id="rideExtraFeaturesDiv" class="ride-field" style="display:none;">
+                        <label style="font-size:12px;" data-skh-sw="Mahitaji ya ziada ya safari (hiari)" data-skh-en="Extra trip requirements (optional)">Mahitaji ya ziada ya safari (hiari)</label>
+                        <div class="skh-ride-feats">
+                            <label class="skh-del-feat"><input type="checkbox" class="ride-extra-feat" value="Urgent Express"> <span data-skh-sw="Haraka" data-skh-en="Urgent">Haraka</span></label>
+                            <label class="skh-del-feat"><input type="checkbox" class="ride-extra-feat" value="Loading Helpers"> <span data-skh-sw="Wapakiaji" data-skh-en="Helpers">Wapakiaji</span></label>
+                            <label class="skh-del-feat"><input type="checkbox" class="ride-extra-feat" value="Waterproof Cover"> <span data-skh-sw="Turubai" data-skh-en="Waterproof">Turubai</span></label>
+                            <label class="skh-del-feat"><input type="checkbox" class="ride-extra-feat" value="Cold Chain"> <span data-skh-sw="Jokofu" data-skh-en="Refrigerated">Jokofu</span></label>
+                            <label class="skh-del-feat"><input type="checkbox" class="ride-extra-feat" value="AC Required"> <span data-skh-sw="AC" data-skh-en="AC">AC</span></label>
+                            <label class="skh-del-feat"><input type="checkbox" class="ride-extra-feat" value="Round Trip"> <span data-skh-sw="Kwenda na Kurudi" data-skh-en="Round Trip">Kwenda na Kurudi</span></label>
+                            <label class="skh-del-feat"><input type="checkbox" class="ride-extra-feat" value="Insurance Needed"> <span data-skh-sw="Bima" data-skh-en="Insured">Bima</span></label>
+                        </div>
                     </div>
                     <section class="ride-route" aria-labelledby="rideRouteTitle">
-                        <h4 id="rideRouteTitle">Njia ya safari</h4>
+                        <h4 id="rideRouteTitle" data-skh-sw="Njia ya safari · Mkoa &rarr; Wilaya &rarr; Kata" data-skh-en="Trip route · Region &rarr; District &rarr; Ward">Njia ya safari · Mkoa &rarr; Wilaya &rarr; Kata</h4>
+                        <div class="skh-ts-locbox" style="margin-bottom:10px;">
+                            <b><span data-skh-sw="Eneo la kuchukulia" data-skh-en="Pickup location">Eneo la kuchukulia</span> *</b>
+                            <div class="skh-ts-grid3">
+                                <select id="ridePickupRegion" aria-label="Mkoa wa kuchukulia" data-skh-aria-sw="Mkoa wa kuchukulia" data-skh-aria-en="Pickup region" required></select>
+                                <select id="ridePickupDistrict" aria-label="Wilaya ya kuchukulia" data-skh-aria-sw="Wilaya ya kuchukulia" data-skh-aria-en="Pickup district" required disabled></select>
+                                <select id="ridePickupWard" aria-label="Kata au eneo la kuchukulia" data-skh-aria-sw="Kata au eneo la kuchukulia" data-skh-aria-en="Pickup ward or area"></select>
+                            </div>
+                            <input type="text" id="ridePickupWardCustom" style="display:none;margin-top:6px;" placeholder="Andika kata / mtaa wa kuchukulia" data-skh-ph-sw="Andika kata / mtaa wa kuchukulia" data-skh-ph-en="Enter pickup ward or street">
+                            <input type="text" id="ridePickupNote" style="margin-top:6px;" placeholder="Alama maarufu / mtaa (hiari)" data-skh-ph-sw="Alama maarufu / mtaa (hiari)" data-skh-ph-en="Landmark / street (optional)">
+                        </div>
+                        <div class="skh-ts-locbox" style="margin-bottom:10px;">
+                            <b><span data-skh-sw="Eneo la kufikisha" data-skh-en="Destination location">Eneo la kufikisha</span> *</b>
+                            <div class="skh-ts-grid3">
+                                <select id="rideDestRegion" aria-label="Mkoa wa kufikisha" data-skh-aria-sw="Mkoa wa kufikisha" data-skh-aria-en="Destination region" required></select>
+                                <select id="rideDestDistrict" aria-label="Wilaya ya kufikisha" data-skh-aria-sw="Wilaya ya kufikisha" data-skh-aria-en="Destination district" required disabled></select>
+                                <select id="rideDestWard" aria-label="Kata au eneo la kufikisha" data-skh-aria-sw="Kata au eneo la kufikisha" data-skh-aria-en="Destination ward or area"></select>
+                            </div>
+                            <input type="text" id="rideDestWardCustom" style="display:none;margin-top:6px;" placeholder="Andika kata / mtaa wa kufikisha" data-skh-ph-sw="Andika kata / mtaa wa kufikisha" data-skh-ph-en="Enter destination ward or street">
+                            <input type="text" id="rideDestNote" style="margin-top:6px;" placeholder="Alama maarufu / mtaa (hiari)" data-skh-ph-sw="Alama maarufu / mtaa (hiari)" data-skh-ph-en="Landmark / street (optional)">
+                        </div>
                         <div class="ride-route-fields">
-                            <div class="ride-field ride-origin"><label for="rideReqFrom">Kutokea wapi <span aria-hidden="true">*</span></label><input type="text" id="rideReqFrom" placeholder="Mtaa, wilaya au mkoa wa kuanzia" required aria-describedby="rideChainNote"><small id="rideChainNote" class="ride-chain-note" hidden>Safari inaendelea kutoka mwisho wa safari iliyopita.</small></div>
-                            <div class="ride-field ride-destination"><label for="rideReqTo">Kufika wapi <span aria-hidden="true">*</span></label><input type="text" id="rideReqTo" placeholder="Mtaa, wilaya au mkoa wa mwisho" required></div>
+                            <div class="ride-field ride-origin"><label for="rideReqFrom"><span data-skh-sw="Kutokea wapi" data-skh-en="From">Kutokea wapi</span> <span aria-hidden="true">*</span></label><input type="text" id="rideReqFrom" placeholder="Mtaa, wilaya au mkoa wa kuanzia" data-skh-ph-sw="Mtaa, wilaya au mkoa wa kuanzia" data-skh-ph-en="Origin street, district, or region" required aria-describedby="rideChainNote"><small id="rideChainNote" class="ride-chain-note" hidden data-skh-sw="Safari inaendelea kutoka mwisho wa safari iliyopita." data-skh-en="Continuing from the end of the previous leg.">Safari inaendelea kutoka mwisho wa safari iliyopita.</small></div>
+                            <div class="ride-field ride-destination"><label for="rideReqTo"><span data-skh-sw="Kufika wapi" data-skh-en="To">Kufika wapi</span> <span aria-hidden="true">*</span></label><input type="text" id="rideReqTo" placeholder="Mtaa, wilaya au mkoa wa mwisho" data-skh-ph-sw="Mtaa, wilaya au mkoa wa mwisho" data-skh-ph-en="Destination street, district, or region" required></div>
                         </div>
                     </section>
-                    <div class="ride-field"><label for="receiverPhone">Namba ya simu ya mpokeaji mwisho <span aria-hidden="true">*</span></label><input type="tel" id="receiverPhone" placeholder="Mfano: 07XX XXX XXX" autocomplete="tel" inputmode="tel" required aria-describedby="rideRequiredNote"></div>
-                    <p class="ride-note" id="rideRequiredNote">Kwa kutafuta gari, jaza unakotokea na unakokwenda. Kwa kutangaza ombi, jaza sehemu zenye alama *.</p>
+                    <div class="ride-pair">
+                        <div class="ride-field"><label for="rideBudgetFare" data-skh-sw="Bajeti ya makadirio (TSh)" data-skh-en="Estimated budget (TSh)">Bajeti ya makadirio (TSh)</label><input type="number" id="rideBudgetFare" min="0" inputmode="numeric" placeholder="Mfano: 45000" data-skh-ph-sw="Mfano: 45000" data-skh-ph-en="e.g. 45000"></div>
+                        <div class="ride-field"><label for="rideExpiryHours" data-skh-sw="Muda wa ombi kuisha" data-skh-en="Request expires in">Muda wa ombi kuisha</label><select id="rideExpiryHours"><option value="6" data-skh-sw="Saa 6" data-skh-en="6 hours">Saa 6</option><option value="12" data-skh-sw="Saa 12" data-skh-en="12 hours">Saa 12</option><option value="24" selected data-skh-sw="Saa 24" data-skh-en="24 hours">Saa 24</option><option value="48" data-skh-sw="Saa 48" data-skh-en="48 hours">Saa 48</option><option value="72" data-skh-sw="Siku 3" data-skh-en="3 days">Siku 3</option></select></div>
+                    </div>
+                    <div class="ride-pair">
+                        <div class="ride-field"><label for="ridePickupDate" data-skh-sw="Tarehe ya kuchukua" data-skh-en="Pickup date">Tarehe ya kuchukua</label><input type="date" id="ridePickupDate"></div>
+                        <div class="ride-field"><label for="receiverPhone"><span data-skh-sw="Namba ya simu ya mpokeaji" data-skh-en="Recipient phone number">Namba ya simu ya mpokeaji</span> <span aria-hidden="true">*</span></label><input type="tel" id="receiverPhone" placeholder="Mfano: 07XX XXX XXX" data-skh-ph-sw="Mfano: 07XX XXX XXX" data-skh-ph-en="e.g. 07XX XXX XXX" autocomplete="tel" inputmode="tel" required aria-describedby="rideRequiredNote"></div>
+                    </div>
+                    <div class="ride-field"><label for="rideExtraNotes" data-skh-sw="Maelezo ya ziada (hiari)" data-skh-en="Additional notes (optional)">Maelezo ya ziada (hiari)</label><textarea id="rideExtraNotes" rows="2" placeholder="Masharti maalum ya mzigo au muda..." data-skh-ph-sw="Masharti maalum ya mzigo au muda..." data-skh-ph-en="Special cargo or timing instructions..."></textarea></div>
+                    <div id="rideSubmitResultBox" style="display:none;margin:8px 0;"></div>
+                    <p class="ride-note" id="rideRequiredNote" data-skh-sw="Chagua mkoa na wilaya ya kuchukulia na kufikisha. Watoa usafiri wote wanaolingana wataarifiwa na kutuma ofa zao." data-skh-en="Select region and district for both pickup and destination. Matching active carriers will be notified to send quotes.">Chagua mkoa na wilaya ya kuchukulia na kufikisha. Watoa usafiri wote wanaolingana wataarifiwa na kutuma ofa zao.</p>
                     <div class="ride-actions">
-                        <button type="button" onclick="window.skhRouteMatcherSearch()" id="btnSubmitRideReq" class="ride-primary"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m16 16 4 4"></path></svg><span>Tafuta magari kwa njia hii</span></button>
-                        <button type="button" onclick="broadcastRideRequest()" id="btnBroadcastRideReq" class="ride-secondary">Usipopata gari: tangaza ombi kwa madereva / wakala</button>
-                        <button type="button" onclick="closeModals()" class="ride-cancel">Ghairi na rudi</button>
+                        <button type="button" onclick="window.skhSubmitStructuredTransportRequest && window.skhSubmitStructuredTransportRequest()" id="btnStructuredTransportSubmit" class="ride-primary" data-skh-sw="Tuma Ombi la Wazi &amp; Linganisha Ofa" data-skh-en="Submit Open Request &amp; Compare Quotes">Tuma Ombi la Wazi &amp; Linganisha Ofa</button>
+                        <button type="button" onclick="window.skhRouteMatcherSearch()" id="btnSubmitRideReq" class="ride-secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m16 16 4 4"></path></svg><span data-skh-sw="Tafuta magari kwa njia hii" data-skh-en="Find vehicles on this route">Tafuta magari kwa njia hii</span></button>
+                        <button type="button" onclick="broadcastRideRequest()" id="btnBroadcastRideReq" class="ride-secondary" data-skh-sw="Tangaza ombi kwa madereva na mawakala" data-skh-en="Broadcast request to drivers &amp; agents">Tangaza ombi kwa madereva na mawakala</button>
+                        <button type="button" onclick="window.skhBack ? window.skhBack() : closeModals()" class="ride-cancel" data-skh-sw="Ghairi na rudi" data-skh-en="Cancel and go back">Ghairi na rudi</button>
                     </div>
                 </div>
             </main>
+            <section class="ride-content" id="ridePaneMyRequests" style="display:none;" aria-label="Maombi na ofa zako za usafiri" data-skh-aria-sw="Maombi na ofa zako za usafiri" data-skh-aria-en="Your transport requests and quotes">
+                <div class="skh-ts-bar">
+                    <div>
+                        <h3 style="margin:0;" data-skh-sw="Maombi &amp; Ofa Zangu za Usafiri" data-skh-en="My Transport Requests &amp; Quotes">Maombi &amp; Ofa Zangu za Usafiri</h3>
+                        <small data-skh-sw="Linganisha ofa, tuma ukumbusho, chagua msafirishaji au fuatilia hali." data-skh-en="Compare quotes, send reminders, choose a carrier, or track status.">Linganisha ofa, tuma ukumbusho, chagua msafirishaji au fuatilia hali.</small>
+                    </div>
+                    <button type="button" class="skh-ts-btn" onclick="window.skhLoadMyTransportRequests && window.skhLoadMyTransportRequests()" data-skh-sw="Onyesha Upya" data-skh-en="Refresh">Onyesha Upya</button>
+                </div>
+                <div id="rideMyRequestsList" class="skh-ts-list"></div>
+            </section>
         </div>
     </div>
 </div>
 
-    <!-- MODAL YA CHAGUO LA USAFIRI (Imesafishwa) -->
+    <!-- MODAL YA CHAGUO LA USAFIRI -->
 <div id="deliveryChoiceModal" data-nosnippet class="overlay-menu" style="z-index: 8000; display: none;">
     <div class="form-box" style="display:block; max-width:380px; text-align:center; border-top: 8px solid var(--gold); border-radius: 24px; padding: 30px;">
-        <div style="font-size:40px; margin-bottom:10px;"></div>
-        <h3 style="margin-top:0; color: var(--primary-dark);">Utapokeaje Mzigo?</h3>
-        <p style="font-size:13px; color:#64748b; margin-bottom:25px;">chagua njia moja ya kupokea bidhaa yako kabla ya kulipia.</p>
+        <h3 style="margin-top:0; color: var(--primary-dark);" data-skh-sw="Utapokeaje Mzigo?" data-skh-en="How will you receive your order?">Utapokeaje Mzigo?</h3>
+        <p style="font-size:13px; color:#64748b; margin-bottom:25px;" data-skh-sw="Chagua njia moja ya kupokea bidhaa yako kabla ya kulipia." data-skh-en="Choose a delivery method before paying.">Chagua njia moja ya kupokea bidhaa yako kabla ya kulipia.</p>
         
-        <!-- Button 1 -->
         <div onclick="proceedToDeliverySelection()" style="background:#fffbeb; border:2px solid var(--gold); padding:18px; border-radius:16px; cursor:pointer; margin-bottom:15px; text-align:left; display: block;">
-            <b style="color:var(--primary-dark); font-size:15px; display: block;"> Tumia Usafiri wa Sokohai</b>
-            <p style="margin:5px 0 0; font-size: 13px; color:#92400e;">Salama zaidi. Chagua gari/dereva sasa hivi alete mzigo wako.</p>
+            <b style="color:var(--primary-dark); font-size:15px; display: block;" data-skh-sw="Tumia Usafiri wa SokoHai" data-skh-en="Use SokoHai Delivery">Tumia Usafiri wa SokoHai</b>
+            <p style="margin:5px 0 0; font-size: 13px; color:#92400e;" data-skh-sw="Salama zaidi. Chagua gari au dereva sasa hivi alete mzigo wako." data-skh-en="Safer option. Pick a vehicle or driver right now to deliver your order.">Salama zaidi. Chagua gari au dereva sasa hivi alete mzigo wako.</p>
         </div>
 
-        <!-- Button 2 -->
         <div onclick="proceedToSelfPickup()" style="background:#f8fafc; border:1px solid #cbd5e1; padding:18px; border-radius:16px; cursor:pointer; text-align:left; display: block;">
-            <b style="color:#475569; font-size:15px; display: block;">Nitachukua Mwenyewe</b>
-            <p style="margin:5px 0 0; font-size: 13px; color:#64748b;">Mteja utawajibika kufuata mzigo wenyewe dukani kwa muuzaji.</p>
+            <b style="color:#475569; font-size:15px; display: block;" data-skh-sw="Nitachukua Mwenyewe" data-skh-en="Self Pickup">Nitachukua Mwenyewe</b>
+            <p style="margin:5px 0 0; font-size: 13px; color:#64748b;" data-skh-sw="Utachukua mzigo wako moja kwa moja dukani kwa muuzaji." data-skh-en="Pick up your items directly from the seller's store.">Utachukua mzigo wako moja kwa moja dukani kwa muuzaji.</p>
         </div>
 
-        <!-- Button 3: Ghairi -->
-<button onclick="cancelCurrentOrder()" style="margin-top:20px; background:none; border:none; color:#ef4444; font-weight:bold; text-decoration:underline; cursor:pointer; font-size:14px; width:100%;">
-     GHAIRI ODA
-</button>
+        <button type="button" onclick="cancelCurrentOrder()" style="margin-top:20px; background:none; border:none; color:#B43E3B; font-weight:700; text-decoration:underline; cursor:pointer; font-size:13.5px; width:100%;" data-skh-sw="Ghairi oda" data-skh-en="Cancel order">Ghairi oda</button>
     </div>
 </div>
 
-<!-- ============================================================
-     ROUTE MATCHER (2026-09) — Matokeo ya magari yaliyochambuliwa
-     na SokoHai kutokana na NJIA na vigezo vya mteja. Kila kadi
-     inaingilia majadiliano na msafirishaji husika (nego engine).
-     ============================================================ -->
+<!-- ROUTE MATCHER MODAL -->
 <div id="routeMatchModal" data-nosnippet class="overlay-menu" style="z-index:8700; display:none;">
     <div class="rm-sheet" role="dialog" aria-modal="true" aria-labelledby="rmTitle">
         <div class="rm-head">
             <span class="rm-head-ic" id="rmHeadIcon"></span>
             <div>
-                <h3 id="rmTitle">Magari yanayopitia njia yako</h3>
-                <span class="rm-sub">Yamechambuliwa na SokoHai kulingana na route na vigezo vyako</span>
+                <h3 id="rmTitle" data-skh-sw="Magari yanayopitia njia yako" data-skh-en="Vehicles matching your route">Magari yanayopitia njia yako</h3>
+                <span class="rm-sub" data-skh-sw="Yamechambuliwa na SokoHai kulingana na njia na vigezo vyako" data-skh-en="Matched by SokoHai based on your route and requirements">Yamechambuliwa na SokoHai kulingana na njia na vigezo vyako</span>
             </div>
-            <button type="button" class="rm-close" id="rmCloseBtn" aria-label="Funga">&times;</button>
+            <button type="button" class="rm-close" id="rmCloseBtn" aria-label="Funga" data-skh-aria-sw="Funga" data-skh-aria-en="Close">&times;</button>
         </div>
         <div class="rm-crit" id="rmCrit"></div>
         <div class="rm-list" id="rmResults"></div>
         <div class="rm-foot" id="rmFooter">
             <button type="button" class="rm-foot-broadcast" id="rmBroadcastBtn" onclick="window.skhRouteMatcherBroadcast()">
-                <span id="rmBroadcastIco"></span> Usipopata gari: tangaza ombi kwa madereva / wakala
+                <span id="rmBroadcastIco"></span> <span data-skh-sw="Tangaza ombi kwa madereva na mawakala" data-skh-en="Broadcast request to drivers &amp; agents">Tangaza ombi kwa madereva na mawakala</span>
             </button>
-            <button type="button" class="rm-foot-back" onclick="document.getElementById('routeMatchModal').style.display='none';document.getElementById('rideRequestModal').style.display='flex';">Rudi kuhariri</button>
+            <button type="button" class="rm-foot-back" onclick="document.getElementById('routeMatchModal').style.display='none';document.getElementById('rideRequestModal').style.display='flex';" data-skh-sw="Rudi kuhariri" data-skh-en="Back to edit">Rudi kuhariri</button>
         </div>
     </div>
 </div>

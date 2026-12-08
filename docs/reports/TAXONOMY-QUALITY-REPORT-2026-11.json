@@ -11,9 +11,9 @@
    "MINERAL_RESOURCE_DOMAIN": 1,
    "FALLBACK": 1
   },
-  "productCategoriesWithLeaves": 29,
-  "leaves": 733,
-  "productTypes": 5418,
+  "productCategoriesWithLeaves": 30,
+  "leaves": 863,
+  "productTypes": 7954,
   "duplicateTypeIds": [],
   "duplicateTypeLabelsInBranch": 0,
   "categoryLevelDefaultTypes": 225,
@@ -53,8 +53,8 @@
   ]
  },
  "sellerVsBuyer": {
-  "sellerCategories": 34,
-  "buyerCategories": 34,
+  "sellerCategories": 35,
+  "buyerCategories": 35,
   "identical": true,
   "subcategoryGaps": []
  },
@@ -71,6 +71,7 @@
    "CAT-12",
    "CAT-13",
    "CAT-15",
+   "CAT-16",
    "CAT-30",
    "CAT-33",
    "CAT-34",
@@ -211,15 +212,15 @@
   ]
  },
  "services": {
-  "legacyCategories": 19,
-  "legacySubcategories": 72,
+  "legacyCategories": 36,
+  "legacySubcategories": 279,
   "canonicalServiceDomains": 10
  },
  "images": {
   "files": 49,
   "canonicalIdsWithImage": 21,
   "sellerCategoriesWithImage": 17,
-  "sellerCategories": 34,
+  "sellerCategories": 35,
   "unusedFiles": [
    "huduma",
    "kale",

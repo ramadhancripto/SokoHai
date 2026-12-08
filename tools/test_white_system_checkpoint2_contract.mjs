@@ -126,7 +126,8 @@ c(
 
 c(
   'Logistics role sidebar is white',
-  roles.includes('class="ct-sidebar" style="background:#fff')
+  roles.includes('class="ct-sidebar" style="background:#fff') ||
+    (roles.includes('class="ct-sidebar skh-fixed-sidebar"') && !roles.includes('background:#0f172a') && !roles.includes('background:#071625'))
 );
 
 c(

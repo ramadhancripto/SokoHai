@@ -5,7 +5,7 @@ const b = await chromium.launch();
 const p = await (await b.newContext({ viewport:{width:1440,height:950} })).newPage();
 const errs=[]; p.on('pageerror', e=>errs.push(String(e.message).slice(0,140)));
 const dialogs=[]; p.on('dialog', async d => { dialogs.push(d.message()); await d.dismiss(); });
-await p.goto('http://localhost:8080/', { waitUntil:'domcontentloaded' });
+await p.goto(process.env.SKH_APP_URL || 'http://localhost:8080/', { waitUntil:'domcontentloaded' });
 await p.waitForTimeout(5000);
 const w = await p.$('button:has-text("ENDELEA NDANI")'); if (w) { try{ await w.click({timeout:1500}); }catch(e){} }
 await p.waitForTimeout(500);

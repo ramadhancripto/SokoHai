@@ -58,7 +58,7 @@ const CATEGORY_REGISTRY = Object.freeze([
 
 /* Only hierarchy explicitly supplied in the approved Master Taxonomy is
  * represented. Missing detail is intentionally absent, never invented. */
-const PRODUCT_SUBCATEGORIES = Object.freeze({
+const BASE_PRODUCT_SUBCATEGORIES = Object.freeze({
   'CAT-01': [
     'Nafaka, Unga & Mikunde', 'Mboga & Fresh Produce', 'Matunda', 'Mizizi & Viazi',
     'Nyama', 'Samaki & Seafood', 'Maziwa & Dairy', 'Mayai',
@@ -198,6 +198,19 @@ const PRODUCT_SUBCATEGORIES = Object.freeze({
   'CAT-42': ['Viwanja', 'Ardhi ya Kilimo', 'Ardhi ya Makazi', 'Ardhi ya Biashara', 'Ardhi ya Viwanda', 'Ardhi ya Ufugaji', 'Ardhi ya Misitu / Asili', 'Ardhi ya Taasisi / Community', 'Nyumba', 'Apartments', 'Vyumba / Rooms', 'Villas', 'Townhouses', 'Commercial Buildings', 'Offices', 'Shops / Retail Spaces', 'Warehouses', 'Workshops', 'Industrial Properties', 'Farms', 'Ranches', 'Hotels / Lodges', 'Guest Houses', 'Rental Properties', 'Property for Sale', 'Property for Lease', 'Property for Rent', 'Property Development', 'Property Projects', 'Property Investment Opportunities'],
   'CAT-43': ['Metallic Minerals', 'Precious Metals', 'Gemstones', 'Industrial Minerals', 'Construction Minerals', 'Energy Minerals', 'Strategic / Critical Minerals', 'Rare Earth Elements & Minerals', 'Ores', 'Mineral Concentrates', 'Processed Minerals', 'Refined Minerals & Metals', 'Mineral Salts', 'Dimension Stone', 'Aggregates & Stone Materials', 'Sand, Gravel & Clay', 'Mineral By-products', 'Mineral Samples & Specimens', 'Gem Rough', 'Cut & Polished Gemstones', 'Mineral Trade Products']
 });
+const _skipEnrichment = Boolean(typeof process !== 'undefined' && process.env && process.env.SKH_TAXONOMY_SKIP_OWNER_BRANCHES);
+const _ENRICH = _skipEnrichment ? { EXTRA_SUBCATEGORIES: {}, EXTRA_PRODUCT_TYPES: {}, CATEGORY_LOWER_LEVEL_PROFILES: {} } : require('./canonical-taxonomy-enrichment.js');
+const _subNorm = v => String(v || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const PRODUCT_SUBCATEGORIES = Object.freeze(Object.fromEntries(
+  [...new Set([...Object.keys(BASE_PRODUCT_SUBCATEGORIES), ...Object.keys(_ENRICH.EXTRA_SUBCATEGORIES || {})])]
+    .sort()
+    .map(cid => {
+      const base = BASE_PRODUCT_SUBCATEGORIES[cid] || [];
+      const seen = new Set(base.map(_subNorm));
+      const extras = (_ENRICH.EXTRA_SUBCATEGORIES?.[cid] || []).filter(s => { const k = _subNorm(s); if (!k || seen.has(k)) return false; seen.add(k); return true; });
+      return [cid, Object.freeze([...base, ...extras])];
+    })
+));
 
 /* Approved product-definition authority. The category registry above remains the
  * identity authority; these definitions add the reusable Product → Attribute →
@@ -347,26 +360,93 @@ const BASE_PRODUCT_TYPE_DEFINITIONS = Object.freeze({
  * an existing sub-category. Existing labels (and therefore existing ids) are kept first;
  * owner labels not yet present are appended; empty PARTIAL branches become filled. */
 const ownerNorm = v => String(v || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-const OWNER_BRANCHES = (typeof process !== 'undefined' && process.env && process.env.SKH_TAXONOMY_SKIP_OWNER_BRANCHES) ? {} : require('./canonical-taxonomy-owner-branches.js');
-const mergeLabels = (base, extra) => { const seen = new Set((base || []).map(ownerNorm)); return [...(base || []), ...(extra || []).filter(x => { const k = ownerNorm(x); if (!k || seen.has(k)) return false; seen.add(k); return true; })]; };
-const PRODUCT_TYPE_DEFINITIONS = Object.freeze(Object.fromEntries([...new Set([...Object.keys(BASE_PRODUCT_TYPE_DEFINITIONS), ...Object.keys(OWNER_BRANCHES)])].map(cid => {
+const _slugKey = v => String(v || '').normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').toUpperCase() || 'UNNAMED';
+const OWNER_BRANCHES = _skipEnrichment ? {} : require('./canonical-taxonomy-owner-branches.js');
+const mergeLabels = (base, extra) => { const seen = new Set((base || []).map(_slugKey)); return [...(base || []), ...(extra || []).filter(x => { const k = _slugKey(x); if (!k || k === 'UNNAMED' || seen.has(k)) return false; seen.add(k); return true; })]; };
+const mergeTextLabels = (base, extra) => { const seen = new Set((base || []).map(ownerNorm)); return [...(base || []), ...(extra || []).filter(x => { const k = ownerNorm(x); if (!k || seen.has(k)) return false; seen.add(k); return true; })]; };
+const mergeOptions = (baseOpts, extraOpts) => {
+  const out = {};
+  for (const [k, vals] of Object.entries(baseOpts || {})) out[k] = Array.isArray(vals) ? vals.slice() : [];
+  const seenKeys = new Map(Object.keys(out).map(k => [ownerNorm(k), k]));
+  for (const [k, vals] of Object.entries(extraOpts || {})) {
+    const existing = seenKeys.get(ownerNorm(k));
+    if (existing) out[existing] = mergeTextLabels(out[existing], vals);
+    else { out[k] = Array.isArray(vals) ? vals.slice() : []; seenKeys.set(ownerNorm(k), k); }
+  }
+  return out;
+};
+const _nonProductCtx = {
+  'CAT-01': { 'Food Services': 1 },
+  'CAT-04': { 'Livestock Services': 1, 'Livestock Trading / Bulk': 1, 'Livestock Breeding': 1 },
+  'CAT-05': { 'Fisheries Trade': 1, 'Fish Landing / Source': 1 },
+  'CAT-06': { 'Forest Trade & Compliance': 1 }
+};
+const PRODUCT_TYPE_DEFINITIONS = Object.freeze(Object.fromEntries([...new Set([
+  ...Object.keys(BASE_PRODUCT_TYPE_DEFINITIONS),
+  ...Object.keys(OWNER_BRANCHES),
+  ...(_skipEnrichment ? [] : [...Object.keys(PRODUCT_SUBCATEGORIES), ...Object.keys(_ENRICH.EXTRA_PRODUCT_TYPES || {})])
+])].map(cid => {
   const base = BASE_PRODUCT_TYPE_DEFINITIONS[cid] || {};
   const owner = OWNER_BRANCHES[cid] || {};
+  const extraTypes = (_ENRICH.EXTRA_PRODUCT_TYPES && _ENRICH.EXTRA_PRODUCT_TYPES[cid]) || {};
+  const prof = (_ENRICH.CATEGORY_LOWER_LEVEL_PROFILES && _ENRICH.CATEGORY_LOWER_LEVEL_PROFILES[cid]) || null;
   const branches = { ...base };
-  for (const [name, o] of Object.entries(owner)) {
+  const branchNames = new Set([...Object.keys(owner), ...Object.keys(extraTypes)]);
+  if (!_skipEnrichment && prof) {
+    const subs = PRODUCT_SUBCATEGORIES[cid] || (cid === 'CAT-19' ? [
+      'Dawa na Medicinal Products','Medical Devices','Medical Consumables','First Aid & Emergency Products',
+      'Personal Health & Wellness Products','Dental Products','Vision & Eye-care Products','Hearing & Assistive Devices',
+      'Maternal & Reproductive Health Products','Baby Health Products','Veterinary Health Products',
+      'Health Supplements & Nutrition Products','Hospital & Clinical Equipment','Laboratory Products & Equipment',
+      'Health Storage & Cold-chain Products','Health Packaging','Used / Refurbished Medical Equipment'
+    ] : []);
+    subs.forEach(s => { if (!(_nonProductCtx[cid] && _nonProductCtx[cid][s])) branchNames.add(s); });
+  }
+  for (const name of branchNames) {
     const b = base[name];
-    if (b) {
-      const productTypes = mergeLabels(b.productTypes, o.productTypes);
-      const attributes = mergeLabels(b.attributes, o.attributes);
-      const filled = !(b.productTypes || []).length && productTypes.length;
-      branches[name] = Object.freeze({ ...b, productTypes, attributes,
-        ...(filled ? { status: 'ACTIVE', definitionState: 'OWNER_SOURCE_BRANCH' } : {}),
-        ownerSource: '2026-11-06' });
-    } else {
-      branches[name] = Object.freeze({ definitionState: 'OWNER_SOURCE_BRANCH', status: 'ACTIVE', ownerSource: '2026-11-06',
-        productTypes: o.productTypes, attributes: o.attributes, options: {}, filters: [], features: [],
-        variantRule: { mode: 'UNSPECIFIED', candidates: [] } });
+    const o = owner[name];
+    const et = extraTypes[name];
+    let productTypes = mergeLabels(b ? b.productTypes : [], o ? o.productTypes : []);
+    productTypes = mergeLabels(productTypes, et || []);
+    let attributes = mergeTextLabels(b ? b.attributes : [], o ? o.attributes : []);
+    let options = b && b.options ? { ...b.options } : {};
+    let filters = b && b.filters ? b.filters.slice() : [];
+    let features = b && b.features ? b.features.slice() : [];
+    let suggestedUnits = b && b.suggestedUnits ? b.suggestedUnits.slice() : [];
+    let variantRule = b && b.variantRule ? b.variantRule : { mode: 'UNSPECIFIED', candidates: [] };
+    let complianceProfile = (b && b.complianceProfile) || (prof && prof.complianceProfile) || undefined;
+    if (!_skipEnrichment && prof) {
+      attributes = mergeTextLabels(attributes, prof.attributes);
+      options = mergeOptions(options, prof.options);
+      features = mergeTextLabels(features, prof.features);
+      suggestedUnits = mergeTextLabels(suggestedUnits, prof.suggestedUnits);
+      const attrSet = new Set(attributes.map(ownerNorm));
+      filters = mergeTextLabels(filters, (prof.filters || []).filter(f => attrSet.has(ownerNorm(f))));
+      if (!variantRule || variantRule.mode === 'UNSPECIFIED') {
+        const cands = (prof.variantRule?.candidates || []).filter(c => Object.hasOwn(options, c));
+        variantRule = cands.length
+          ? { mode: 'OPTIONAL', candidates: cands }
+          : (prof.variantRule?.mode === 'NONE' ? { mode: 'NONE', candidates: [] } : { mode: 'UNSPECIFIED', candidates: [] });
+      }
     }
+    const baseMeta = b ? { ...b } : {};
+    const filled = !(b && b.productTypes && b.productTypes.length) && productTypes.length;
+    const status = filled ? 'ACTIVE' : ((b && b.status) || 'ACTIVE');
+    const defState = filled ? (o ? 'OWNER_SOURCE_BRANCH' : 'ENRICHED_BRANCH') : (b ? (b.definitionState || (o ? 'OWNER_SOURCE_BRANCH' : 'ENRICHED_BRANCH')) : (o ? 'OWNER_SOURCE_BRANCH' : 'ENRICHED_BRANCH'));
+    branches[name] = Object.freeze({
+      ...baseMeta,
+      definitionState: defState,
+      status,
+      ...(o ? { ownerSource: '2026-11-06' } : {}),
+      ...(complianceProfile ? { complianceProfile } : {}),
+      productTypes,
+      attributes,
+      options,
+      filters,
+      features,
+      suggestedUnits,
+      variantRule
+    });
   }
   return [cid, Object.freeze(branches)];
 })));

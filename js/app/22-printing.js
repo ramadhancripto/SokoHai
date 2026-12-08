@@ -6,8 +6,9 @@ window.renderSokoHaiAccountMenu = function(){
     modal.className='overlay-menu skh-account-menu';
     modal.style.display='flex';
     modal.style.zIndex='100005';
-    const name=skh.currentUserData?.fullName || skh.currentUser?.displayName || 'SokoHai User';
-    const email=skh.currentUser?.email || skh.currentUserData?.phone || 'Account settings';
+    const L = (sw, en) => (typeof window.skhL === 'function' ? window.skhL(sw, en) : sw);
+    const name=skh.currentUserData?.fullName || skh.currentUser?.displayName || L('Mtumiaji wa SokoHai', 'SokoHai User');
+    const email=skh.currentUser?.email || skh.currentUserData?.phone || L('Mipangilio ya akaunti', 'Account settings');
     const photo=skh.currentUserData?.photoURL || skh.currentUser?.photoURL || '';
 
     // ==== MENU MOJA IMARA (hakuna duplicates): Soko + Usimamizi + SokoPay + Account ====
@@ -16,23 +17,24 @@ window.renderSokoHaiAccountMenu = function(){
     // permanent navigation already has them: Soko Huru / Bidhaa / Huduma / Usafiri (bottom bar on phones, left rail on
     // desktop), Inbox (the Chat tab) and Taarifa (the bell in the header). skhSidebarGo(key) still knows every key.
     const quick = [
-        ['USIMAMIZI (DASHBOARDS)', false, [
-            ['mode_buyer','','Buyer Dashboard','Shughuli, oda na biashara zako binafsi'],
-            ['mode_seller','','Muuzaji wa Bidhaa','Duka, stoo, mauzo na madeni'],
-            ['mode_provider','','Mtoa Huduma / Fundi','Kazi, mikataba na mapato ya ufundi'],
-            ['mode_driver','','Msafirishaji','Safari, mizigo, tokens na mapato'],
-            ['mode_agent','','Wakala Sokohai','Sajili wanachama na maduka offline'],
-            ['mode_advertiser','','Advertiser','Campaign workspace ya kampuni'],
-            ['mode_admin','','Admin (Msimamizi)','Dhibiti mfumo mzima na mapato']
+        [L('Usimamizi', 'Dashboards'), false, [
+            ['mode_buyer','', L('Dashibodi ya Mnunuzi', 'Buyer Dashboard'), L('Shughuli, oda na biashara zako binafsi', 'Your personal activity, orders and deals')],
+            ['mode_seller','', L('Muuzaji wa Bidhaa', 'Product Seller'), L('Duka, stoo, mauzo na madeni', 'Store, stock, sales and debts')],
+            ['mode_provider','', L('Mtoa Huduma / Fundi', 'Service Provider'), L('Kazi, mikataba na mapato ya ufundi', 'Jobs, contracts and service earnings')],
+            ['mode_driver','', L('Msafirishaji', 'Transport Carrier'), L('Safari, mizigo, tokeni na mapato', 'Trips, cargo, tokens and earnings')],
+            ['mode_agent','', L('Wakala SokoHai', 'SokoHai Agent'), L('Sajili wanachama na maduka karibu nawe', 'Register members and nearby shops')],
+            ['mode_advertiser','','Advertiser', L('Eneo la kampeni na matangazo ya biashara', 'Campaign workspace for your brand')],
+            ['mode_admin','', L('Msimamizi', 'Admin'), L('Dhibiti mfumo mzima na mapato', 'Manage platform operations and revenue')]
         ]],
-        ['SOKOPAY & FINANCE', false, [
-            ['sokopay','','SokoPay (Escrow & Trust)','Malipo salama na mikataba ya escrow'],
-            ['wallet','','SokoPay Wallet','Salio lako na njia za malipo'],
-            ['token','','Token Center','Tokens za mizigo na uhakiki']
+        [L('SokoPay & Fedha', 'SokoPay & Finance'), false, [
+            ['sokopay','', L('SokoPay Escrow', 'SokoPay Escrow'), L('Malipo salama na mikataba ya escrow', 'Protected payments and escrow contracts')],
+            ['wallet','', L('Pochi ya SokoPay', 'SokoPay Wallet'), L('Salio lako na njia za malipo', 'Your balance and payout methods')],
+            ['token','', L('Kituo cha Tokeni', 'Token Center'), L('Tokeni za mizigo na uhakiki', 'Cargo custody tokens and verification')]
         ]],
-        ['Shughuli Zangu', false, [
-            ['orders','','My Orders','Oda na safari zako (ufuatiliaji)'],
-            ['saved','','Saved Items','Vitu ulivyovipenda']
+        [L('Shughuli Zangu', 'My Activity'), false, [
+            ['orders','', L('Oda Zangu', 'My Orders'), L('Oda na safari zako', 'Your orders and shipment tracking')],
+            ['saved','', L('Vilivyohifadhiwa', 'Saved Items'), L('Bidhaa na huduma ulizopenda', 'Items and services you bookmarked')],
+            ['kamusi','', L('Kamusi ya SokoHai', 'SokoHai Dictionary'), L('Maana ya alama, istilahi na miongozo', 'Meaning of icons, terms and guides')]
         ]]
     ];
     // [NAV 2026-11-23] one entry per destination. These account items open exactly the same screen as an entry that is
@@ -49,7 +51,8 @@ window.renderSokoHaiAccountMenu = function(){
 
     const secHtml = function(title, collapsed, items, accountItem) {
         const body = items.map(function(it) {
-            const key = it[0], ico = it[1], label = it[2], sub = it[3];
+            const key = it[0], ico = it[1], rawLabel = it[2], sub = it[3];
+            const label = key === 'mode_advertiser' ? L('Mtangazaji', 'Advertiser') : rawLabel;
             if (accountItem) {
                 return `<button class="skh-menu-item" onclick="window.openSokoHaiAccountSetting('${key}')"><span class="ico">${ico}</span><span class="txt"><b>${label}</b><small>${sub}</small></span><span class="chev">›</span></button>`;
             }
@@ -58,7 +61,7 @@ window.renderSokoHaiAccountMenu = function(){
         return `<div class="skh-menu-sec"><div class="skh-menu-sec-h ${collapsed ? '' : 'open'}" onclick="this.classList.toggle('open'); this.nextElementSibling.classList.toggle('skh-sec-hidden');"><span>${title}</span><span class="skh-sec-chev">▾</span></div><div class="skh-menu-sec-body ${collapsed ? 'skh-sec-hidden' : ''}">${body}</div></div>`;
     };
 
-    modal.innerHTML = `<div class="skh-menu-drawer"><div class="skh-menu-head"><div class="skh-menu-top"><b><span class="skh-ico" data-ico="menu"></span> SOKOHAI</b><button class="skh-menu-close" onclick="window.closeModals()" aria-label="Funga"><span class="skh-ico" data-ico="x"></span></button></div><div class="skh-user-card"><img src="${skh.skhEscape(photo)}" onerror="this.style.display='none'"><div><b id="sidebarUserName">${skh.skhEscape(name)}</b><small id="sidebarUserPic">${skh.skhEscape(email)}</small><div style="display:flex; gap:10px; margin-top:6px; font-size:12.5px; font-weight:900;"><span style="color:var(--gold);">WALLET: <b id="sidebarWallet">TZS 0</b></span><span style="color:#00e5ff;">TOKENS: <b id="sidebarTokens">0</b></span></div></div></div></div><div class="skh-menu-scroll">${quick.map(function(s){ return secHtml(s[0], s[1], s[2], false); }).join('')}<div class="skh-menu-divider"></div>${account.map(function(s){ return secHtml(s[0], s[1], s[2], true); }).join('')}<button class="skh-menu-item skh-logout" onclick="window.openSokoHaiAccountSetting('logout')"><span class="ico"></span><span class="txt"><b>Logout</b><small>Logout, logout all devices, switch account</small></span><span class="chev">›</span></button></div></div>`;
+    modal.innerHTML = `<div class="skh-menu-drawer"><div class="skh-menu-head"><div class="skh-menu-top"><b><span class="skh-ico" data-ico="menu"></span> SOKOHAI</b><button class="skh-menu-close" onclick="window.closeModals()" aria-label="${skh.skhEscape(L('Funga', 'Close'))}"><span class="skh-ico" data-ico="x"></span></button></div><div class="skh-user-card"><img src="${skh.skhEscape(photo)}" onerror="this.style.display='none'"><div><b id="sidebarUserName" data-user-content>${skh.skhEscape(name)}</b><small id="sidebarUserPic">${skh.skhEscape(email)}</small><div style="display:flex; gap:10px; margin-top:6px; font-size:12.5px; font-weight:900;"><span style="color:var(--gold);">${skh.skhEscape(L('SALIO:', 'WALLET:'))} <b id="sidebarWallet">TZS 0</b></span><span style="color:#00e5ff;">${skh.skhEscape(L('TOKENI:', 'TOKENS:'))} <b id="sidebarTokens">0</b></span></div></div></div></div><div class="skh-menu-scroll">${quick.map(function(s){ return secHtml(s[0], s[1], s[2], false); }).join('')}<div class="skh-menu-divider"></div>${account.map(function(s){ return secHtml(s[0], s[1], s[2], true); }).join('')}<button class="skh-menu-item skh-logout" onclick="window.openSokoHaiAccountSetting('logout')"><span class="ico"></span><span class="txt"><b>${skh.skhEscape(L('Ondoka', 'Log out'))}</b><small>${skh.skhEscape(L('Ondoka kwenye kifaa hiki au badili akaunti', 'Sign out, sign out all devices, or switch account'))}</small></span><span class="chev">›</span></button></div></div>`;
 
     // Jasasisha salio/tokens kwenye kadi ya mtumiaji (kama data ipo)
     const wEl = document.getElementById('sidebarWallet');
@@ -100,7 +103,8 @@ window.skhSidebarGo = function(key) {
         orders:        function(){ if (typeof window.openBuyerOrdersModal === 'function') window.openBuyerOrdersModal(); },
         inbox:         function(){ if (typeof window.openChatList === 'function') window.openChatList(); },
         notifications: function(){ if (typeof window.openNotifications === 'function') window.openNotifications(); },
-        saved:         function(){ if (typeof window.skhOpenMySokoHai === 'function') window.skhOpenMySokoHai('saved'); else if (typeof window.openSavedItems === 'function') window.openSavedItems(); }
+        saved:         function(){ if (typeof window.skhOpenMySokoHai === 'function') window.skhOpenMySokoHai('saved'); else if (typeof window.openSavedItems === 'function') window.openSavedItems(); },
+        kamusi:        function(){ if (typeof window.skhOpenKamusi === 'function') window.skhOpenKamusi(); }
     };
     const fn = map[key];
     if (typeof fn === 'function') fn();

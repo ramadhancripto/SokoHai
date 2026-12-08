@@ -23,7 +23,7 @@ assert.match(index, /exports\.posSale\s*=\s*inventoryAuthority\.posSale/);
 assert.match(index, /exports\.inventoryAdjust\s*=\s*inventoryAuthority\.inventoryAdjust/);
 assert.match(rules, /match \/sales\/{id}/);
 assert.match(rules, /match \/inventory_movements\/{id}/);
-assert.match(rules, /affectedKeys\(\)\.hasAny\(\[[\s\S]*'comments','stock'/);
+assert.match(rules, /(?:let ch = request\.resource\.data\.diff\(resource\.data\)\.affectedKeys\(\);[\s\S]*!ch\.hasAny\(\[[\s\S]*'comments','stock'|affectedKeys\(\)\.hasAny\(\[[\s\S]*'comments','stock')/);
 assert.match(pos, /skh\.wrapCallable\('posSale'\)/);
 assert.match(pos, /skh\.wrapCallable\('inventoryAdjust'\)/);
 assert.doesNotMatch(pos, /updateDoc\([^\n]*products[^\n]*stock/);

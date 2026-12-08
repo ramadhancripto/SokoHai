@@ -27,8 +27,8 @@ const crypto = require('crypto');
 const REGION = 'europe-west1';
 const db = () => admin.firestore();
 const MAX_TOKENS = 10;
-const CATEGORIES = ['orders', 'payments', 'delivery', 'chat', 'auctions', 'promotions'];
-const DEFAULT_PREFS = { orders: true, payments: true, delivery: true, chat: true, auctions: true, promotions: false };
+const CATEGORIES = ['orders', 'services', 'payments', 'delivery', 'chat', 'auctions', 'promotions'];
+const DEFAULT_PREFS = { orders: true, services: true, payments: true, delivery: true, chat: true, auctions: true, promotions: false };
 
 function needUser(req) {
     if (!req || !req.auth || !req.auth.uid) throw new HttpsError('unauthenticated', 'Login inahitajika.');
@@ -50,6 +50,7 @@ function categoryOf(n) {
     if (/chat|message|comment|mention/.test(t)) return 'chat';
     if (/deliver|ride|transport|courier|agent/.test(t)) return 'delivery';
     if (/wallet|payment|escrow|payout|refund|dispute|payprot|deposit|withdraw/.test(t)) return 'payments';
+    if (/service[._]|^service\b|huduma/.test(t)) return 'services';
     return 'orders';
 }
 function prefsOf(doc) {
@@ -59,6 +60,8 @@ function prefsOf(doc) {
     return { enabled: !(doc && doc.enabled === false), categories: p };
 }
 const cut = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+/* Lock-screen safety: never leak single-use custody tokens (PK/TR/DL-*) in push previews. */
+const scrubPushText = (s) => String(s || '').replace(/\b(?:PK|TR|DL)-[A-Z0-9]{4,}\b/gi, '[TOKEN]');
 
 exports.pushRegisterToken = onCall({ region: REGION }, async (req) => {
     const uid = needUser(req);
@@ -95,7 +98,13 @@ exports.pushSetPrefs = onCall({ region: REGION }, async (req) => {
     const uid = needUser(req);
     const d = req.data || {};
     const upd = { updatedAt: new Date().toISOString() };
-    if (typeof d.enabled === 'boolean') upd.enabled = d.enabled;
+    if (d.enabled !== undefined) {
+        if (typeof d.enabled !== 'boolean') throw new HttpsError('invalid-argument', 'thamani_si_boolean');
+        upd.enabled = d.enabled;
+    }
+    if (d.categories !== undefined && (!d.categories || typeof d.categories !== 'object' || Array.isArray(d.categories))) {
+        throw new HttpsError('invalid-argument', 'categories_si_sahihi');
+    }
     const cats = {};
     Object.keys(d.categories || {}).forEach(k => {
         if (CATEGORIES.indexOf(k) === -1) throw new HttpsError('invalid-argument', 'aina_haijulikani');
@@ -119,29 +128,63 @@ async function deliver(notifId, n, sender) {
     const tokens = toks.docs.map(x => x.data().token);
     const msg = {
         tokens,
-        notification: { title: cut(n.title || 'SokoHai', 80), body: cut(n.body || n.message || '', 160) },
+        notification: { title: cut(scrubPushText(n.title || 'SokoHai'), 80), body: cut(scrubPushText(n.body || n.message || ''), 160) },
         data: { notifId: String(notifId), category: cat, url: '/?notif=' + encodeURIComponent(String(notifId)) },
         // [BRAND 2026-11-28] the old blue-green "S" (sokohai-app-192-v2) was still the push icon: same app icon as sokohai-sw.js now
-        webpush: { fcmOptions: { link: '/?notif=' + encodeURIComponent(String(notifId)) }, notification: { icon: '/assets/img/brand/sokohai-icon-192.png', badge: '/assets/img/brand/sokohai-icon-96.png', tag: 'skh-' + cat } }
+        webpush: { fcmOptions: { link: '/?notif=' + encodeURIComponent(String(notifId)) }, notification: { icon: '/assets/img/brand/sokohai-icon-192.png', badge: '/assets/img/brand/sokohai-icon-96.png', tag: 'skh-' + cat, renotify: true } }
     };
     const res = await sender(msg);
     const dead = [];
+    const retryIdx = [];
+    let sent = res.successCount || 0;
+    let failed = res.failureCount || 0;
     (res.responses || []).forEach((r, i) => {
-        const code = r && r.error && (r.error.code || r.error.errorInfo && r.error.errorInfo.code);
-        if (!r.success && /registration-token-not-registered|invalid-registration-token/.test(String(code))) dead.push(toks.docs[i].ref);
+        const code = String((r && r.error && (r.error.code || (r.error.errorInfo && r.error.errorInfo.code))) || '');
+        if (!r.success && /registration-token-not-registered|invalid-registration-token/.test(code)) dead.push(toks.docs[i].ref);
+        else if (!r.success && /internal-error|server-unavailable|unavailable/.test(code)) retryIdx.push(i);
     });
+    // Single best-effort retry for transient FCM 5xx responses
+    let retried = 0;
+    if (retryIdx.length > 0) {
+        try {
+            const retryTokens = retryIdx.map(i => tokens[i]);
+            const rr = await sender(Object.assign({}, msg, { tokens: retryTokens }));
+            retried = retryTokens.length;
+            const ok2 = rr.successCount || 0;
+            sent += ok2;
+            failed = Math.max(0, failed - ok2);
+        } catch (e) { /* keep original failure count */ }
+    }
     await Promise.all(dead.map(r => r.delete()));
-    return { sent: res.successCount || 0, failed: res.failureCount || 0, pruned: dead.length, category: cat };
+    return { sent, failed, pruned: dead.length, retried, category: cat };
 }
 
 exports.pushOnNotification = onDocumentCreated({ document: 'notifications/{id}', region: REGION }, async (event) => {
     const n = event.data && event.data.data();
     if (!n) return;
     if (process.env.SKH_PUSH_ENABLED !== '1') return; // switched on only after FCM is configured (see docs)
+    const notifId = String(event.params.id || '').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 128);
+    // At-least-once trigger deduplication marker (server-only collection)
+    if (notifId) {
+        try {
+            await db().doc('push_dispatch_markers/' + notifId).create({
+                notifId, userId: String(n.userId || ''), createdAt: new Date().toISOString()
+            });
+        } catch (e) {
+            if (e && (e.code === 6 || /ALREADY_EXISTS/i.test(String(e.message || '')))) return;
+        }
+    }
     try {
         const r = await deliver(event.params.id, n, (m) => admin.messaging().sendEachForMulticast(m));
         if (r.sent || r.failed) console.log('[push]', event.params.id, JSON.stringify(r));
+        await db().doc('system_jobs/pushDelivery').set({
+            lastRunAt: new Date().toISOString(),
+            lastCategory: r.category || null,
+            totalSent: admin.firestore.FieldValue.increment(r.sent || 0),
+            totalFailed: admin.firestore.FieldValue.increment(r.failed || 0),
+            totalPruned: admin.firestore.FieldValue.increment(r.pruned || 0)
+        }, { merge: true }).catch(() => {});
     } catch (e) { console.warn('[push] imeshindikana', e && e.message); }
 });
 
-exports._testing = { deliver, categoryOf, prefsOf, tokenId, DEFAULT_PREFS };
+exports._testing = { deliver, categoryOf, prefsOf, tokenId, scrubPushText, DEFAULT_PREFS };

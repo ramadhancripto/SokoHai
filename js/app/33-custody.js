@@ -221,12 +221,15 @@ window.skhCustodyGenerateToken = async function(rideId, kind, opts) {
     if (!rideId) return { ok: false, error: 'ride_required' };
 
     // 1. Server kwanza (mamlaka).
-    var s = await callServer('skhCustodyServerGenerateToken', {
+    var payload = {
         rideId: rideId, kind: kind,
         nextTransporterId: opts.nextTransporterId || '',
         nextTransporterName: opts.nextTransporterName || '',
         location: opts.location || ''
-    });
+    };
+    if (Number(opts.legFare) > 0) payload.legFare = Math.round(Number(opts.legFare));
+    if (Number(opts.distanceKm) > 0) payload.distanceKm = Number(opts.distanceKm);
+    var s = await callServer('skhCustodyServerGenerateToken', payload);
     if (s.server && s.data && s.data.token) {
         return { ok: true, token: s.data.token, server: true, handoverId: s.data.handoverId || null, status: s.data.status };
     }
@@ -545,7 +548,8 @@ window.skhCustodyHydrateTokenCodes = async function(root) {
 /* ============================================================
    5) HANDOVER YA KATI (dereva A -> dereva B) — multi-hop
    ============================================================ */
-window.skhCustodyInitiateHandover = async function(rideId, nextTransporterId, nextTransporterName, location) {
+window.skhCustodyInitiateHandover = async function(rideId, nextTransporterId, nextTransporterName, location, opts) {
+    opts = opts || {};
     if (!rideId || !nextTransporterId) return { ok: false, error: 'next_transporter_required' };
     var rd = await readRide(rideId);
     if (!rd) return { ok: false, error: 'ride_not_found' };
@@ -553,15 +557,34 @@ window.skhCustodyInitiateHandover = async function(rideId, nextTransporterId, ne
     var me = (skh.currentUser && skh.currentUser.uid) || null;
 
     if (d.currentCustodian && d.currentCustodian !== me) return { ok: false, error: 'not_custodian' };
-    if (d.status !== CUST_STATUS.IN_TRANSIT && d.status !== CUST_STATUS.PICKED_UP) return { ok: false, error: 'bad_stage' };
+    var faultRecoverable = d.status === 'reassignment_required' && d.recoveryStatus === 'custody_preserved';
+    if (d.status !== CUST_STATUS.IN_TRANSIT && d.status !== CUST_STATUS.PICKED_UP && !faultRecoverable) return { ok: false, error: 'bad_stage' };
 
     // Token ya handover (TR) + rekodi ya handover + leg -> server (au fallback).
     var gen = await window.skhCustodyGenerateToken(rideId, 'handover', {
         nextTransporterId: nextTransporterId,
         nextTransporterName: nextTransporterName,
-        location: location || ''
+        location: location || '',
+        legFare: opts.legFare,
+        distanceKm: opts.distanceKm
     });
     return gen;
+};
+
+window.skhPlanDeliveryCorridor = async function(origin, destination, opts) {
+    opts = opts || {};
+    if (!origin || !destination) return { ok: false, error: 'origin_destination_required' };
+    var s = await callServer('skhRoutingServerPlanCorridor', {
+        origin: String(origin),
+        destination: String(destination),
+        maxHops: Number(opts.maxHops) || 3,
+        weightKg: Number(opts.weightKg) || 0,
+        limit: Number(opts.limit) || 8,
+        attachToRideId: opts.attachToRideId ? String(opts.attachToRideId) : '',
+        selectedPlanIndex: Number(opts.selectedPlanIndex) || 0
+    });
+    if (s.server && s.data && s.data.ok) return s.data;
+    return { ok: false, error: (s.error && s.error.message) || 'corridor_unavailable' };
 };
 
 // Dereva A anathibitisha amekabidhi (pande la kwanza la handover).
@@ -679,9 +702,9 @@ window.skhCustodyRenderTimeline = async function(rideId, containerId) {
     el.innerHTML = '<p style="text-align:center; color:#94a3b8; font-size:13px; padding:12px;">Inapakia mlolongo wa makabidhiano...</p>';
     try {
         // Kumbuka: hatutumii orderBy hapa — inahitaji composite index kwenye
-        // deliveryId + timestamp. Tunapanga kwenye browser (safe bila index).
+        // rideId + timestamp. Tunatumia rideId ili kukidhi sheria ya usalama [REPAIR C4].
         var q = skh.query(skh.collection(skh.db, 'delivery_events'),
-            skh.where('deliveryId', '==', rideId), skh.limit(50));
+            skh.where('rideId', '==', rideId), skh.limit(50));
         var snap = await skh.getDocs(q);
         var items = [];
         snap.forEach(function (ds) { items.push(ds.data()); });
@@ -702,6 +725,8 @@ window.skhCustodyRenderTimeline = async function(rideId, containerId) {
             HANDOVER_CONFIRMED: T('cust_ev_hoconf', 'Handover Imethibitishwa'),
             NEXT_TRANSPORTER_PICKUP_CONFIRMED: T('cust_ev_next', 'Transporter Mpya Amepokea'),
             DELIVERY_CONFIRMED: T('cust_ev_delivered', 'Uwasilishaji Umethibitishwa'),
+            CORRIDOR_PLANNED: T('cust_ev_corridor', 'Njia ya Multi-Leg Imepangwa'),
+            CARRIER_PAYOUTS_SPLIT: T('cust_ev_payout_split', 'Malipo Yamegawanywa Kwa Wasafirishaji'),
             DELIVERY_COMPLETED: T('cust_ev_completed', 'Uwasilishaji Umekamilika')
         };
         var html = '<div style="border-left:2px solid #cbd5e1; margin-left:8px; padding-left:14px;">';
@@ -710,11 +735,19 @@ window.skhCustodyRenderTimeline = async function(rideId, containerId) {
             try { t = e.timestamp ? new Date(e.timestamp).toLocaleTimeString() : ''; } catch (err) {}
             var cond = e.parcelCondition && e.parcelCondition !== 'good'
                 ? '<br><small style="color:#b45309;">Hali ya mzigo: ' + skh.skhEscape(e.parcelCondition) + (e.parcelConditionNote ? ' — ' + skh.skhEscape(e.parcelConditionNote) : '') + '</small>' : '';
+            var extra = '';
+            if (e.event === 'CORRIDOR_PLANNED' && Array.isArray(e.corridor) && e.corridor.length) {
+                extra = '<br><small style="color:#0369a1;">' + skh.skhEscape(e.corridor.join(' → ')) + (e.totalFare ? ' · TSh ' + Number(e.totalFare).toLocaleString() : '') + '</small>';
+            } else if (e.event === 'CARRIER_PAYOUTS_SPLIT' && Array.isArray(e.carriers) && e.carriers.length) {
+                extra = '<br><small style="color:#047857;">' + e.carriers.map(function (c) {
+                    return 'Kipande ' + skh.skhEscape((c.legs || []).join(',')) + ': TSh ' + Number(c.amount || 0).toLocaleString();
+                }).join(' · ') + (e.shareMode ? ' (' + skh.skhEscape(e.shareMode) + ')' : '') + '</small>';
+            }
             html += '<div style="position:relative; padding:0 0 14px 0;">'
                 + '<span style="position:absolute; left:-21px; top:1px; width:12px; height:12px; border-radius:50%; background:' + (i === items.length - 1 ? '#10b981' : '#00509d') + '; border:2px solid #fff; box-shadow:0 0 0 2px #e2e8f0;"></span>'
                 + '<b style="font-size:12px; color:#0f172a; display:block;">' + skh.skhEscape(labels[e.event] || e.event) + '</b>'
                 + '<small style="color:#94a3b8; font-size:12.5px;">' + t + (e.location ? ' · ' + skh.skhEscape(e.location) : '') + '</small>'
-                + cond
+                + cond + extra
                 + '</div>';
         });
         html += '</div>';

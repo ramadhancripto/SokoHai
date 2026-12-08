@@ -599,6 +599,18 @@ async function handleHttps(name, req, res, urlObj) {
     return res;
   };
 
+  res.type = ct => {
+    const v = String(ct || '');
+    const map = {
+      json: 'application/json; charset=utf-8',
+      xml: 'application/xml; charset=utf-8',
+      html: 'text/html; charset=utf-8',
+      text: 'text/plain; charset=utf-8',
+    };
+    res.setHeader('Content-Type', map[v] || v || 'application/octet-stream');
+    return res;
+  };
+
   res.json = body => {
     res.setHeader(
       'Content-Type',
@@ -829,12 +841,21 @@ function serveIndex(req, res, indexFile) {
     return res.end(html);
   }
 
-  const emu = PREVIEW_PROXY ? previewEmulatorConfig(req) : emulatorClientConfig();
+  // Use same-origin /__fs + /__auth proxy for remote preview hosts (e.g. *.e2b.app),
+  // while keeping direct loopback emulator connections on localhost/127.0.0.1 so
+  // multi-session local E2E browsers never saturate HTTP/1.1's 6-socket origin cap.
+  const reqHostRaw = String((req && req.headers && (req.headers['x-forwarded-host'] || req.headers.host)) || '').trim();
+  const reqHostOnly = reqHostRaw.split(',')[0].trim().replace(/^\[|\]$/g, '').split(':')[0].toLowerCase();
+  const isLoopbackReq = (reqHostOnly === 'localhost' || reqHostOnly === '127.0.0.1' || reqHostOnly === '::1')
+    && !(req && req.headers && req.headers['x-forwarded-proto'] === 'https');
+  const usePreviewProxy = PREVIEW_PROXY && !isLoopbackReq;
+
+  const emu = usePreviewProxy ? previewEmulatorConfig(req) : emulatorClientConfig();
 
   // [PREVIEW PROXY] import map: elekeza Firebase SDKs kwenye nakala
   // zilizopatchwa (https + path prefix kwa emulator). Lazima iwe KABLA ya
   // module script yoyote — inawekwa pamoja na inject nyingine kwenye <head>.
-  const importMap = PREVIEW_PROXY
+  const importMap = usePreviewProxy
     ? '<script type="importmap">{"imports":{' +
       '"https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js":' +
       '"/__vendor/firebase-firestore.js",' +

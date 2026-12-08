@@ -47,10 +47,11 @@
     <!-- 2. BIDHAA NI NINI (name + taxonomy, search first) -->
     <div data-sf-group="what" style="background:#f8fafc; padding:14px; border-radius:15px; border:1px solid #cbd5e1; margin-bottom:14px; text-align:left;">
         <b style="font-size:12px; color:var(--primary-dark); display:block; margin-bottom:10px; text-transform:uppercase;">2 · Bidhaa ni nini?</b>
-        <label for="prodName" style="font-size: 13px; font-weight:bold; color:gray; display:block; margin-bottom:4px;">JINA LA BIDHAA *</label>
-        <input type="text" id="prodName" placeholder="Mfano: Viatu vya Ngozi / Panadol 500mg" required maxlength="140" style="width:100%; padding:12px; border-radius:10px; border:1px solid #cbd5e1; margin-bottom:12px; outline:none;">
-        <label for="prodTaxonomySearch" style="font-size: 13px; font-weight:bold; color:gray; display:block; margin-bottom:4px;">TAFUTA KATEGORIA <span id="prodTaxonomyNeed" style="font-weight:normal;"></span></label>
-        <input type="search" id="prodTaxonomySearch" autocomplete="off" placeholder="Andika: simu, mchele, viatu, saruji..." style="width:100%; padding:12px; border-radius:10px; border:1px solid #cbd5e1; outline:none;">
+        <label for="prodName" style="font-size: 13px; font-weight:bold; color:gray; display:block; margin-bottom:4px;" data-skh-sw="JINA LA BIDHAA *" data-skh-en="PRODUCT NAME *">JINA LA BIDHAA *</label>
+        <input type="text" id="prodName" placeholder="Mfano: iPhone 14 256GB / Mchele Kyela 5kg / Saruji Twiga" data-skh-ph-sw="Mfano: iPhone 14 256GB / Mchele Kyela 5kg / Saruji Twiga" data-skh-ph-en="e.g. iPhone 14 256GB / Basmati Rice 5kg / Cement 50kg" required maxlength="140" style="width:100%; padding:12px; border-radius:10px; border:1px solid #cbd5e1; margin-bottom:8px; outline:none;">
+        <div id="prodAutoMatchBar" class="skh-am-bar" aria-live="polite" hidden></div>
+        <label for="prodTaxonomySearch" style="font-size: 13px; font-weight:bold; color:gray; display:block; margin-bottom:4px; margin-top:6px;"><span data-skh-sw="TAFUTA KATEGORIA / AINA YA BIDHAA" data-skh-en="SEARCH CATEGORY / PRODUCT TYPE">TAFUTA KATEGORIA / AINA YA BIDHAA</span> <span id="prodTaxonomyNeed" style="font-weight:normal;"></span></label>
+        <input type="search" id="prodTaxonomySearch" autocomplete="off" placeholder="Andika: simu, mchele, viatu, saruji, panadol, solar..." data-skh-ph-sw="Andika: simu, mchele, viatu, saruji, panadol, solar..." data-skh-ph-en="Type: phone, rice, shoes, cement, panadol, solar..." style="width:100%; padding:12px; border-radius:10px; border:1px solid #cbd5e1; outline:none;">
         <div id="prodTaxonomyResults" role="listbox" aria-label="Kategoria zinazolingana" style="display:flex; flex-direction:column; gap:6px; margin:8px 0 10px 0;"></div>
         <input type="hidden" id="prodTaxonomyProductTypeId"><input type="hidden" id="prodTaxonomyProductTypeLabel">
         <input type="hidden" id="prodVariants">
@@ -58,14 +59,19 @@
 <div id="onlineCategorySection" style="display:block; margin-bottom:12px;">
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
         <div>
-            <label for="prodCategory" style="font-size: 13px; font-weight:bold; color:gray; display:block; margin-bottom:4px;">KATEGORIA <span class="sf-req">*</span></label>
+            <label for="prodCategory" style="font-size: 13px; font-weight:bold; color:gray; display:block; margin-bottom:4px;"><span data-skh-sw="KATEGORIA" data-skh-en="CATEGORY">KATEGORIA</span> <span class="sf-req">*</span></label>
             <select id="prodCategory" onchange="window.updateFormSubcats()" style="width:100%; padding:12px; border-radius:10px; border:1px solid #cbd5e1; background:white; font-weight:bold;"></select>
         </div>
         <div id="subCategoryContainer" style="display:none;">
-            <label for="prodSubCategory" style="font-size: 13px; font-weight:bold; color:gray; display:block; margin-bottom:4px;">AINA NDOGO <span class="sf-req">*</span></label>
+            <label for="prodSubCategory" style="font-size: 13px; font-weight:bold; color:gray; display:block; margin-bottom:4px;"><span data-skh-sw="AINA NDOGO" data-skh-en="SUBCATEGORY">AINA NDOGO</span> <span class="sf-req">*</span></label>
             <select id="prodSubCategory" onchange="window.generateSellerFilters()" style="width:100%; padding:12px; border-radius:10px; border:1px solid #cbd5e1; background:white; font-weight:bold;"></select>
         </div>
     </div>
+    <div id="prodTypeSelectContainer" style="display:none; margin-top:10px;">
+        <label for="prodTaxonomyTypeSelect" style="font-size: 12px; font-weight:800; color:#475569; display:block; margin-bottom:4px;" data-skh-sw="AINA HALISI YA BIDHAA (PRODUCT TYPE)" data-skh-en="EXACT PRODUCT TYPE">AINA HALISI YA BIDHAA (PRODUCT TYPE)</label>
+        <select id="prodTaxonomyTypeSelect" style="width:100%; padding:11px; border-radius:10px; border:1px solid #cbd5e1; background:white; font-weight:600;"></select>
+    </div>
+    <div id="skhQuickSpecsPanel" class="skh-qs-panel" data-tax-scope="1" hidden></div>
 </div>
 
 <!-- Dukani/kusimamia: kundi la ndani kama hutachagua kategoria -->

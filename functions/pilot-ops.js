@@ -50,7 +50,7 @@ async function moneyWatch(nowMs) {
         .filter(x => (ageH(x.d.createdAt || x.d.openedAt, nowMs) || 0) > 72).map(x => ({ id: x.id, ageHours: Math.round(ageH(x.d.createdAt || x.d.openedAt, nowMs)) })),
         'Escrow imezuiwa wakati wote wa mgogoro.');
 
-    for (const j of ['pesapalReconcile', 'deliveryOfferExpiry']) {
+    for (const j of ['pesapalReconcile', 'deliveryOfferExpiry', 'financeReconcile']) {
         const s = await db.doc('system_jobs/' + j).get().catch(() => null);
         out.jobs[j] = s && s.exists ? s.data() : null;
     }
@@ -94,21 +94,40 @@ exports.clientErrorReport = onCall({ region: REGION }, async (req) => {
     const hourKey = new Date().toISOString().slice(0, 13);
     const rlRef = db.doc('client_error_limits/' + who + '_' + hourKey.replace(/[^0-9T]/g, ''));
     let allowed = false;
+    const rlExpMs = Date.now() + 2 * HOUR;
     await db.runTransaction(async (t) => {
         const s = await t.get(rlRef);
         const n = s.exists ? Number((s.data() || {}).n || 0) : 0;
         if (n >= MAX_PER_HOUR) return;
-        t.set(rlRef, { n: n + 1, hour: hourKey, expireAt: new Date(Date.now() + 2 * HOUR).toISOString() }, { merge: true });
+        t.set(rlRef, {
+            n: n + 1,
+            hour: hourKey,
+            expireAt: new Date(rlExpMs).toISOString(),
+            ttlAt: admin.firestore.Timestamp.fromMillis(rlExpMs)
+        }, { merge: true });
         allowed = true;
     });
     if (!allowed) return { ok: true, dropped: 'rate_limited' };
+    const ua = clip(d.userAgent, 160);
+    const isMobile = /android|iphone|ipad|ipod|mobile|opera mini|iemobile/i.test(ua) || d.isMobile === true;
+    const vw = Number(d.viewportWidth) || 0;
+    const viewportBucket = vw > 0 ? (vw <= 480 ? 'xs_phone' : vw <= 768 ? 'sm_tablet' : vw <= 1024 ? 'md_tablet' : 'desktop') : (isMobile ? 'mobile_unknown' : 'unknown');
     const fingerprint = crypto.createHash('sha1').update(message + '|' + cleanSource(d.source)).digest('hex').slice(0, 20);
+    const errExpMs = Date.now() + 30 * 24 * HOUR; // 30-day retention TTL
     await db.collection('client_errors').add({
         message, fingerprint,
         kind: clip(d.kind || 'error', 24), source: cleanSource(d.source), line: Number(d.line) || null,
-        page: cleanPath(d.page), appVersion: clip(d.appVersion, 40), userAgent: clip(d.userAgent, 160),
-        uid, createdAt: new Date().toISOString()
+        page: cleanPath(d.page), appVersion: clip(d.appVersion, 40), userAgent: ua,
+        isMobile, viewportBucket,
+        uid, createdAt: new Date().toISOString(),
+        ttlAt: admin.firestore.Timestamp.fromMillis(errExpMs)
     });
+    try {
+        require('firebase-functions/logger').warn('[skh_metric] client_error', {
+            metric: 'client_error', fingerprint, kind: clip(d.kind || 'error', 24),
+            source: cleanSource(d.source), isMobile, viewportBucket
+        });
+    } catch (_) {}
     return { ok: true };
 });
 

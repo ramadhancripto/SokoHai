@@ -31,8 +31,10 @@ const U = {
   alice: token('alice', { email: 'alice@test.tz', email_verified: true }),
   bob: token('bob', { email: 'bob@test.tz', email_verified: true }),
   agent: token('agent1', { email: 'agent@test.tz', email_verified: true }),
-  fakeAdmin: token('mallory', { email: 'rshabansaid@gmail.com', email_verified: false }),
-  realAdmin: token('boss', { email: 'rshabansaid@gmail.com', email_verified: true }),
+  fakeAdmin: token('mallory', { email: 'mallory@test.tz', email_verified: false }),
+  // [D-05 2026-11] Email alone no longer grants admin; verified email without claim must be DENIED.
+  emailOnlyAdmin: token('boss-noclaim', { email: 'boss@test.tz', email_verified: true }),
+  realAdmin: token('boss', { email: 'boss@test.tz', email_verified: true, superAdmin: true }),
   claimAdmin: token('ops', { email: 'ops@test.tz', email_verified: true, admin: true }),
   newbie: token('newbie', { email: 'newbie@test.tz', email_verified: false })
 };
@@ -121,7 +123,8 @@ async function main() {
 
   console.log('\n-- H1 admin identity');
   await expect('UNVERIFIED admin email approves agent', 'DENY', updDoc(U.fakeAdmin, 'agents/a_alice', { status: 'approved' }));
-  await expect('VERIFIED admin email edits agent', 'ALLOW', updDoc(U.realAdmin, 'agents/a_alice', { note: 'checked' }));
+  await expect('VERIFIED email WITHOUT admin claim denied (D-05)', 'DENY', updDoc(U.emailOnlyAdmin, 'agents/a_alice', { note: 'blocked' }));
+  await expect('superAdmin claim edits agent', 'ALLOW', updDoc(U.realAdmin, 'agents/a_alice', { note: 'checked' }));
   await expect('admin claim reads escrow_holds', 'ALLOW', list(U.claimAdmin, 'escrow_holds', 5));
   await expect('admin (non-super) writes system/config', 'DENY', updDoc(U.claimAdmin, 'system/config', { fees: { enabled: true } }));
   // [M7] policy change: config writes now carry an author stamp (see M7 section).

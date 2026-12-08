@@ -49,28 +49,36 @@ import { skh } from './00-bootstrap.js';
 
        Sasa ukaguzi ni MKALI: tunatafuta kitufe chochote kinachofunga, hata
        kikiwa kimefichwa kwa muda au kina ikoni pekee (bila maandishi). */
-    function hasCloseControl(el) {
+    function hasTopBackControl(el) {
+        if (el.querySelector('[data-skh-top-back="1"]')) return true;
+        var rect = el.getBoundingClientRect();
+        var topBand = rect.top + 110;
         var cands = el.querySelectorAll(
             'button,[onclick],[role="button"],[class*="close"],[class*="back"],' +
             '[class*="Close"],[class*="dismiss"],[aria-label]');
         for (var i = 0; i < cands.length; i++) {
             var b = cands[i];
-            if (b.closest('.skh-backbar')) continue;          // usihesabu changu
+            if (b.closest('.skh-backbar')) continue;
             var probe = (b.getAttribute('onclick') || '') + ' ' +
                         (b.className || '') + ' ' +
                         (b.getAttribute('aria-label') || '') + ' ' +
                         (b.getAttribute('title') || '') + ' ' +
                         (b.id || '');
-            if (/close|funga|back|rudi|dismiss|cancel|ghairi|history\.back|skhBack|X$/i.test(probe)) return true;
-            /* Modals nyingi hufunga kwa: getElementById('x').style.display='none'
-               — hakuna neno "close" popote, lakini ni kitufe cha kufunga. */
-            if (/style\.display\s*=\s*['"]none['"]/.test(probe)) return true;
-            // Kitufe chenye herufi ya kufunga pekee
             var t = (b.textContent || '').trim();
-            if (t === '\u00d7' || t === 'X' || t === 'x' || t === '\u2715' || t === '\u2716') return true;
+            var isCloseLike = /close|funga|back|rudi|dismiss|history\.back|skhBack|X$/i.test(probe)
+                || /style\.display\s*=\s*['"]none['"]/.test(probe)
+                || (t === '\u00d7' || t === 'X' || t === 'x' || t === '\u2715' || t === '\u2716');
+            if (!isCloseLike) continue;
+            // Ignore footer-only "Cancel" buttons far down in the modal so every screen has a top control
+            var br = b.getBoundingClientRect ? b.getBoundingClientRect() : null;
+            if (br && br.height > 0 && rect.height > 200 && br.top > topBand && !b.closest('header, .modal-header, .ride-head, .pm-head, .skh-ts-modal-head')) {
+                continue;
+            }
+            return true;
         }
         return false;
     }
+    var hasCloseControl = hasTopBackControl;
 
     /* [FIX 2026-09-15] Tenganisha mambo MAWILI tofauti:
 
@@ -383,9 +391,184 @@ import { skh } from './00-bootstrap.js';
         if (!H.restoring) writeState(false);
     };
 
-    /** Rudi nyuma: funga kilicho juu, kisha onyesha kilichokuwa chini */
-    window.skhBack = function () {
+    /* ---------------- Unsaved-changes (dirty form) guard ---------------- */
+    function markDirtyForInput(target) {
+        if (!target || !target.tagName) return;
+        var tag = target.tagName.toUpperCase();
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') return;
+        if (target.type === 'search' || target.type === 'hidden') return;
+        if (target.closest('[data-skh-ignore-dirty="1"]')) return;
+        var scope = target.closest('.overlay-menu,[id$="Modal"],[id$="Form"],form');
+        if (!scope || SKIP_TRACK[scope.id]) return;
+        scope.dataset.skhDirty = '1';
+    }
+    document.addEventListener('input', function (e) { markDirtyForInput(e.target); }, true);
+    document.addEventListener('change', function (e) { markDirtyForInput(e.target); }, true);
+    document.addEventListener('submit', function (e) {
+        var f = e.target;
+        if (f && f.dataset) delete f.dataset.skhDirty;
+        var ov = f && f.closest ? f.closest('.overlay-menu,[id$="Modal"],[id$="Form"]') : null;
+        if (ov && ov.dataset) delete ov.dataset.skhDirty;
+    }, true);
+
+    window.skhMarkClean = function (elOrId) {
+        var el = typeof elOrId === 'string' ? byId(elOrId) : elOrId;
+        if (!el) return;
+        if (el.dataset) delete el.dataset.skhDirty;
+        el.querySelectorAll && el.querySelectorAll('[data-skh-dirty]').forEach(function (n) { delete n.dataset.skhDirty; });
+    };
+
+    function isScopeDirty(el) {
+        if (!el || !isOpen(el)) return false;
+        if (el.dataset && el.dataset.skhDirty === '1') return true;
+        return !!(el.querySelector && el.querySelector('[data-skh-dirty="1"]'));
+    }
+
+    function activeTopOverlay() {
+        if (stack.length) {
+            var top = stack[stack.length - 1];
+            if (top && top.type === 'modal' && top.id) {
+                var e = byId(top.id);
+                if (e && isOpen(e)) return e;
+            }
+        }
+        var open = [];
+        document.querySelectorAll('.overlay-menu,[id$="Modal"],[id$="Form"]').forEach(function (el) {
+            if (el.id !== 'skhDiscardConfirmModal' && isOpen(el)) open.push(el);
+        });
+        if (!open.length) return null;
+        open.sort(function (a, b) {
+            return (parseInt(getComputedStyle(a).zIndex, 10) || 0) - (parseInt(getComputedStyle(b).zIndex, 10) || 0);
+        });
+        return open[open.length - 1];
+    }
+
+    function showDiscardConfirm(onDiscard) {
+        var existing = byId('skhDiscardConfirmModal');
+        if (existing) existing.remove();
+        var box = document.createElement('div');
+        box.id = 'skhDiscardConfirmModal';
+        box.setAttribute('role', 'alertdialog');
+        box.setAttribute('aria-modal', 'true');
+        box.setAttribute('aria-labelledby', 'skhDiscardTitle');
+        box.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
+        box.innerHTML =
+            '<div style="width:min(100%,380px);background:#fff;border-radius:18px;padding:22px;box-shadow:0 24px 60px rgba(15,23,42,.28);text-align:left;color:#18352D;">' +
+              '<h3 id="skhDiscardTitle" style="margin:0 0 8px;font-size:16px;font-weight:900;color:#17604E;">Mabadiliko hayajahifadhiwa</h3>' +
+              '<p style="margin:0 0 18px;font-size:13.5px;color:#526962;line-height:1.5;">Una maelezo uliyoanza kujaza. Ukiondoka sasa yatapotea. Ungependa kuendelea kuhariri au kuacha mabadiliko?</p>' +
+              '<div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">' +
+                '<button type="button" id="skhBtnKeepEdit" style="padding:10px 16px;border-radius:10px;border:1px solid #D5E2DE;background:#fff;color:#18352D;font-weight:800;font-size:13px;cursor:pointer;">Endelea Kuhariri</button>' +
+                '<button type="button" id="skhBtnDiscardEdit" style="padding:10px 16px;border-radius:10px;border:none;background:#dc2626;color:#fff;font-weight:800;font-size:13px;cursor:pointer;">Ondoka / Acha</button>' +
+              '</div>' +
+            '</div>';
+        document.body.appendChild(box);
+        byId('skhBtnKeepEdit').onclick = function () { box.remove(); };
+        byId('skhBtnDiscardEdit').onclick = function () {
+            box.remove();
+            if (typeof onDiscard === 'function') onDiscard();
+        };
+    }
+
+    /** Track dashboard tab switches for predictable in-dashboard Back navigation */
+    window.__skhDashTabHistory = window.__skhDashTabHistory || [];
+    var __origSwitchDash = null;
+    function hookDashTabHistory() {
+        if (typeof window.switchDashTab !== 'function' || window.switchDashTab.__skhBackHooked) return;
+        __origSwitchDash = window.switchDashTab;
+        var wrapped = function (tab, opts) {
+            var prev = window.activeDashboardTab;
+            if (!(opts && opts.fromBack) && prev && prev !== tab) {
+                window.__skhDashTabHistory.push(prev);
+                if (window.__skhDashTabHistory.length > 20) window.__skhDashTabHistory.shift();
+            }
+            return __origSwitchDash.apply(this, arguments);
+        };
+        wrapped.__skhBackHooked = true;
+        window.switchDashTab = wrapped;
+    }
+    setTimeout(hookDashTabHistory, 0);
+    window.addEventListener('load', hookDashTabHistory);
+
+    /** Consistent Back handler for ALL dashboard shells (Seller, Driver, Provider, Agent, Admin) */
+    window.skhDashBack = function (kind, opts) {
+        opts = opts || {};
+        var topOv = activeTopOverlay();
+        if (topOv) { return window.skhBack(opts); }
+        var ws = byId('dashWorkspace') || byId('providerWorkspace') || byId('richDashboardContainer');
+        if (!opts.force && ws && isScopeDirty(ws)) {
+            showDiscardConfirm(function () {
+                window.skhMarkClean(ws);
+                window.skhDashBack(kind, { force: true });
+            });
+            return false;
+        }
+        if (kind === 'provider') {
+            var ph = window.__skhProviderTabHistory || [];
+            while (ph.length) {
+                var prevP = ph.pop();
+                if (prevP && prevP !== window.activeProviderTab && typeof window.switchProviderDashTab === 'function') {
+                    window.switchProviderDashTab(prevP, { fromBack: true });
+                    return true;
+                }
+            }
+            if (window.activeProviderTab && window.activeProviderTab !== 'dashboard' && typeof window.switchProviderDashTab === 'function') {
+                window.switchProviderDashTab('dashboard', { fromBack: true });
+                return true;
+            }
+        } else if (kind === 'seller' || kind === 'driver') {
+            var dh = window.__skhDashTabHistory || [];
+            while (dh.length) {
+                var prevD = dh.pop();
+                if (prevD && prevD !== window.activeDashboardTab && typeof window.switchDashTab === 'function') {
+                    window.switchDashTab(prevD, { fromBack: true });
+                    return true;
+                }
+            }
+            if (window.activeDashboardTab && window.activeDashboardTab !== 'overview' && typeof window.switchDashTab === 'function') {
+                window.switchDashTab('overview', { fromBack: true });
+                return true;
+            }
+        }
+        if (typeof window.switchMode === 'function' && skh.currentMode && skh.currentMode !== 'buyer') {
+            window.__skhDashTabHistory = [];
+            window.__skhProviderTabHistory = [];
+            window.switchMode('buyer');
+            return true;
+        }
+        if (typeof window.updateApp === 'function') {
+            window.updateApp('home');
+            return true;
+        }
+        return false;
+    };
+
+    /** Rudi nyuma: funga kilicho juu (kwa uthibitisho kama fomu ina mabadiliko), kisha rudi mzazi halisi */
+    window.skhBack = function (opts) {
+        opts = opts || {};
+        var topOv = activeTopOverlay();
+        if (!opts.force && topOv && isScopeDirty(topOv)) {
+            showDiscardConfirm(function () {
+                window.skhMarkClean(topOv);
+                window.skhBack({ force: true });
+            });
+            return false;
+        }
+        if (topOv) window.skhMarkClean(topOv);
         if (stack.length) { window.skhCloseTop(); return true; }
+        if (topOv) {
+            fallbackClose();
+            settle();
+            return true;
+        }
+        // Smart fallback parent navigation when no modal/overlay is open (never dead-end!)
+        var mode = skh && skh.currentMode;
+        if (mode && mode !== 'buyer') {
+            return window.skhDashBack(mode, { force: true });
+        }
+        if (H && H.buyerTab && H.buyerTab !== 'home' && typeof window.updateApp === 'function') {
+            window.updateApp('home');
+            return true;
+        }
         fallbackClose();
         settle();
         return false;
@@ -692,22 +875,37 @@ import { skh } from './00-bootstrap.js';
     /* [PERF 2026-09-21] scan() hupitia overlays zote + getComputedStyle —
        batch mutations za frame moja kuwa scan MOJA (badala ya kila mabadiliko). */
     var __scanQueued = false;
-    function queueScan() {
+    var __bodyObsAttached = false;
+    function queueScan(muts) {
+        if (Array.isArray(muts)) {
+            var hasEl = false;
+            for (var i = 0; i < muts.length; i++) {
+                var added = muts[i].addedNodes;
+                for (var j = 0; added && j < added.length; j++) {
+                    if (added[j].nodeType === 1) { hasEl = true; break; }
+                }
+                if (hasEl) break;
+            }
+            if (!hasEl) return;
+        }
         if (__scanQueued) return;
         __scanQueued = true;
         try {
-            Promise.resolve().then(function () {
+            setTimeout(function () {
                 __scanQueued = false;
                 try { scan(); hookDash(); } catch (e) {}
-            });
+            }, 60);
         } catch (e) { __scanQueued = false; try { scan(); hookDash(); } catch (e2) {} }
     }
     function start() {
         scan(); hookDash(); hookCloseModals();
-        try {
-            new MutationObserver(queueScan)
-                .observe(document.body, { childList: true, subtree: true });
-        } catch (e) {}
+        if (!__bodyObsAttached && document.body) {
+            __bodyObsAttached = true;
+            try {
+                new MutationObserver(queueScan)
+                    .observe(document.body, { childList: true, subtree: true });
+            } catch (e) {}
+        }
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

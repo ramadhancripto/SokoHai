@@ -41,11 +41,11 @@ const EVENTS = {
   auditWalletLedger: ['created', 'wallet_ledger/{id}'], auditEscrowHolds: ['written', 'escrow_holds/{id}'], auditOrderState: ['updated', 'orders/{orderId}'],
   supportRequestGuard: ['created', 'support_requests/{rid}'], chatMessageRateGuard: ['created', 'conversations/{convId}/messages/{msgId}']
 };
-const SCHEDULES = ['pesapalReconcileSweep', 'platformStatsHourly', 'sokopayAutoRelease', 'inventoryReservationSweep', 'adsDeliverySweep', 'deliveryOfferExpirySweep', 'commerceModesSweep', 'groupBuySweep'];
+const SCHEDULES = ['pesapalReconcileSweep', 'platformStatsHourly', 'sokopayAutoRelease', 'inventoryReservationSweep', 'adsDeliverySweep', 'deliveryOfferExpirySweep', 'commerceModesSweep', 'groupBuySweep', 'financeReconcileDaily'];
 const HTTP = ['pesapalIpn', 'sitemapXml'];
-await test('wiring: 17 Firestore triggers (event type + document path), 8 schedules, 2 HTTP endpoints, all europe-west1', async () => {
+await test('wiring: 17 Firestore triggers (event type + document path), 9 schedules, 2 HTTP endpoints, all europe-west1', async () => {
   const bg = Object.keys(fns).filter(k => fns[k] && fns[k].__endpoint && !fns[k].__endpoint.callableTrigger);
-  eq(bg.length, 27, 'background exports ' + bg.join(','));
+  eq(bg.length, 28, 'background exports ' + bg.join(','));
   for (const [n, [kind, docPath]] of Object.entries(EVENTS)) {
     const e = fns[n].__endpoint; ok(e && e.eventTrigger, n + ' trigger');
     eq(e.eventTrigger.eventType, 'google.cloud.firestore.document.v1.' + kind, n + ' type');

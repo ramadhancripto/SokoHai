@@ -203,8 +203,31 @@ async function runOfferExpirySweep(nowMs) {
     snap.forEach(d => { const o = d.data() || {}; const exp = Date.parse(o.expiresAt || ''); if (exp && exp <= nowMs && o.rideId) rides.add(String(o.rideId)); });
     let swept = 0, errors = 0;
     for (const rideId of rides) { try { await core.sweepRide(db, rideId); swept++; } catch (e) { errors++; } }
-    await db.doc('system_jobs/deliveryOfferExpiry').set({ lastRunAt: new Date(nowMs).toISOString(), expiredRides: rides.size, swept, errors }, { merge: true }).catch(() => {});
-    return { expiredRides: rides.size, swept, errors };
+    let expiredOpenRides = 0;
+    try {
+        const tm = require('./transport-matching');
+        if (typeof tm._sweepExpiredOpenRides === 'function') {
+            const r = await tm._sweepExpiredOpenRides(nowMs);
+            expiredOpenRides = Number((r && r.expiredCount) || 0);
+        }
+    } catch (e) { errors++; }
+    let expiredOpenServiceRequests = 0;
+    try {
+        const sm = require('./services-market');
+        if (typeof sm._sweepExpiredOpenServiceRequests === 'function') {
+            const sr = await sm._sweepExpiredOpenServiceRequests(nowMs);
+            expiredOpenServiceRequests = Number((sr && sr.expiredCount) || 0);
+        }
+    } catch (e) { errors++; }
+    await db.doc('system_jobs/deliveryOfferExpiry').set({
+        lastRunAt: new Date(nowMs).toISOString(),
+        expiredRides: rides.size,
+        swept,
+        expiredOpenRides,
+        expiredOpenServiceRequests,
+        errors
+    }, { merge: true }).catch(() => {});
+    return { expiredRides: rides.size, swept, expiredOpenRides, expiredOpenServiceRequests, errors };
 }
 exports.deliveryOfferExpirySweep = onSchedule({ region: REGION, schedule: 'every 5 minutes', timeZone: 'Africa/Dar_es_Salaam' }, async () => { await runOfferExpirySweep(); });
 Object.defineProperty(exports, '_offerExpirySweepForTest', { enumerable: false, value: runOfferExpirySweep });
@@ -228,6 +251,116 @@ exports.deliveryRouteRetry = onCall({ region: REGION }, async (req) => {
             actorId: auth.uid, round: Number(rd.routingRound || 1) + 1, force: true
         });
     } catch (e) { throw mapError(e); } // [G-1] typed core errors
+});
+
+/* ============================================================
+ * deliveryPlanCorridor — Automated multi-carrier corridor stitching
+ * (1..4 hops over active `drivers` listings, distinct verified carriers).
+ * Optional `attachToRideId` persists server-validated `plannedLegs` +
+ * `corridorPlan` on `ride_requests/{id}` (authorized party or admin only)
+ * so handovers and `deliveryComplete` split escrow proportionally.
+ * ========================================================== */
+exports.deliveryPlanCorridor = onCall({ region: REGION }, async (req) => {
+    const auth = requireAuth(req);
+    const authz = require('./authz');
+    const data = req.data || {};
+    const origin = String(data.origin || data.originRegion || data.pickupLocation || '').trim();
+    const destination = String(data.destination || data.destinationRegion || '').trim();
+    if (!origin || !destination) {
+        throw new HttpsError('invalid-argument', 'origin na destination zinahitajika kupanga njia ya usafiri.');
+    }
+    const maxHops = Math.min(4, Math.max(1, Number(data.maxHops) || 3));
+    const weightKg = Math.max(0, Number(data.weightKg) || 0);
+    const limit = Math.min(15, Math.max(1, Number(data.limit) || 8));
+    const attachToRideId = String(data.attachToRideId || '').trim();
+    const selectedPlanIndex = Math.max(0, Math.floor(Number(data.selectedPlanIndex) || 0));
+
+    let rideRef = null, rideData = null;
+    const excludeUids = [];
+    if (attachToRideId) {
+        if (attachToRideId.indexOf('/') !== -1) throw new HttpsError('invalid-argument', 'attachToRideId si sahihi.');
+        rideRef = db.doc('ride_requests/' + attachToRideId);
+        const rs = await rideRef.get();
+        if (!rs.exists) throw new HttpsError('not-found', 'Safari haipatikani.');
+        rideData = rs.data() || {};
+        const parties = [rideData.customerId, rideData.sellerId, rideData.driverId, rideData.currentCustodian].map(x => String(x || ''));
+        if (!parties.includes(auth.uid) && !authz.isAdmin(req)) {
+            throw new HttpsError('permission-denied', 'Huhusiki na safari hii kupanga njia ya multi-leg.');
+        }
+        if (rideData.customerId) excludeUids.push(String(rideData.customerId));
+        if (rideData.sellerId) excludeUids.push(String(rideData.sellerId));
+    }
+
+    const snap = await db.collection('drivers').limit(300).get();
+    const rawPosts = snap.docs.map(d => Object.assign({ id: d.id }, d.data() || {}));
+    const candidateUids = Array.from(new Set(rawPosts.map(p => String(p.userId || p.driverId || '').trim()).filter(Boolean)));
+    const blockedUids = new Set(excludeUids);
+    const chunkSize = 50;
+    for (let i = 0; i < candidateUids.length; i += chunkSize) {
+        const chunk = candidateUids.slice(i, i + chunkSize);
+        const snaps = await Promise.all(chunk.map(u => db.doc('users/' + u).get().catch(() => null)));
+        snaps.forEach((us, idx) => {
+            if (!us || !us.exists) return;
+            const uData = us.data() || {};
+            if (L.accountProblem(uData, { directBooking: true })) blockedUids.add(chunk[idx]);
+        });
+    }
+
+    const plans = L.stitchCorridors(rawPosts, origin, destination, {
+        maxHops, weightKg, limit, excludeUids: Array.from(blockedUids)
+    });
+
+    let attached = null;
+    if (rideRef && plans.length > 0) {
+        if (selectedPlanIndex >= plans.length) {
+            throw new HttpsError('invalid-argument', 'selectedPlanIndex haipo kwenye mipango ya njia.');
+        }
+        const chosen = plans[selectedPlanIndex];
+        const now = new Date().toISOString();
+        const plannedLegs = chosen.legs.map(l => ({
+            legIndex: l.legIndex,
+            driverPostId: l.driverPostId,
+            driverUid: l.driverUid,
+            driverName: l.driverName,
+            vehicleType: l.vehicleType,
+            fromRegion: l.fromRegion,
+            toRegion: l.toRegion,
+            legFare: l.legFare,
+            distanceKm: l.distanceKm || null
+        }));
+        const corridorPlan = {
+            origin: L.canonPlace(origin),
+            destination: L.canonPlace(destination),
+            hops: chosen.hops,
+            multiCarrier: chosen.multiCarrier,
+            totalFare: chosen.totalFare,
+            totalDistanceKm: chosen.totalDistanceKm,
+            corridor: chosen.corridor,
+            plannedAt: now,
+            plannedBy: auth.uid
+        };
+        await rideRef.update({ plannedLegs, corridorPlan, isMultiLeg: chosen.multiCarrier, updatedAt: now });
+        await db.collection('delivery_events').add({
+            deliveryId: attachToRideId,
+            rideId: attachToRideId,
+            event: 'CORRIDOR_PLANNED',
+            actorId: auth.uid,
+            hops: chosen.hops,
+            corridor: chosen.corridor,
+            totalFare: chosen.totalFare,
+            timestamp: now
+        }).catch(() => {});
+        attached = { rideId: attachToRideId, plan: corridorPlan, plannedLegs };
+    }
+
+    return {
+        ok: true,
+        origin: L.canonPlace(origin),
+        destination: L.canonPlace(destination),
+        count: plans.length,
+        plans,
+        attached
+    };
 });
 
 /* ---- makosa ya core (strings) → HttpsError zenye kanuni ---- */

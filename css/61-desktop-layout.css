@@ -47,8 +47,10 @@
     }
     .bottom-nav-main .main-nav-icons .nav-tab:hover { background: #F2FAF7; }
 
-    /* maudhui yasogee kulia ya rail */
+    /* maudhui yasogee kulia ya rail — ISIPOKUWA dashboards zenye sidebar yake */
     .app-layout-wrapper { padding-left: var(--skh-rail-w); }
+    body.skh-mode-dashboard .app-layout-wrapper { padding-left: 0 !important; }
+    body.skh-mode-dashboard .bottom-area-wrapper { display: none !important; }
 
     /* ---------- 2. UPANA UNAOSOMEKA ---------- */
     .sticky-top-section > .top-nav-row,

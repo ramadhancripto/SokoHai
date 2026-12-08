@@ -1215,17 +1215,21 @@ window.skhLiveProductPanel = function (mode, p, area) {
     }
     if (mode === 'price_drop') {
         const d = dropPrice(p, now), md = p.modeData || {}, ended = dropEnded(p, now);
-        const per = Number(md.intervalMs) >= 3600000 ? 'saa' : 'dakika ' + Math.round((Number(md.intervalMs) || 60000) / 60000);
+        const en = !!(window.SokoHaiLMS && window.SokoHaiLMS.lang === 'en');
+        const mins = Math.round((Number(md.intervalMs) || 60000) / 60000);
+        const per = Number(md.intervalMs) >= 3600000
+            ? (en ? 'hour' : 'saa')
+            : (en ? (mins === 1 ? '1 min' : mins + ' mins') : 'dakika ' + mins);
         area.innerHTML = `<div class="lvp lvp-pd" data-mode-panel="price_drop" data-live-price="${d.price}">
             <div class="lvp-top"><span class="lvp-pill blue">${ico('zap', 12)} PRICE DROP</span><span class="lvp-timer" ${lvEndAttrs(md, p.id)}>${ended ? '00:00' : fmtLeft(Number(md.endTime) - now)}</span></div>
-            <div class="lvp-drop"><div><small>Bei ya Kuanzia</small><b>${esc(tsh(d.base))}</b></div><div><small>Bei ya Sasa (Inayoshuka)</small><b class="green">${esc(tsh(ended ? d.min : d.price))}</b></div><div><small>Bei ya Mwisho</small><b>${esc(tsh(d.min))}</b></div>
-              <div><small>Punguzo la kila ${per}</small><b>${esc(tsh(md.dropAmount))}</b></div></div>
+            <div class="lvp-drop"><div><small>${en ? 'Starting Price' : 'Bei ya Kuanzia'}</small><b>${esc(tsh(d.base))}</b></div><div><small>${en ? 'Current Price (Dropping)' : 'Bei ya Sasa (Inayoshuka)'}</small><b class="green">${esc(tsh(ended ? d.min : d.price))}</b></div><div><small>${en ? 'Final Price' : 'Bei ya Mwisho'}</small><b>${esc(tsh(d.min))}</b></div>
+              <div><small>${en ? 'Drop every ' + per : 'Punguzo la kila ' + per}</small><b>${esc(tsh(md.dropAmount))}</b></div></div>
             <div class="lvp-prog"><i style="width:${d.pct}%"></i></div>
-            <div class="lvp-q" id="lvpRank">Nafasi Yako: <b>—</b><span>Status: ${ended ? 'Kampeni imeisha' : 'Inaendelea'}</span></div>
-            <div class="lvp-acts">${ended ? `<button class="lvp-btn" onclick="skhPriceDropEnd('${esc(p.id)}')">MATOKEO YA KAMPENI</button>` : p.userId === me() ? '' : `<button class="lvp-btn" onclick="skhPriceSubmit('${esc(p.id)}')">WEKA BEI YAKO</button><button class="lvp-btn ghost" onclick="skhPriceDropCheckout('${esc(p.id)}')">NUNUA SASA ${esc(tsh(d.price))}</button>`}
-              <button class="lvp-btn ghost" onclick="skhPriceDropRoom('${esc(p.id)}')">INGIA LIVE ${ico('arrow-right', 14)}</button></div>
-            <small class="lvp-note">Wanaoweka bei wanapangwa kwa bei ya juu kwanza. Kampeni ikiisha, wa kwanza anapata fursa ya kununua kwa bei yake.</small></div>`;
-        if (me()) call('priceDropMyRank', { productId: p.id }).then(r => { const el = document.getElementById('lvpRank'); if (el && r) el.querySelector('b').textContent = r.offer ? 'Una fursa ya kununua!' : r.rank ? r.rank + ' kati ya ' + r.count : 'Hujaweka bei'; }).catch(() => {});
+            <div class="lvp-q" id="lvpRank">${en ? 'Your Rank:' : 'Nafasi Yako:'} <b>—</b><span>Status: ${ended ? (en ? 'Campaign ended' : 'Kampeni imeisha') : (en ? 'Active' : 'Inaendelea')}</span></div>
+            <div class="lvp-acts">${ended ? `<button class="lvp-btn" onclick="skhPriceDropEnd('${esc(p.id)}')">${en ? 'CAMPAIGN RESULTS' : 'MATOKEO YA KAMPENI'}</button>` : p.userId === me() ? '' : `<button class="lvp-btn" onclick="skhPriceSubmit('${esc(p.id)}')">${en ? 'SUBMIT YOUR PRICE' : 'WEKA BEI YAKO'}</button><button class="lvp-btn ghost" onclick="skhPriceDropCheckout('${esc(p.id)}')">${en ? 'BUY NOW' : 'NUNUA SASA'} ${esc(tsh(d.price))}</button>`}
+              <button class="lvp-btn ghost" onclick="skhPriceDropRoom('${esc(p.id)}')">${en ? 'JOIN LIVE' : 'INGIA LIVE'} ${ico('arrow-right', 14)}</button></div>
+            <small class="lvp-note">${en ? 'Bidders are ranked highest first. When the campaign ends, the top bidder gets first chance to buy at their bid.' : 'Wanaoweka bei wanapangwa kwa bei ya juu kwanza. Kampeni ikiisha, wa kwanza anapata fursa ya kununua kwa bei yake.'}</small></div>`;
+        if (me()) call('priceDropMyRank', { productId: p.id }).then(r => { const el = document.getElementById('lvpRank'); if (el && r) el.querySelector('b').textContent = r.offer ? (en ? 'Your turn to buy!' : 'Una fursa ya kununua!') : r.rank ? r.rank + (en ? ' of ' : ' kati ya ') + r.count : (en ? 'No bid placed' : 'Hujaweka bei'); }).catch(() => {});
         return true;
     }
     return false;

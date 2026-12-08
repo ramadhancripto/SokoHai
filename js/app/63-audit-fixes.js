@@ -137,6 +137,16 @@ import { skh } from './00-bootstrap.js';
         try {
             var wm = byId('welcomeModal');
             if (!wm) return;
+            // Do not stack welcomeModal beneath/over an active modal (e.g. deferred
+            // sidebarMenuModal resumed immediately after auth-gated sign-in).
+            var otherOpen = false;
+            document.querySelectorAll('.overlay-menu').forEach(function (o) {
+                if (o !== wm && o.id !== 'authModal') {
+                    var d = getComputedStyle(o).display;
+                    if (d && d !== 'none') otherOpen = true;
+                }
+            });
+            if (otherOpen) return;
             var nameEl = byId('welcomeName');
             if (name && String(name).trim() && !/^mtumiaji$/i.test(String(name).trim())) {
                 writeWelcomeName(String(name).trim());

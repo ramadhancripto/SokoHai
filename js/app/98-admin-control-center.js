@@ -77,10 +77,10 @@ import { skh } from './00-bootstrap.js';
         }).join('');
         var role = ME.superAdmin ? 'Super Admin' : (ME.admin ? 'Admin' : 'Hakuna ruhusa');
         return '<section style="width:min(100%,860px);background:#fff;border-radius:18px;padding:16px;box-shadow:0 20px 60px rgba(15,23,42,.24);margin:auto;">'
-            + '<header style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px;">'
-            + '<div><h3 style="margin:0;color:#17604E;font-size:18px;">Kituo cha Udhibiti wa Admin</h3>'
-            + '<small style="color:#64748b;">Nafasi yako kwa mujibu wa server: <b>' + esc(role) + '</b>. Kila kitendo kinahifadhiwa kwenye kumbukumbu ya ukaguzi.</small></div>'
-            + '<button type="button" onclick="window.skhAdminCCClose()" style="border:none;background:#e2e8f0;border-radius:8px;padding:8px 12px;cursor:pointer;font-weight:700;">Funga</button></header>'
+            + '<header style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;">'
+            + '<div style="display:flex;align-items:center;gap:10px;min-width:0;"><button type="button" class="skh-dash-back-btn" data-skh-top-back="1" onclick="window.skhAdminCCClose()" aria-label="Rudi nyuma">&#8592; <span>Rudi</span></button><div><h3 style="margin:0;color:#17604E;font-size:17px;">Kituo cha Udhibiti wa Admin</h3>'
+            + '<small style="color:#64748b;">Nafasi yako kwa mujibu wa server: <b>' + esc(role) + '</b>. Kila kitendo kinahifadhiwa kwenye kumbukumbu ya ukaguzi.</small></div></div>'
+            + '<button type="button" onclick="window.skhAdminCCClose()" style="border:1px solid #D5E2DE;background:#F8FBFA;color:#18352D;border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:700;">Funga</button></header>'
             + (ME.admin ? '<nav style="display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:10px;border-bottom:1px solid #eef2f1;">' + tabs + '</nav>' : '')
             + '<div id="skhAdminCCBody">' + inner + '</div></section>';
     }

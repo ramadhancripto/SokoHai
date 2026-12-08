@@ -184,7 +184,8 @@ function panel(title, body, opts) {
 function shortDay(dateISO) {
     const d = new Date(dateISO + 'T12:00:00Z');
     if (isNaN(d.getTime())) return dateISO;
-    return d.toLocaleDateString('sw-TZ', { day: '2-digit', month: 'short' });
+    const loc = (typeof window.skhIsEn === 'function' && window.skhIsEn()) ? 'en-US' : 'sw-TZ';
+    return d.toLocaleDateString(loc, { day: '2-digit', month: 'short' });
 }
 
 function dailyChart(rows) {
@@ -471,7 +472,7 @@ function renderOverview(ws, state) {
                 return '<tr><td>' + esc(shortId(x.saleId || x.id)) + '</td>'
                     + '<td class="bos-num">' + money(x.totals && x.totals.total) + '</td>'
                     + '<td>' + esc((x.payment && x.payment.method) || '—') + '</td>'
-                    + '<td>' + esc(t && !isNaN(t.getTime()) ? t.toLocaleString('sw-TZ', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—') + '</td></tr>';
+                    + '<td>' + esc(t && !isNaN(t.getTime()) ? t.toLocaleString((typeof window.skhIsEn === 'function' && window.skhIsEn()) ? 'en-US' : 'sw-TZ', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—') + '</td></tr>';
             }).join('') + '</tbody></table>'
             : (allSales.length
                 ? emptyState(T('ov_sales_filter_empty', 'Hakuna mauzo kwa chaguo hili la malipo'), T('ov_sales_filter_empty_hint', 'Badilisha chaguo la malipo kuona mauzo mengine.'))

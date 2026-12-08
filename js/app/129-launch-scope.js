@@ -51,7 +51,7 @@ const GUARDS = {
     priceDrop: ['skhPriceDropCheckout', 'skhPriceDropOffer', 'skhPriceDropOfferCheckout'],
     groupBuy: ['skhGroupBuyJoin', 'skhGroupBuyJoinAndCheckout', 'skhGroupOrderCreate', 'skhGroupOrderCreateFull', 'skhGroupOrderJoin', 'skhGroupOrderJoinFull', 'skhGroupOrderWizardOpen'],
     wallet: ['openSokoPayDeposit', 'processSokoPayDeposit', 'requestWithdrawal', 'skhWithdrawalRequest'],
-    delivery: ['openRideRequestModal', 'broadcastRideRequest', 'directRequestTransporter', 'skhDeliveryRequestAny', 'skhDispatchRideToCarriers', 'skhPsBookTransport',
+    delivery: ['openRideRequestModal', 'skhOpenTransportRequestModal', 'skhSubmitStructuredTransportRequest', 'skhSelectTransportQuote', 'skhRemindTransportProviders', 'skhSetMyTransportAvailability', 'broadcastRideRequest', 'directRequestTransporter', 'skhDeliveryRequestAny', 'skhDispatchRideToCarriers', 'skhPsBookTransport',
         'proceedToDeliverySelection', 'acceptTransportMission'],
     paidEntitlements: ['paySubscription', 'payForBoost']
 };
@@ -117,7 +117,7 @@ const CALLABLE = {
     walletAdjust: 'wallet', withdrawalRequest: 'wallet',
     escrowRelease: 'escrow', sokopayReleaseLink: 'escrow', sokopayLinkWalletPay: 'escrow', disputeOpen: 'escrow',
     orderWalletPay: 'checkout', serviceOrderWalletPay: 'checkout', pesapalCheckout: 'checkout', pesapalTransactionStatus: 'checkout', negotiationOrderAction: 'checkout',
-    deliveryAccept: 'delivery', deliveryOfferAccept: 'delivery', deliveryRouteBooking: 'delivery', deliveryComplete: 'delivery',
+    deliveryAccept: 'delivery', deliveryOfferAccept: 'delivery', deliveryRouteBooking: 'delivery', deliveryComplete: 'delivery', deliveryPlanCorridor: 'delivery',
     entitlementGrant: 'paidEntitlements'
 };
 (function () {

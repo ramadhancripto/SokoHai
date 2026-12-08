@@ -11,7 +11,7 @@
  */
 const SANDBOX = 'https://cybqa.pesapal.com/pesapalv3';
 const base = (process.env.PESAPAL_BASE_URL || SANDBOX).replace(/\/+$/, '');
-const [, , cmd, arg] = process.argv;
+const [, , cmd, arg, arg2] = process.argv;
 
 function die(msg, code = 1) { console.error('STOP: ' + msg); process.exit(code); }
 // [PHASE 9] Exact host check. A substring test let a live URL that merely
@@ -23,7 +23,7 @@ if (process.env.SKH_PESAPAL_GUARD_SELFTEST) { console.log(JSON.stringify({ ok: i
 if (!isSandboxBase(base)) die('PESAPAL_BASE_URL is not the sandbox host cybqa.pesapal.com. This script never touches live money.', 3);
 const key = process.env.PESAPAL_CONSUMER_KEY, secret = process.env.PESAPAL_CONSUMER_SECRET;
 if (!key || !secret) die('Set PESAPAL_CONSUMER_KEY and PESAPAL_CONSUMER_SECRET (sandbox) in the environment.', 2);
-if (!['order', 'status'].includes(cmd)) die('Usage: order | status <OrderTrackingId>', 2);
+if (!['order', 'status', 'ipns', 'register-ipn'].includes(cmd)) die('Usage: order | status <OrderTrackingId> | ipns | register-ipn <https-url> [GET|POST]', 2);
 
 async function j(url, opts = {}) {
   let r;
@@ -53,6 +53,20 @@ if (cmd === 'order') {
   console.log('OK  3. Test order ' + ref + ' -> OrderTrackingId ' + order.d.order_tracking_id);
   console.log('NEXT   Open this sandbox page and pay with a PesaPal TEST card/number:\n       ' + order.d.redirect_url);
   console.log('NEXT   Then run: node tools/pesapal_sandbox_check.mjs status ' + order.d.order_tracking_id);
+} else if (cmd === 'ipns') {
+  const ipns = await j(base + '/api/URLSetup/GetIpnList', { headers: auth });
+  const list = Array.isArray(ipns.d) ? ipns.d : [];
+  console.log('OK  Registered IPNs (' + list.length + '):');
+  list.forEach(x => console.log('    - ' + x.url + ' | id=' + x.ipn_id + ' | type=' + (x.ipn_notification_type || '?') + ' | status=' + (x.ipn_status_description || x.status || '?')));
+} else if (cmd === 'register-ipn') {
+  if (!arg) die('register-ipn needs an https:// IPN callback URL', 2);
+  let u; try { u = new URL(arg); if (u.protocol !== 'https:') throw 0; } catch { die('IPN URL must be valid https://', 2); }
+  const mode = String(arg2 || 'GET').toUpperCase();
+  if (mode !== 'GET' && mode !== 'POST') die('IPN type must be GET or POST', 2);
+  const reg = await j(base + '/api/URLSetup/RegisterIPN', { method: 'POST', headers: auth, body: JSON.stringify({ url: u.toString(), ipn_notification_type: mode }) });
+  if (!reg.d || !reg.d.ipn_id) die('RegisterIPN failed (HTTP ' + reg.status + '): ' + JSON.stringify(reg.d && reg.d.error || reg.d).slice(0, 200));
+  console.log('OK  Registered IPN: ipn_id=' + reg.d.ipn_id + ' | url=' + reg.d.url + ' | type=' + mode);
+  console.log('NEXT  Set PESAPAL_IPN_ID=' + reg.d.ipn_id + ' and PESAPAL_IPN_URL=' + reg.d.url + ' in staging functions/.env');
 } else {
   if (!arg) die('status needs an OrderTrackingId', 2);
   const s = await j(base + '/api/Transactions/GetTransactionStatus?orderTrackingId=' + encodeURIComponent(arg), { headers: auth });

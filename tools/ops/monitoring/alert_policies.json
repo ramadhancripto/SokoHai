@@ -1,0 +1,143 @@
+{
+  "schema": "sokohai.monitoring.alert_policies.v1",
+  "notificationChannelPlaceholder": "projects/PROJECT_ID_PLACEHOLDER/notificationChannels/CHANNEL_ID_PLACEHOLDER",
+  "policies": [
+    {
+      "displayName": "[SokoHai P1] Daily Financial Reconciliation Discrepancy",
+      "severity": "CRITICAL",
+      "combiner": "OR",
+      "conditions": [
+        {
+          "displayName": "finance_reconcile_discrepancy >= 1",
+          "conditionThreshold": {
+            "filter": "metric.type=\"logging.googleapis.com/user/sokohai_finance_reconcile_discrepancy\"",
+            "comparison": "COMPARISON_GT",
+            "thresholdValue": 0,
+            "duration": "0s",
+            "aggregations": [{ "alignmentPeriod": "300s", "perSeriesAligner": "ALIGN_SUM" }]
+          }
+        }
+      ],
+      "documentation": {
+        "mimeType": "text/markdown",
+        "content": "Read-only `financeReconcileDaily` detected wallet/ledger/escrow discrepancies. **No balances were auto-adjusted.** Inspect `finance_reconcile_reports/{YYYY-MM-DD}` and run `node tools/finance_reconcile.mjs` before approving any manual ledger correction."
+      }
+    },
+    {
+      "displayName": "[SokoHai P1] Daily Reconciliation Heartbeat Missing (>28h)",
+      "severity": "CRITICAL",
+      "combiner": "OR",
+      "conditions": [
+        {
+          "displayName": "No clean or discrepancy reconciliation log in 28 hours",
+          "conditionAbsent": {
+            "filter": "metric.type=\"logging.googleapis.com/user/sokohai_finance_reconcile_clean\" OR metric.type=\"logging.googleapis.com/user/sokohai_finance_reconcile_discrepancy\"",
+            "duration": "100800s"
+          }
+        }
+      ]
+    },
+    {
+      "displayName": "[SokoHai P1] PesaPal IPN Webhook 5xx / Error Spike",
+      "severity": "CRITICAL",
+      "combiner": "OR",
+      "conditions": [
+        {
+          "displayName": "pesapalIpn errors >= 3 in 10m",
+          "conditionThreshold": {
+            "filter": "metric.type=\"logging.googleapis.com/user/sokohai_pesapal_ipn_errors\"",
+            "comparison": "COMPARISON_GE",
+            "thresholdValue": 3,
+            "duration": "0s",
+            "aggregations": [{ "alignmentPeriod": "600s", "perSeriesAligner": "ALIGN_SUM" }]
+          }
+        }
+      ]
+    },
+    {
+      "displayName": "[SokoHai P2] Cloud Functions Callable Error Spike",
+      "severity": "ERROR",
+      "combiner": "OR",
+      "conditions": [
+        {
+          "displayName": "callable errors >= 10 in 5m",
+          "conditionThreshold": {
+            "filter": "metric.type=\"logging.googleapis.com/user/sokohai_callable_errors\"",
+            "comparison": "COMPARISON_GE",
+            "thresholdValue": 10,
+            "duration": "0s",
+            "aggregations": [{ "alignmentPeriod": "300s", "perSeriesAligner": "ALIGN_SUM" }]
+          }
+        }
+      ]
+    },
+    {
+      "displayName": "[SokoHai P2] Rate-Limit Abuse Spike (Transport/Services/Core)",
+      "severity": "WARNING",
+      "combiner": "OR",
+      "conditions": [
+        {
+          "displayName": "rate_limit_hit >= 25 in 10m",
+          "conditionThreshold": {
+            "filter": "metric.type=\"logging.googleapis.com/user/sokohai_rate_limit_hits\"",
+            "comparison": "COMPARISON_GE",
+            "thresholdValue": 25,
+            "duration": "0s",
+            "aggregations": [{ "alignmentPeriod": "600s", "perSeriesAligner": "ALIGN_SUM" }]
+          }
+        }
+      ]
+    },
+    {
+      "displayName": "[SokoHai P2] Browser Client Error Spike",
+      "severity": "WARNING",
+      "combiner": "OR",
+      "conditions": [
+        {
+          "displayName": "client_error >= 20 in 10m",
+          "conditionThreshold": {
+            "filter": "metric.type=\"logging.googleapis.com/user/sokohai_client_errors\"",
+            "comparison": "COMPARISON_GE",
+            "thresholdValue": 20,
+            "duration": "0s",
+            "aggregations": [{ "alignmentPeriod": "600s", "perSeriesAligner": "ALIGN_SUM" }]
+          }
+        }
+      ]
+    },
+    {
+      "displayName": "[SokoHai P2] Firestore Rules Denial Spike",
+      "severity": "WARNING",
+      "combiner": "OR",
+      "conditions": [
+        {
+          "displayName": "firestore rules denied >= 50 in 10m",
+          "conditionThreshold": {
+            "filter": "resource.type=\"firestore_instance\" AND metric.type=\"firestore.googleapis.com/rules/evaluation_count\" AND metric.labels.result=\"DENY\"",
+            "comparison": "COMPARISON_GE",
+            "thresholdValue": 50,
+            "duration": "0s",
+            "aggregations": [{ "alignmentPeriod": "600s", "perSeriesAligner": "ALIGN_SUM" }]
+          }
+        }
+      ]
+    },
+    {
+      "displayName": "[SokoHai P2] Cloud Run High p95 Latency (>5s)",
+      "severity": "WARNING",
+      "combiner": "OR",
+      "conditions": [
+        {
+          "displayName": "request_latencies p95 > 5000ms for 10m",
+          "conditionThreshold": {
+            "filter": "resource.type=\"cloud_run_revision\" AND metric.type=\"run.googleapis.com/request_latencies\"",
+            "comparison": "COMPARISON_GT",
+            "thresholdValue": 5000,
+            "duration": "600s",
+            "aggregations": [{ "alignmentPeriod": "300s", "perSeriesAligner": "ALIGN_PERCENTILE_95" }]
+          }
+        }
+      ]
+    }
+  ]
+}

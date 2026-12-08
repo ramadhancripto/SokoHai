@@ -332,13 +332,23 @@
   // ========= 6. PLATFORM_STATS DOC SEED =========
   window.skhEnsurePlatformStats = async function(){
     try{
-      const db = window.db || firebase.firestore();
-      if (!db) return;
-      const ref = db.collection('platform_stats').doc('current');
-      const snap = await ref.get();
+      // firestore.rules restricts platform_stats reads to admins (allow read: if isAdmin()).
+      // Skip quietly for guests and non-admin accounts so normal users get no permission warnings.
+      const u = window.skh && window.skh.currentUserData;
+      const role = String((u && u.role) || '').toLowerCase();
+      const isAdm = !!(u && (u.isAdmin === true || u.isSuperAdmin === true || role === 'admin' || role === 'superadmin' || role === 'super_admin'));
+      if (!isAdm) return;
+      if (window.skh && window.skh.db && typeof window.skh.doc === 'function' && typeof window.skh.getDoc === 'function') {
+        const snap = await window.skh.getDoc(window.skh.doc(window.skh.db, 'platform_stats', 'current'));
+        if (!snap.exists()) {
+          console.info('[platform_stats] not initialized; waiting for platformStatsRefresh');
+        }
+        return;
+      }
+      const db = window.db || (window.firebase && typeof window.firebase.firestore === 'function' ? window.firebase.firestore() : null);
+      if (!db || typeof db.collection !== 'function') return;
+      const snap = await db.collection('platform_stats').doc('current').get();
       if (!snap.exists) {
-        // platform_stats is server-authoritative. The browser may read it, but
-        // must never create/update the document (see firestore.rules).
         console.info('[platform_stats] not initialized; waiting for platformStatsRefresh');
       }
     }catch(e){ console.warn('[platform_stats] seed fail', e); }

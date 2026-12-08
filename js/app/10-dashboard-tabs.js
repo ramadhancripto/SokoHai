@@ -142,15 +142,55 @@ window.switchDashTab = function(tabName) {
    Usafirishaji (dereva) NA Business OS (mmiliki wa biashara). Markup ni ule
    ule uliokuwepo — hakuna UI iliyoongezwa au kuondolewa. */
 window.skhTokenCenterHtml = function () {
+    const L = (sw, en) => (typeof window.skhL === 'function' ? window.skhL(sw, en) : sw);
+    const esc = s => (skh && skh.skhEscape ? skh.skhEscape(String(s == null ? '' : s)) : String(s == null ? '' : s));
     return `
-            <div style="text-align:left; animation: fadeIn 0.3s ease;"> <h3 style="color:var(--primary-dark); margin-top:0; text-transform:uppercase;"> SOKOPAY LOGISTICS TOKEN CENTER</h3> <p style="color:gray; font-size:12px; margin-bottom:20px;">Dhibiti, hakiki na uwasilishe tokens za uokoaji na upelekaji mizigo [1].</p> <!-- PICKUP VERIFICATION BOX (TOKEN A) --> <div style="background:#fffbeb; border:1.5px dashed var(--gold); padding:20px; border-radius:16px; margin-bottom:20px;"> <b style="color:#d97706; font-size:13px; display:block; margin-bottom:10px; text-transform:uppercase;"> 1. PICKUP VERIFICATION (TOKEN A)</b> <p style="font-size:13px; color:#475569; margin-bottom:15px;">Weka Token A (Pickup Token) uliyopewa na Muuzaji au kagua hali yake hapa:</p> <div id="pickupVerificationStatus" style="background:white; padding:15px; border-radius:12px; border:1px solid #cbd5e1;"> <span style="font-size:12px; display:block; color:gray;">Status: <b style="color:orange;">${T('dt_waiting_pickup', 'Waiting For Pickup')}</b></span> <span style="font-size:13px; color:gray; display:block; margin-top:5px;">Token Code: <b style="color:var(--primary-blue);">${T('dt_auto_token', 'Auto Generated When Driver Arrives at Store')}</b></span> </div> </div> <!-- DELIVERY VERIFICATION BOX (TOKEN C) --> <div style="background:#f0fdf4; border:1.5px dashed var(--green); padding:20px; border-radius:16px; margin-bottom:20px;"> <b style="color:var(--green); font-size:13px; display:block; margin-bottom:10px; text-transform:uppercase;"> 2. DELIVERY VERIFICATION (TOKEN C)</b> <p style="font-size:13px; color:#475569; margin-bottom:15px;">Mpokeaji/Mnunuzi akikabidhi Token C, iingize hapa chini ili kumaliza safari na kuachia malipo:</p> <div style="display:flex; gap:10px;"> <input type="text" id="tokenCenterInputDL" placeholder="${T('dt_token_c_ph', 'Enter Token C (e.g. DL-XXXX)...')}" style="flex:2; padding:15px; border-radius:12px; border:1px solid #cbd5e1; outline:none; text-align:center; font-weight:900; font-size:18px; text-transform:uppercase;"> <button onclick="window.verifyTokenCenterDL()" style="flex:1; padding:15px; background:var(--green); color:white; border:none; border-radius:12px; font-weight:900; cursor:pointer;">${T('dt_verify_release', 'VERIFY & RELEASE')} </button> </div> </div> </div>`;
+            <div style="text-align:left; animation: fadeIn 0.3s ease;">
+              <h3 style="color:var(--primary-dark); margin-top:0;">${esc(L('Kituo cha Tokeni za SokoPay', 'SokoPay Logistics Token Center'))}</h3>
+              <p style="color:#5A7069; font-size:13px; margin-bottom:20px;">${esc(L('Dhibiti, hakiki na uwasilishe tokeni za kuchukua na kufikisha mizigo.', 'Manage, verify, and submit pickup and delivery custody tokens.'))}</p>
+              <div style="background:#fffbeb; border:1.5px dashed var(--gold); padding:20px; border-radius:16px; margin-bottom:20px;">
+                <b style="color:#b45309; font-size:13px; display:block; margin-bottom:8px;">${esc(L('1. Uthibitisho wa Kuchukua Mzigo · Tokeni A', '1. Pickup Verification · Token A'))}</b>
+                <p style="font-size:13px; color:#475569; margin-bottom:14px;">${esc(L('Weka Tokeni A uliyopewa na muuzaji au kagua hali yake hapa:', 'Enter Token A provided by the seller or review its status below:'))}</p>
+                <div id="pickupVerificationStatus" style="background:white; padding:15px; border-radius:12px; border:1px solid #cbd5e1;">
+                  <span style="font-size:12.5px; display:block; color:#5A7069;">${esc(L('Hali', 'Status'))}: <b style="color:#d97706;">${esc(L('Inasubiri Kuchukuliwa', 'Waiting for Pickup'))}</b></span>
+                  <span style="font-size:13px; color:#5A7069; display:block; margin-top:5px;">${esc(L('Namba ya Tokeni', 'Token Code'))}: <b style="color:var(--primary-dark);">${esc(L('Hutengenezwa kiotomatiki dereva akifika dukani', 'Auto-generated when driver arrives at store'))}</b></span>
+                </div>
+              </div>
+              <div style="background:#f0fdf4; border:1.5px dashed var(--green); padding:20px; border-radius:16px; margin-bottom:20px;">
+                <b style="color:#17604E; font-size:13px; display:block; margin-bottom:8px;">${esc(L('2. Uthibitisho wa Kufikisha Mzigo · Tokeni C', '2. Delivery Verification · Token C'))}</b>
+                <p style="font-size:13px; color:#475569; margin-bottom:14px;">${esc(L('Mpokeaji au mnunuzi akikabidhi Tokeni C, iingize hapa chini kumaliza safari na kuachia malipo:', 'When the recipient hands over Token C, enter it below to complete delivery and release payment:'))}</p>
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                  <input type="text" id="tokenCenterInputDL" placeholder="${esc(L('Weka Tokeni C (mf. DL-XXXX)...', 'Enter Token C (e.g. DL-XXXX)...'))}" style="flex:2; min-width:200px; padding:14px; border-radius:12px; border:1px solid #cbd5e1; outline:none; text-align:center; font-weight:900; font-size:16px; text-transform:uppercase;">
+                  <button type="button" onclick="window.verifyTokenCenterDL()" class="skh-dash-btn-primary" style="flex:1; min-width:150px; justify-content:center; padding:14px;">${esc(L('Hakiki na Achia', 'Verify & Release'))}</button>
+                </div>
+              </div>
+            </div>`;
 };
 
 window.renderDriverActiveTabContent = async function() {
     const ws = document.getElementById('dashWorkspace');
     if(!ws || !skh.currentUser) return;
+    const L = (sw, en) => (typeof window.skhL === 'function' ? window.skhL(sw, en) : sw);
+    const esc = s => (skh && skh.skhEscape ? skh.skhEscape(String(s == null ? '' : s)) : String(s == null ? '' : s));
+    const skel = (n) => (typeof window.skhSkeletonHtml === 'function' ? window.skhSkeletonHtml(n) : esc(L('Inapakia...', 'Loading...')));
 
     const tab = window.activeDashboardTab;
+    const dMeta = {
+        overview: ['Kituo cha Usafirishaji', 'Logistics Hub'],
+        quotes: ['Maombi & Ofa', 'Incoming Quotes'],
+        bookings: ['Soko la Maombi', 'Requests Marketplace'],
+        trips: ['Safari Zinazoendelea', 'Active Shipments'],
+        cargo: ['Kituo cha Tokeni', 'Token Center'],
+        fleet: ['Hali ya Vyombo', 'Fleet Status'],
+        drivers: ['Orodha ya Madereva', 'Drivers Directory'],
+        tracking: ['Ufuatiliaji', 'Live Tracking'],
+        finance: ['Mapato & Gharama', 'Revenue & Costs'],
+        analytics: ['Takwimu za Utendaji', 'Performance Analytics']
+    };
+    const dTitleEl = document.getElementById('drvHubTitle');
+    if (dTitleEl && dMeta[tab]) dTitleEl.textContent = L(dMeta[tab][0], dMeta[tab][1]);
+    if (typeof window.skhSyncDashHash === 'function') window.skhSyncDashHash('driver', tab);
+
     const vehicleType = skh.currentUserData?.vehicleType || "Bodaboda";
     const plateNo = skh.currentUserData?.vehicleReg || "N/A";
 
@@ -159,10 +199,28 @@ window.renderDriverActiveTabContent = async function() {
     // ==========================================
     if (tab === 'overview') {
         ws.innerHTML = `
-            <div style="text-align:left; animation: fadeIn 0.3s ease;"> <!-- LIVE BANNER: idadi halisi ya safari zako + maombi mapya sokoni --> <div id="driverLiveBanner" style="background:#fff; border:1px solid #D5E2DE; border-radius:16px; padding:16px 18px; margin-bottom:20px; color:#18352D; box-shadow:0 3px 14px rgba(24,53,45,.07); display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;"> <div style="display:flex; gap:22px; flex-wrap:wrap;"> <div><small style="opacity:.8; display:block; font-size:12.5px; text-transform:uppercase; letter-spacing:.4px;">${T('dt_active_trips', 'My Active Trips')}</small><b id="drvLiveActive" style="font-size:24px;">—</b></div> <div><small style="opacity:.8; display:block; font-size:12.5px; text-transform:uppercase; letter-spacing:.4px;">${T('dt_new_requests', 'New Requests in the Market')}</small><b id="drvLiveAvailable" style="font-size:24px; color:#178864;">—</b></div> </div> <button onclick="window.switchDashTab('bookings')" style="background:#18A982; color:#fff; border:none; padding:10px 16px; border-radius:10px; font-weight:900; font-size:12px; cursor:pointer;"> ${T('dt_view_requests', 'ONA MAOMBI MAPYA')} -></button> </div> <!-- REAL STATS: imejazwa na skhDriverOverviewStats() — hakuna namba za kudhaniwa --> <div id="driverOverviewStatsArea" style="min-height:120px;">${T('dt_loading', 'Inapakia takwimu halisi za safari zako...')}</div> </div>`;
+            <div style="text-align:left; animation: fadeIn 0.3s ease;">
+              <div id="driverLiveBanner" style="background:#fff; border:1px solid #D5E2DE; border-radius:16px; padding:16px 18px; margin-bottom:20px; color:#18352D; box-shadow:0 3px 14px rgba(24,53,45,.06); display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;">
+                <div style="display:flex; gap:24px; flex-wrap:wrap;">
+                  <div><small style="color:#5A7069; display:block; font-size:12px; font-weight:700;">${esc(L('Safari Zangu Hai', 'My Active Trips'))}</small><b id="drvLiveActive" style="font-size:24px; color:#18352D;">—</b></div>
+                  <div><small style="color:#5A7069; display:block; font-size:12px; font-weight:700;">${esc(L('Maombi Mapya Sokoni', 'Open Market Requests'))}</small><b id="drvLiveAvailable" style="font-size:24px; color:#17604E;">—</b></div>
+                </div>
+                <button type="button" class="skh-dash-btn-primary" onclick="window.switchDashTab('bookings')">${esc(L('Ona Maombi Mapya', 'View New Requests'))}</button>
+              </div>
+              <div id="driverOverviewStatsArea" style="min-height:120px;">${skel(2)}</div>
+            </div>`;
 
         if (typeof window.skhDriverOverviewStats === 'function') window.skhDriverOverviewStats();
         if (typeof window.skhLiveDriverStats === 'function') window.skhLiveDriverStats();
+        return;
+    }
+
+    else if (tab === 'quotes') {
+        if (typeof window.skhRenderDriverQuotesPanel === 'function') {
+            window.skhRenderDriverQuotesPanel('dashWorkspace');
+        } else {
+            ws.innerHTML = skel(3);
+        }
         return;
     }
 
@@ -211,18 +269,25 @@ window.renderDriverActiveTabContent = async function() {
     // 5. OTHER STATIC PRE-EXISTING TABS
     else if (tab === 'tracking') {
         ws.innerHTML = `
-            <div style="text-align:left; animation: fadeIn 0.3s ease-out; display:flex; flex-direction:column; height:80vh;"> <h3 style="color:var(--primary-dark); margin-top:0;"> SATELLITE LIVE TRACKING (CONTROL BRIDGE)</h3> <p style="color:gray; font-size:12px; margin-bottom:12px;">Fuatilia kwa urahisi mahali gari lako au mzigo unavyosogea live kwenye satellite ramani ya Sokohai [1].</p> <div style="flex:1; width:100%; height:320px; border-radius:20px; overflow:hidden; border:2px solid #cbd5e1; position:relative; margin-bottom:15px;"> <div id="liveLandedMap" style="height:100%; width:100%;"></div> </div> </div>`;
+            <div style="text-align:left; animation: fadeIn 0.3s ease-out; display:flex; flex-direction:column; height:80vh; gap:12px;">
+              <div class="skh-ws-toolbar">
+                <div class="skh-ws-toolbar-meta">${esc(L('Fuatilia mahali gari lako au mzigo unavyosogea moja kwa moja kwenye ramani.', 'Track your vehicle or active shipment live on the map.'))}</div>
+              </div>
+              <div style="flex:1; width:100%; height:320px; border-radius:16px; overflow:hidden; border:1px solid #CBDCD6; position:relative;">
+                <div id="liveLandedMap" style="height:100%; width:100%;"></div>
+              </div>
+            </div>`;
 
         setTimeout(() => {
             // [PERF 2026-09] Leaflet hupakuliwa kwa uvivu wakati wa kufungua ramani.
             const mapContainer = document.getElementById('liveLandedMap');
             if (!mapContainer || typeof window.skhWithLeaflet !== 'function') return;
-            window.skhWithLeaflet((L) => {
+            window.skhWithLeaflet((Leaf) => {
                 if (!document.getElementById('liveLandedMap')) return;
-                const liveMap = L.map('liveLandedMap', { zoomControl: true }).setView([-6.7924, 39.2723], 13);
-                L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}').addTo(liveMap);
+                const liveMap = Leaf.map('liveLandedMap', { zoomControl: true }).setView([-6.7924, 39.2723], 13);
+                Leaf.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}').addTo(liveMap);
                 navigator.geolocation.getCurrentPosition((pos) => {
-                    L.marker([pos.coords.latitude, pos.coords.longitude]).addTo(liveMap).bindPopup(`<b>Nipo Hapa</b><br>${skh.skhEscape(skh.currentUser && skh.currentUser.displayName ? skh.currentUser.displayName : 'Dereva')}`).openPopup();
+                    Leaf.marker([pos.coords.latitude, pos.coords.longitude]).addTo(liveMap).bindPopup(`<b>${esc(L('Nipo Hapa', 'My Location'))}</b><br>${esc(skh.currentUser && skh.currentUser.displayName ? skh.currentUser.displayName : L('Dereva', 'Driver'))}`).openPopup();
                     liveMap.setView([pos.coords.latitude, pos.coords.longitude], 14);
                 });
             });
@@ -232,7 +297,20 @@ window.renderDriverActiveTabContent = async function() {
 
     else if (tab === 'finance') {
         ws.innerHTML = `
-            <div style="text-align:left; animation: fadeIn 0.2s ease-out;"> <h3 style="color:var(--primary-dark); margin-top:0;"> REVENUE, EXPENSES & COST COCKPIT</h3> <p style="color:gray; font-size:12px; margin-bottom:20px;">Rekodi matumizi halisi ya mafuta au ukarabati wa chombo chako.</p> <div style="background:white; border:1px solid #e2e8f0; border-radius:16px; padding:20px; max-width:420px;"> <b style="color:#0f172a; font-size:13px; display:block; margin-bottom:12px;"> RECORD TRAVEL EXPENSE</b> <select id="expTypeTrans" style="width:100%; padding:12px; border-radius:10px; border:1px solid #cbd5e1; background:white; margin-bottom:10px;"> <option value="Fuel"> Fuel (Matumizi ya Mafuta)</option> <option value="Maintenance"> Maintenance / Repair</option> </select> <input type="number" id="expAmountTrans" placeholder="${T('dt_expense_ph', 'Expense amount (TSh)...')}" style="width:100%; padding:12px; border-radius:10px; border:1px solid #cbd5e1; margin-bottom:10px;"> <button onclick="window.skhDriverSaveExpense()" style="width:100%; padding:14px; background:var(--terracotta); color:white; border:none; border-radius:10px; font-weight:bold; cursor:pointer;">${T('dt_save', 'Save')} </button> </div> </div>`;
+            <div style="text-align:left; animation: fadeIn 0.2s ease-out; display:flex; flex-direction:column; gap:14px;">
+              <div class="skh-ws-toolbar">
+                <div class="skh-ws-toolbar-meta">${esc(L('Rekodi matumizi halisi ya mafuta au ukarabati wa chombo chako.', 'Record actual fuel or maintenance expenses for your vehicle.'))}</div>
+              </div>
+              <div style="background:white; border:1px solid #E1ECE8; border-radius:16px; padding:20px; max-width:440px;">
+                <b style="color:#18352D; font-size:13.5px; display:block; margin-bottom:12px;">${esc(L('Rekodi Gharama ya Safari', 'Record Trip Expense'))}</b>
+                <select id="expTypeTrans" style="width:100%; padding:12px; border-radius:10px; border:1px solid #CBDCD6; background:white; margin-bottom:10px; color:#18352D;">
+                  <option value="Fuel">${esc(L('Mafuta', 'Fuel'))}</option>
+                  <option value="Maintenance">${esc(L('Matengenezo na Ukarabati', 'Maintenance & Repair'))}</option>
+                </select>
+                <input type="number" id="expAmountTrans" placeholder="${esc(L('Kiasi cha gharama (TSh)...', 'Expense amount (TSh)...'))}" style="width:100%; padding:12px; border-radius:10px; border:1px solid #CBDCD6; margin-bottom:12px; box-sizing:border-box;">
+                <button type="button" class="skh-dash-btn-primary" onclick="window.skhDriverSaveExpense()" style="width:100%; justify-content:center; padding:13px;">${esc(L('Hifadhi Gharama', 'Save Expense'))}</button>
+              </div>
+            </div>`;
     }
 
     // ==========================================
@@ -240,7 +318,34 @@ window.renderDriverActiveTabContent = async function() {
     // ==========================================
     else if (tab === 'fleet') {
         ws.innerHTML = `
-            <div style="text-align:left; animation: fadeIn 0.2s ease-out;"> <h3 style="color:var(--primary-dark); margin-top:0;"> FLEET STATUS — HALI YA VYOMBO VYAKO</h3> <p style="color:gray; font-size:12px; margin-bottom:20px;">Taarifa halisi ya chombo chako na utendaji kutoka safari zilizorekodiwa.</p> <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:15px;"> <div style="background:white; border:1px solid #e2e8f0; border-radius:16px; padding:18px;"> <b style="font-size:12px; text-transform:uppercase; color:#0f172a; display:block;"> Chombo Chako</b> <span style="font-size:12px; color:gray; display:block; margin-top:6px;">Aina: <b style="color:#0f172a;">${skh.skhEscape(vehicleType)}</b></span> <span style="font-size:12px; color:gray; display:block; margin-top:4px;">Namba: <b style="color:#0f172a;">${skh.skhEscape(plateNo)}</b></span> </div> <div style="background:white; border:1px solid #e2e8f0; border-radius:16px; padding:18px;"> <b style="font-size:12px; text-transform:uppercase; color:#0f172a; display:block;"> Safari Zilizokamilika</b> <span id="drvFleetCompleted" style="font-size:22px; color:var(--green); font-weight:900; display:block; margin-top:6px;">—</span> <span style="font-size:13px; color:gray; display:block; margin-top:2px;">Jumla ya safari zote zilizokamilika.</span> </div> <div style="background:white; border:1px solid #e2e8f0; border-radius:16px; padding:18px;"> <b style="font-size:12px; text-transform:uppercase; color:#0f172a; display:block;"> Mapato ya Leo</b> <span id="drvFleetEarnings" style="font-size:22px; color:var(--primary-blue); font-weight:900; display:block; margin-top:6px;">—</span> <span style="font-size:13px; color:gray; display:block; margin-top:2px;">Kutoka safari zilizokamilika leo.</span> </div> </div> <!-- [UTENGANO 2026-09] KUMBUKUMBU RASMI YA USAFIRISHAJI --> <div style="margin-top:22px;"> <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;"> <span style="color:var(--primary-dark);">${(window.skhNavIcon ? window.skhNavIcon('clipboard', 18) : '')}</span> <h3 style="color:var(--primary-dark); margin:0; text-transform:uppercase; font-size:14px;">Kumbukumbu ya Usafirishaji</h3> </div> <p style="color:#64748b; font-size:13px; margin:0 0 12px;">Rekodi rasmi za safari zilizokamilika (na migogoro iliyopo) — si mazungumzo. Bonyeza rekodi kuona ufuatiliaji.</p> <div id="driverTripHistoryArea" class="lm-list" data-drc-bulk-scope> <div class="lm-skel"><div class="lm-skel-row"><div class="lm-skel-ico"></div><div style="flex:1;"><div class="lm-skel-bar w70"></div><div class="lm-skel-bar w40"></div></div></div></div> </div> </div> </div>`;
+            <div style="text-align:left; animation: fadeIn 0.2s ease-out;">
+              <p style="color:#5A7069; font-size:13px; margin:0 0 16px;">${esc(L('Taarifa halisi ya chombo chako na utendaji kutoka safari zilizorekodiwa.', 'Live details of your vehicle and recorded trip performance.'))}</p>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
+                <div style="background:white; border:1px solid #E1ECE8; border-radius:15px; padding:18px;">
+                  <b style="font-size:12.5px; color:#18352D; display:block;">${esc(L('Chombo Chako', 'Your Vehicle'))}</b>
+                  <span style="font-size:12.5px; color:#5A7069; display:block; margin-top:6px;">${esc(L('Aina', 'Type'))}: <b style="color:#18352D;">${esc(vehicleType)}</b></span>
+                  <span style="font-size:12.5px; color:#5A7069; display:block; margin-top:4px;">${esc(L('Namba', 'Plate'))}: <b style="color:#18352D;">${esc(plateNo)}</b></span>
+                </div>
+                <div style="background:white; border:1px solid #E1ECE8; border-radius:15px; padding:18px;">
+                  <b style="font-size:12.5px; color:#18352D; display:block;">${esc(L('Safari Zilizokamilika', 'Completed Trips'))}</b>
+                  <span id="drvFleetCompleted" style="font-size:22px; color:#18A982; font-weight:900; display:block; margin-top:6px;">—</span>
+                  <span style="font-size:12.5px; color:#5A7069; display:block; margin-top:2px;">${esc(L('Jumla ya safari zilizokamilika.', 'Total completed deliveries.'))}</span>
+                </div>
+                <div style="background:white; border:1px solid #E1ECE8; border-radius:15px; padding:18px;">
+                  <b style="font-size:12.5px; color:#18352D; display:block;">${esc(L('Mapato ya Leo', 'Today’s Earnings'))}</b>
+                  <span id="drvFleetEarnings" style="font-size:22px; color:#17604E; font-weight:900; display:block; margin-top:6px;">—</span>
+                  <span style="font-size:12.5px; color:#5A7069; display:block; margin-top:2px;">${esc(L('Kutoka safari za leo.', 'From trips completed today.'))}</span>
+                </div>
+              </div>
+              <div style="margin-top:22px;">
+                <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+                  <span style="color:var(--primary-dark);">${(window.skhNavIcon ? window.skhNavIcon('clipboard', 18) : '')}</span>
+                  <h3 style="color:var(--primary-dark); margin:0; font-size:14.5px;">${esc(L('Kumbukumbu ya Usafirishaji', 'Transport Log'))}</h3>
+                </div>
+                <p style="color:#5A7069; font-size:13px; margin:0 0 12px;">${esc(L('Rekodi rasmi za safari zilizokamilika. Bonyeza rekodi kuona maelezo.', 'Official records of completed trips. Click any record for details.'))}</p>
+                <div id="driverTripHistoryArea" class="lm-list" data-drc-bulk-scope>${skel(2)}</div>
+              </div>
+            </div>`;
 
         if (typeof window.skhDriverFleetStats === 'function') window.skhDriverFleetStats();
         if (typeof window.skhRenderTripHistory === 'function') window.skhRenderTripHistory();
@@ -251,7 +356,12 @@ window.renderDriverActiveTabContent = async function() {
     // ==========================================
     else if (tab === 'drivers') {
         ws.innerHTML = `
-            <div style="text-align:left; animation: fadeIn 0.2s ease-out;"> <h3 style="color:var(--primary-dark); margin-top:0;"> DIRECTORY YA MADEREVA / WASAFIRISHAJI</h3> <p style="color:gray; font-size:12px; margin-bottom:20px;">Orodha halisi ya wasafirishaji waliosajiliwa kwenye SokoHai.</p> <div id="driverDirectoryArea" style="display:flex; flex-direction:column; gap:12px;">${T('dt_loading', 'Inapakia orodha ya madereva...')}</div> </div>`;
+            <div style="text-align:left; animation: fadeIn 0.2s ease-out; display:flex; flex-direction:column; gap:14px;">
+              <div class="skh-ws-toolbar">
+                <div class="skh-ws-toolbar-meta">${esc(L('Orodha halisi ya wasafirishaji waliosajiliwa kwenye SokoHai.', 'Verified drivers and carriers registered on SokoHai.'))}</div>
+              </div>
+              <div id="driverDirectoryArea" style="display:flex; flex-direction:column; gap:12px;">${skel(3)}</div>
+            </div>`;
         window.loadDriverDirectoryList();
     }
 
@@ -443,12 +553,86 @@ window.renderActiveTabContent = function() {
             try { window.skhBusinessOverview.render(ws); return; }
             catch (e) { console.warn('[BOS] overview imeshindikana, tunatumia ya awali:', e && e.message); }
         }
+        const L = (sw, en) => (typeof window.skhL === 'function' ? window.skhL(sw, en) : sw);
+        const esc = s => (skh && skh.skhEscape ? skh.skhEscape(String(s == null ? '' : s)) : String(s == null ? '' : s));
+        const locale = (typeof window.skhIsEn === 'function' && window.skhIsEn()) ? 'en-US' : 'sw-TZ';
         ws.innerHTML = `
-        <div style="text-align: left; animation: fadeIn 0.3s ease-out;"> <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;"> <div> <h2 style="margin: 0; font-size: 20px; font-weight: 800; color: #0F172A;">Welcome, Executive Command Room! </h2> <p style="margin: 4px 0 0; color: #64748B; font-size: 13px;">Real-time back-office sales, accounting, and logistics overview.</p> </div> <div style="background: white; padding: 8px 15px; border-radius: 12px; border: 1px solid #e2e8f0; font-size:13px; font-weight: 800; color: #475569;">
-                     ${new Date().toLocaleDateString('sw-TZ', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-                </div> </div> <!-- ROW 1: 5 KPI CARDS WITH SPARKLINE GRAPHS (+ WAFUASI) --> <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 25px;"> <div style="background: white; border: 1px solid #E2E8F0; padding: 15px; border-radius: 16px;"> <small style="color: #64748B; font-size:12.5px; font-weight: bold; text-transform: uppercase;">TOTAL SALES</small> <b style="font-size: 18px; color: #0F172A; display: block; margin: 4px 0;">TZS ${Number(data.totalSales || 0).toLocaleString()}</b> <small style="color: #94A3B8; font-weight: bold;">Kutoka ledger yako</small> <div style="height: 45px; margin-top: 10px;"><canvas id="sparklineSales"></canvas></div> </div> <div style="background: white; border: 1px solid #E2E8F0; padding: 15px; border-radius: 16px;"> <small style="color: #64748B; font-size:12.5px; font-weight: bold; text-transform: uppercase;">TOTAL PROFIT</small> <b style="font-size: 18px; color: #6366F1; display: block; margin: 4px 0;">TZS ${Number(data.totalProfit || 0).toLocaleString()}</b> <small style="color: #94A3B8; font-weight: bold;">Kutoka ledger yako</small> <div style="height: 45px; margin-top: 10px;"><canvas id="sparklineProfit"></canvas></div> </div> <div style="background: white; border: 1px solid #E2E8F0; padding: 15px; border-radius: 16px;"> <small style="color: #64748B; font-size:12.5px; font-weight: bold; text-transform: uppercase;">TOTAL ORDERS</small> <b style="font-size: 18px; color: #0F172A; display: block; margin: 4px 0;">${Number(data.totalOrders || 0).toLocaleString()}</b> <small style="color: #94A3B8; font-weight: bold;">Oda zilizorekodiwa</small> <div style="height: 45px; margin-top: 10px;"><canvas id="sparklineOrders"></canvas></div> </div> <div style="background: white; border: 1px solid #E2E8F0; padding: 15px; border-radius: 16px;"> <small style="color: #64748B; font-size:12.5px; font-weight: bold; text-transform: uppercase;">OUTSTANDING DEBT</small> <b style="font-size: 18px; color: #EF4444; display: block; margin: 4px 0;">TZS ${Number(data.activeDebts || 0).toLocaleString()}</b> <small style="color: #94A3B8; font-weight: bold;">Madeni yanayosubiri</small> <div style="height: 45px; margin-top: 10px;"><canvas id="sparklineDebts"></canvas></div> </div> <div style="background: white; border: 1px solid #E2E8F0; padding: 15px; border-radius: 16px;"> <small style="color: #64748B; font-size:12.5px; font-weight: bold; text-transform: uppercase;">TOTAL CUSTOMERS</small> <b style="font-size: 18px; color: #06B6D4; display: block; margin: 4px 0;">${Number(data.totalCustomersCount || 0).toLocaleString()}</b> <small style="color: #94A3B8; font-weight: bold;">Wote kutoka ledger yako</small> <div style="height: 45px; margin-top: 10px;"><canvas id="sparklineCustomers"></canvas></div> </div> <!-- [BUYER ENGAGEMENT] WAFUASI (real, kutoka sellerFollowers) --> <div style="background: white; border: 1px solid #E2E8F0; padding: 15px; border-radius: 16px;"> <small style="color: #64748B; font-size:12.5px; font-weight: bold; text-transform: uppercase;">WAFUASI (FOLLOWERS)</small> <b id="kpiFollowersTotal" style="font-size: 18px; color: #8B5CF6; display: block; margin: 4px 0;">…</b> <small style="color: #22C55E; font-weight: bold;"><span id="kpiFollowersNew">+0</span> wiki hii</small> <div style="margin-top: 8px; font-size:12.5px; color: #475569; line-height: 1.6;">
-                        Active: <b id="kpiFollowersActive">0</b> · Wa kununua: <b id="kpiFollowersConversion">0%</b><br>
-                        Wanunuzi wanaorudia: <b id="kpiFollowersRepeat">0</b> </div> </div> </div> <!-- ROW 2: MAIN CHARTS ROW (Overview, Category & Summary) --> <div style="display: grid; grid-template-columns: 2.2fr 1.3fr; gap: 15px; margin-bottom: 25px;"> <div style="background: white; border: 1px solid #E2E8F0; border-radius: 18px; padding: 20px; box-sizing: border-box;"> <b style="font-size: 13px; color: #0F172A; text-transform: uppercase; letter-spacing: 0.5px;">Sales Overview</b> <div style="height: 180px; position: relative; margin-top: 15px;"><canvas id="adaptiveShopChart"></canvas></div> </div> <div style="background: white; border: 1px solid #E2E8F0; border-radius: 18px; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between;"> <b style="font-size: 13px; color: #0F172A; text-transform: uppercase; margin-bottom: 10px; display: block;">Sales by Category</b> <div style="height: 140px; position: relative;"><canvas id="salesCategoryChart"></canvas></div> </div> </div> <!-- TABLES & METRICS --> <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;"> <div style="background: white; border: 1px solid #E2E8F0; border-radius: 18px; padding: 20px;"> <b style="font-size: 12px; color: #0F172A; text-transform: uppercase; margin-bottom: 12px; display: block;"> Top Selling Products</b> <table class="ct-table"> <thead> <tr><th>Product</th><th>Sold</th><th>Revenue</th></tr> </thead> <tbody id="topSellingProductsTableBody"></tbody> </table> </div> <div style="background: white; border: 1px solid #E2E8F0; border-radius: 18px; padding: 20px;"> <b style="font-size: 12px; color: #0F172A; text-transform: uppercase; margin-bottom: 12px; display: block;"> Top Customers</b> <table class="ct-table"> <thead> <tr><th>Customer</th><th>Orders</th><th>Total Spent</th></tr> </thead> <tbody id="topCustomersTableBody"></tbody> </table> </div> <div style="background: white; border: 1px solid #E2E8F0; border-radius: 18px; padding: 20px;"> <b style="font-size: 12px; color: #0F172A; text-transform: uppercase; margin-bottom: 12px; display: block;"> Outstanding Debts</b> <table class="ct-table"> <thead> <tr><th>Customer Name</th><th>Amount</th><th>Action</th></tr> </thead> <tbody id="outstandingDebtsTableBody"></tbody> </table> </div> </div> </div>`;
+        <div style="text-align: left; animation: fadeIn 0.3s ease-out;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap:wrap; gap:10px;">
+            <div>
+              <h2 style="margin: 0; font-size: 19px; font-weight: 800; color: #18352D;">${esc(L('Muhtasari wa Biashara', 'Business Overview'))}</h2>
+              <p style="margin: 4px 0 0; color: #5A7069; font-size: 13px;">${esc(L('Mauzo, uhasibu na usafirishaji kwa muda halisi.', 'Real-time sales, accounting, and fulfillment overview.'))}</p>
+            </div>
+            <div style="background: white; padding: 8px 15px; border-radius: 12px; border: 1px solid #E1ECE8; font-size:12.5px; font-weight: 700; color: #3D564E;">
+              ${new Date().toLocaleDateString(locale, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 25px;">
+            <div style="background: white; border: 1px solid #E1ECE8; padding: 15px; border-radius: 16px;">
+              <small style="color: #5A7069; font-size:12px; font-weight: 700;">${esc(L('Jumla ya Mauzo', 'Total Sales'))}</small>
+              <b style="font-size: 18px; color: #18352D; display: block; margin: 4px 0;">TSh ${Number(data.totalSales || 0).toLocaleString()}</b>
+              <small style="color: #5A7069;">${esc(L('Kutoka daftari lako', 'From your ledger'))}</small>
+              <div style="height: 45px; margin-top: 10px;"><canvas id="sparklineSales"></canvas></div>
+            </div>
+            <div style="background: white; border: 1px solid #E1ECE8; padding: 15px; border-radius: 16px;">
+              <small style="color: #5A7069; font-size:12px; font-weight: 700;">${esc(L('Jumla ya Faida', 'Total Profit'))}</small>
+              <b style="font-size: 18px; color: #17604E; display: block; margin: 4px 0;">TSh ${Number(data.totalProfit || 0).toLocaleString()}</b>
+              <small style="color: #5A7069;">${esc(L('Kutoka daftari lako', 'From your ledger'))}</small>
+              <div style="height: 45px; margin-top: 10px;"><canvas id="sparklineProfit"></canvas></div>
+            </div>
+            <div style="background: white; border: 1px solid #E1ECE8; padding: 15px; border-radius: 16px;">
+              <small style="color: #5A7069; font-size:12px; font-weight: 700;">${esc(L('Jumla ya Oda', 'Total Orders'))}</small>
+              <b style="font-size: 18px; color: #18352D; display: block; margin: 4px 0;">${Number(data.totalOrders || 0).toLocaleString()}</b>
+              <small style="color: #5A7069;">${esc(L('Oda zilizorekodiwa', 'Recorded orders'))}</small>
+              <div style="height: 45px; margin-top: 10px;"><canvas id="sparklineOrders"></canvas></div>
+            </div>
+            <div style="background: white; border: 1px solid #E1ECE8; padding: 15px; border-radius: 16px;">
+              <small style="color: #5A7069; font-size:12px; font-weight: 700;">${esc(L('Madeni Yanayosubiri', 'Outstanding Debt'))}</small>
+              <b style="font-size: 18px; color: #B43E3B; display: block; margin: 4px 0;">TSh ${Number(data.activeDebts || 0).toLocaleString()}</b>
+              <small style="color: #5A7069;">${esc(L('Bado hayajalipwa', 'Pending balance'))}</small>
+              <div style="height: 45px; margin-top: 10px;"><canvas id="sparklineDebts"></canvas></div>
+            </div>
+            <div style="background: white; border: 1px solid #E1ECE8; padding: 15px; border-radius: 16px;">
+              <small style="color: #5A7069; font-size:12px; font-weight: 700;">${esc(L('Jumla ya Wateja', 'Total Customers'))}</small>
+              <b style="font-size: 18px; color: #17604E; display: block; margin: 4px 0;">${Number(data.totalCustomersCount || 0).toLocaleString()}</b>
+              <small style="color: #5A7069;">${esc(L('Kutoka daftari lako', 'From your ledger'))}</small>
+              <div style="height: 45px; margin-top: 10px;"><canvas id="sparklineCustomers"></canvas></div>
+            </div>
+            <div style="background: white; border: 1px solid #E1ECE8; padding: 15px; border-radius: 16px;">
+              <small style="color: #5A7069; font-size:12px; font-weight: 700;">${esc(L('Wafuasi', 'Followers'))}</small>
+              <b id="kpiFollowersTotal" style="font-size: 18px; color: #18A982; display: block; margin: 4px 0;">…</b>
+              <small style="color: #17604E; font-weight: 700;"><span id="kpiFollowersNew">+0</span> ${esc(L('wiki hii', 'this week'))}</small>
+              <div style="margin-top: 8px; font-size:12px; color: #5A7069; line-height: 1.6;">
+                ${esc(L('Walio hai', 'Active'))}: <b id="kpiFollowersActive">0</b> · ${esc(L('Waliokamilisha manunuzi', 'Conversion'))}: <b id="kpiFollowersConversion">0%</b><br>
+                ${esc(L('Wanaorudia', 'Repeat buyers'))}: <b id="kpiFollowersRepeat">0</b>
+              </div>
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 15px; margin-bottom: 25px;">
+            <div style="background: white; border: 1px solid #E1ECE8; border-radius: 18px; padding: 20px; box-sizing: border-box;">
+              <b style="font-size: 13px; color: #18352D;">${esc(L('Mwenendo wa Mauzo', 'Sales Overview'))}</b>
+              <div style="height: 180px; position: relative; margin-top: 15px;"><canvas id="adaptiveShopChart"></canvas></div>
+            </div>
+            <div style="background: white; border: 1px solid #E1ECE8; border-radius: 18px; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between;">
+              <b style="font-size: 13px; color: #18352D; margin-bottom: 10px; display: block;">${esc(L('Mauzo kwa Kategoria', 'Sales by Category'))}</b>
+              <div style="height: 140px; position: relative;"><canvas id="salesCategoryChart"></canvas></div>
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 15px;">
+            <div style="background: white; border: 1px solid #E1ECE8; border-radius: 18px; padding: 20px;">
+              <b style="font-size: 12.5px; color: #18352D; margin-bottom: 12px; display: block;">${esc(L('Bidhaa Zinazouzwa Zaidi', 'Top Selling Products'))}</b>
+              <table class="ct-table"><thead><tr><th>${esc(L('Bidhaa', 'Product'))}</th><th>${esc(L('Idadi', 'Sold'))}</th><th>${esc(L('Mapato', 'Revenue'))}</th></tr></thead><tbody id="topSellingProductsTableBody"></tbody></table>
+            </div>
+            <div style="background: white; border: 1px solid #E1ECE8; border-radius: 18px; padding: 20px;">
+              <b style="font-size: 12.5px; color: #18352D; margin-bottom: 12px; display: block;">${esc(L('Wateja Wakuu', 'Top Customers'))}</b>
+              <table class="ct-table"><thead><tr><th>${esc(L('Mteja', 'Customer'))}</th><th>${esc(L('Oda', 'Orders'))}</th><th>${esc(L('Jumla', 'Total Spent'))}</th></tr></thead><tbody id="topCustomersTableBody"></tbody></table>
+            </div>
+            <div style="background: white; border: 1px solid #E1ECE8; border-radius: 18px; padding: 20px;">
+              <b style="font-size: 12.5px; color: #18352D; margin-bottom: 12px; display: block;">${esc(L('Madeni Yanayosubiri', 'Outstanding Debts'))}</b>
+              <table class="ct-table"><thead><tr><th>${esc(L('Jina la Mteja', 'Customer Name'))}</th><th>${esc(L('Kiasi', 'Amount'))}</th><th>${esc(L('Hatua', 'Action'))}</th></tr></thead><tbody id="outstandingDebtsTableBody"></tbody></table>
+            </div>
+          </div>
+        </div>`;
         
         setTimeout(() => {
             if (!window.dashboardCachedData) return;   /* fallback isiyo na data: usichore charts za kubuni */
@@ -596,67 +780,68 @@ window.renderActiveTabContent = function() {
         const warehouseNames = Object.keys(warehouseMap);
 
         /* Risiti zinazosubiri: kutoka `purchase_orders` (status pending) */
+        const L = (sw, en) => (typeof window.skhL === 'function' ? window.skhL(sw, en) : sw);
         const pos = skhDocs(data.poSnap);
         const pendingReceipts = pos.length ? pos.filter(po => String(po.status || 'pending') === 'pending').length : null;
 
         const kpiCards = [
-            skhKpi('TOTAL SKUs', hasAny ? skhCount(prods.length) : SKH_NA, hasAny ? '' : 'Hakuna bidhaa zilizopakiwa'),
-            skhKpi('TOTAL STOCK UNITS', hasAny ? skhCount(totalUnits) : SKH_NA, '', '#10b981'),
-            skhKpi('INVENTORY VALUE (COST)', hasAny ? skhMoney(totalCostValue) : SKH_NA, 'Stoo × bei ya kununua', '#0284c7'),
-            skhKpi('LOW STOCK', hasAny ? skhCount(lowCount) : SKH_NA, '', '#f59e0b'),
-            skhKpi('OUT OF STOCK', hasAny ? skhCount(outCount) : SKH_NA, '', '#ef4444'),
-            skhKpi('PENDING RECEIPTS', pendingReceipts == null ? SKH_NA : skhCount(pendingReceipts), pendingReceipts == null ? 'Hakuna oda za manunuzi zilizopakiwa' : '', '#6366f1'),
-            skhKpi('WAREHOUSES', warehouseNames.length ? skhCount(warehouseNames.length) : SKH_NA, warehouseNames.length ? '' : 'Hakuna sehemu ya ghala kwenye bidhaa'),
-            skhKpi('STOCK TURNOVER', SKH_NA, 'Inahitaji historia ya mauzo (haipo kwenye ukurasa huu)'),
-            skhKpi('EXPECTED SALES VALUE', hasAny ? skhMoney(totalSellingValue) : SKH_NA, 'Stoo × bei ya mauzo', '#22c55e'),
-            skhKpi('EXPECTED PROFIT (STOCK)', hasAny ? skhMoney(totalSellingValue - totalCostValue) : SKH_NA, 'Mauzo − gharama ya stoo')
+            skhKpi(L('JUMLA YA BIDHAA', 'TOTAL SKUs'), hasAny ? skhCount(prods.length) : SKH_NA, hasAny ? '' : L('Hakuna bidhaa zilizopakiwa', 'No products loaded')),
+            skhKpi(L('JUMLA YA VIPANDE', 'TOTAL STOCK UNITS'), hasAny ? skhCount(totalUnits) : SKH_NA, '', '#10b981'),
+            skhKpi(L('THAMANI YA STOO (GHARAMA)', 'INVENTORY VALUE (COST)'), hasAny ? skhMoney(totalCostValue) : SKH_NA, L('Stoo × bei ya kununua', 'Stock × unit cost'), '#0284c7'),
+            skhKpi(L('STOO CHINI', 'LOW STOCK'), hasAny ? skhCount(lowCount) : SKH_NA, '', '#f59e0b'),
+            skhKpi(L('ZIMEISHA STOO', 'OUT OF STOCK'), hasAny ? skhCount(outCount) : SKH_NA, '', '#ef4444'),
+            skhKpi(L('RISITI ZINAZOSUBIRI', 'PENDING RECEIPTS'), pendingReceipts == null ? SKH_NA : skhCount(pendingReceipts), pendingReceipts == null ? L('Hakuna oda za manunuzi zilizopakiwa', 'No purchase orders loaded') : '', '#6366f1'),
+            skhKpi(L('MAGHALA / MATAWI', 'WAREHOUSES'), warehouseNames.length ? skhCount(warehouseNames.length) : SKH_NA, warehouseNames.length ? '' : L('Hakuna tawi lililowekwa kwenye bidhaa', 'No warehouse field on products')),
+            skhKpi(L('MZUNGUKO WA STOO', 'STOCK TURNOVER'), SKH_NA, L('Inahitaji historia ya mauzo', 'Requires sales history')),
+            skhKpi(L('THAMANI YA MAUZO', 'EXPECTED SALES VALUE'), hasAny ? skhMoney(totalSellingValue) : SKH_NA, L('Stoo × bei ya mauzo', 'Stock × selling price'), '#22c55e'),
+            skhKpi(L('FAIDA INAYOTARAJIWA', 'EXPECTED STOCK PROFIT'), hasAny ? skhMoney(totalSellingValue - totalCostValue) : SKH_NA, L('Mauzo − gharama ya stoo', 'Sales − inventory cost'))
         ];
 
         ws.innerHTML = `
         <div style="animation: fadeIn 0.3s ease; display:flex; flex-direction:column; gap:20px; text-align:left;">
-            <h2 style="margin:0; font-size:20px; color:#0f172a; font-weight:800;"> Inventory & Stock Control Room</h2>
-            <p style="margin:0; color:#64748b; font-size:12px; margin-top:-15px;">Namba zote zinatoka kwenye bidhaa zako halisi. Sehemu zisizo na chanzo zinaonyesha ${SKH_NA}.</p>
+            <h2 style="margin:0; font-size:20px; color:#0f172a; font-weight:800;">${L('Udhibiti wa Stoo & Bidhaa', 'Inventory & Stock Control')}</h2>
+            <p style="margin:0; color:#64748b; font-size:12px; margin-top:-15px;">${L('Namba zote zinatoka kwenye bidhaa zako halisi. Sehemu zisizo na data zinaonyesha', 'All metrics come from your live catalog. Missing sources show')} ${SKH_NA}.</p>
             ${skhKpiGrid(kpiCards)}
 
             <div class="bos-grid-2">
-                ${skhChartCard('Stock Movement Trend (In vs Out)', 'invMovementLine', false, 'Hakuna rekodi za mwendo wa stoo (stock movements) zilizopakiwa kwenye ukurasa huu.')}
-                ${skhChartCard('Valuation by Warehouse', 'invWarehouseValuationBar', warehouseNames.length > 0, 'Bidhaa hazina sehemu ya ghala/tawi, kwa hiyo thamani kwa ghala haiwezi kuhesabiwa.')}
+                ${skhChartCard(L('Mwenendo wa Stoo (Ingia na Toka)', 'Stock Movement Trend'), 'invMovementLine', false, L('Hakuna rekodi za mwendo wa stoo zilizopakiwa hapa.', 'No stock movement records loaded yet.'))}
+                ${skhChartCard(L('Thamani kwa Ghala', 'Valuation by Warehouse'), 'invWarehouseValuationBar', warehouseNames.length > 0, L('Bidhaa hazina sehemu ya ghala au tawi, hivyo thamani kwa ghala haiwezi kuhesabiwa.', 'Products have no warehouse assigned, so branch valuation is unavailable.'))}
             </div>
 
             <div style="background:white; border:1px solid #cbd5e1; border-radius:16px; padding:20px;">
-                <b style="font-size:12px; text-transform:uppercase; display:block; margin-bottom:15px; border-bottom:2px solid #f1f5f9; padding-bottom:8px;"> STOCK OVERVIEW (MULTI-UNIT CONVERSIONS)</b>
+                <b style="font-size:12px; text-transform:uppercase; display:block; margin-bottom:15px; border-bottom:2px solid #f1f5f9; padding-bottom:8px;">${L('Muhtasari wa Stoo', 'Stock Overview')}</b>
                 <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left;">
                     <thead>
-                        <tr style="border-bottom:1px solid #e2e8f0; color:gray;"><th style="padding:6px 0;">Product</th><th>Barcode</th><th>Current Stock</th><th>Base Unit</th><th>Status</th></tr>
+                        <tr style="border-bottom:1px solid #e2e8f0; color:gray;"><th style="padding:6px 0;">${L('Bidhaa', 'Product')}</th><th>${L('Msimbo', 'Barcode')}</th><th>${L('Stoo ya Sasa', 'Current Stock')}</th><th>${L('Kipimo', 'Base Unit')}</th><th>${L('Hali', 'Status')}</th></tr>
                     </thead>
                     <tbody>
                         ${stockItemsRows.length
                             ? stockItemsRows.join('')
-                            : skhTableEmpty(5, 'Hakuna bidhaa zilizopakiwa. Bidhaa zitaonekana hapa mara tu zitakapoongezwa kwenye Bidhaa Zangu.')}
+                            : skhTableEmpty(5, L('Hakuna bidhaa zilizopakiwa. Bidhaa zitaonekana hapa ukiziongeza.', 'No products loaded yet. Items will appear once added to your catalog.'))}
                     </tbody>
                 </table>
             </div>
 
             <div class="bos-grid-2">
                 <div style="background:white; border:1px solid #cbd5e1; border-radius:16px; padding:20px;">
-                    <b style="font-size:12px; text-transform:uppercase; display:block; margin-bottom:12px; color:#d97706;"> Reorder Alerts</b>
+                    <b style="font-size:12px; text-transform:uppercase; display:block; margin-bottom:12px; color:#d97706;">${L('Tahadhari za Kuagiza Upya', 'Reorder Alerts')}</b>
                     <div style="display:flex; flex-direction:column; gap:8px; font-size:13px;">
                         ${reorderList.length > 0
                             ? reorderList.map(p => `
                                 <div style="background:#fffbeb; padding:10px; border-radius:8px; border-left:4px solid #d97706; margin-bottom:6px;">
-                                    <b>${p.title}</b> — Stoo: <b>${skhCount(p.currentStock)} Pcs</b> (kiwango cha chini ${skhCount(p.reorderLevel)}). Pendekezo la kuagiza: <b style="color:green;">+${skhCount(p.suggestedQty)} Pcs</b>
+                                    <b>${p.title}</b> — ${L('Stoo', 'Stock')}: <b>${skhCount(p.currentStock)}</b> (${L('kiwango cha chini', 'min')} ${skhCount(p.reorderLevel)}). ${L('Agiza', 'Suggested')}: <b style="color:green;">+${skhCount(p.suggestedQty)}</b>
                                 </div>`).join('')
                             : (hasAny
-                                ? '<p style="color:gray; font-style:italic;">Stoo ipo salama! Hakuna bidhaa inayokaribia kuisha stoo.</p>'
-                                : skhStateBox('empty', 'Hakuna data ya stoo', 'Hakuna bidhaa zilizopakiwa, kwa hiyo hakuna tahadhari za kuagiza.'))}
+                                ? `<p style="color:gray; font-style:italic;">${L('Stoo ipo salama! Hakuna bidhaa inayokaribia kuisha.', 'Stock levels look healthy! No items below reorder point.')}</p>`
+                                : skhStateBox('empty', L('Hakuna data ya stoo', 'No stock data'), L('Hakuna bidhaa zilizopakiwa kwa sasa.', 'No products loaded, so no reorder alerts apply.')))}
                     </div>
                 </div>
                 <div style="background:white; border:1px solid #cbd5e1; border-radius:16px; padding:20px;">
-                    <b style="font-size:12px; text-transform:uppercase; display:block; margin-bottom:12px;"> Damages & Expiry</b>
+                    <b style="font-size:12px; text-transform:uppercase; display:block; margin-bottom:12px;">${L('Uharibifu & Mwisho wa Muda', 'Damages & Expiry')}</b>
                     ${hasDamageData
                         ? '<div style="display:flex; gap:15px; align-items:center;"><div style="flex:1; height:120px; position:relative;"><canvas id="invDamagesChart"></canvas></div>'
-                          + '<div style="flex:1; font-size:13px; display:flex; flex-direction:column; gap:6px;"><span>Damaged: <b>' + skhCount(damagedQty) + '</b></span><span>Expired: <b>' + skhCount(expiredQty) + '</b></span><span>Lost: <b>' + skhCount(lostQty) + '</b></span></div></div>'
-                        : skhStateBox('empty', 'Hakuna data', 'Rekodi za uharibifu/expiry (damagedQty / expiredQty / lostQty) hazipo kwenye bidhaa zilizopakiwa.')}
+                          + '<div style="flex:1; font-size:13px; display:flex; flex-direction:column; gap:6px;"><span>' + L('Zilizoharibika', 'Damaged') + ': <b>' + skhCount(damagedQty) + '</b></span><span>' + L('Zilizokwisha muda', 'Expired') + ': <b>' + skhCount(expiredQty) + '</b></span><span>' + L('Zilizopotea', 'Lost') + ': <b>' + skhCount(lostQty) + '</b></span></div></div>'
+                        : skhStateBox('empty', L('Hakuna data', 'No data'), L('Hakuna rekodi za uharibifu au mwisho wa matumizi bado.', 'No damaged, expired, or lost item records available yet.'))}
                 </div>
             </div>
         </div>`;
@@ -668,7 +853,7 @@ window.renderActiveTabContent = function() {
                         type: 'bar',
                         data: {
                             labels: warehouseNames,
-                            datasets: [{ label: 'Stock Value (TSh)', data: warehouseNames.map(w => Math.round(warehouseMap[w])), backgroundColor: ['#6366f1', '#10b981', '#f59e0b', '#4D91AA'] }]
+                            datasets: [{ label: L('Thamani ya Stoo (TSh)', 'Stock Value (TSh)'), data: warehouseNames.map(w => Math.round(warehouseMap[w])), backgroundColor: ['#6366f1', '#10b981', '#f59e0b', '#4D91AA'] }]
                         },
                         options: { responsive: true, maintainAspectRatio: false }
                     });
@@ -677,7 +862,7 @@ window.renderActiveTabContent = function() {
                     window.safeCreateChart('invDamagesChart', {
                         type: 'doughnut',
                         data: {
-                            labels: ['Damaged', 'Expired', 'Lost'],
+                            labels: [L('Zilizoharibika', 'Damaged'), L('Muda umeisha', 'Expired'), L('Zilizopotea', 'Lost')],
                             datasets: [{ data: [damagedQty, expiredQty, lostQty], backgroundColor: ['#ef4444', '#f59e0b', '#3b82f6'], borderWidth: 0 }]
                         },
                         options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { display: false } } }
@@ -723,52 +908,58 @@ window.renderActiveTabContent = function() {
                 </tr>`;
             });
 
+        const L = (sw, en) => (typeof window.skhL === 'function' ? window.skhL(sw, en) : sw);
         const kpiCards = [
-            skhKpi('CASH BALANCE', SKH_NA, 'Hakuna rekodi ya fedha taslimu iliyopakiwa'),
-            skhKpi('BANK BALANCE', SKH_NA, 'Hakuna rekodi ya benki iliyopakiwa'),
-            skhKpi('RECEIVABLES (MATEJA)', revenue == null ? SKH_NA : skhMoney(realDebts != null ? realDebts : receivables), 'Madeni yanayodaiwa (shop_ledger)', '#f59e0b'),
-            skhKpi('PAYABLES (SUPPLIERS)', SKH_NA, 'Hakuna rekodi za AP (Accounts Payable)'),
-            skhKpi('REVENUE', revenue == null ? SKH_NA : skhMoney(revenue), incomeRows.length ? incomeRows.length + ' miamala' : '', '#0284c7'),
-            skhKpi('EXPENSES', expenses == null ? SKH_NA : skhMoney(expenses), expenseRows.length ? expenseRows.length + ' matumizi' : '', '#f97316'),
-            skhKpi('NET PROFIT', profit == null ? SKH_NA : skhMoney(profit), 'Mapato − matumizi', '#178864'),
-            skhKpi('UNRECONCILED', SKH_NA, 'Ulinganisho wa benki haujajengwa (reconciliation)')
+            skhKpi(L('SALIO TASLIMU', 'CASH BALANCE'), SKH_NA, L('Hakuna rekodi ya fedha taslimu', 'No cash balance record loaded')),
+            skhKpi(L('SALIO LA BENKI', 'BANK BALANCE'), SKH_NA, L('Hakuna rekodi ya benki', 'No bank balance record loaded')),
+            skhKpi(L('MADENI YA WATEJA', 'RECEIVABLES'), revenue == null ? SKH_NA : skhMoney(realDebts != null ? realDebts : receivables), L('Madeni yanayodaiwa', 'Outstanding customer debts'), '#f59e0b'),
+            skhKpi(L('MADENI YA WASAMBAZAJI', 'PAYABLES'), SKH_NA, L('Hakuna rekodi za madeni ya wasambazaji', 'No supplier payable records')),
+            skhKpi(L('MAPATO', 'REVENUE'), revenue == null ? SKH_NA : skhMoney(revenue), incomeRows.length ? incomeRows.length + ' ' + L('miamala', 'entries') : '', '#0284c7'),
+            skhKpi(L('MATUMIZI', 'EXPENSES'), expenses == null ? SKH_NA : skhMoney(expenses), expenseRows.length ? expenseRows.length + ' ' + L('matumizi', 'expenses') : '', '#f97316'),
+            skhKpi(L('FAIDA HALISI', 'NET PROFIT'), profit == null ? SKH_NA : skhMoney(profit), L('Mapato − matumizi', 'Revenue − expenses'), '#178864'),
+            skhKpi(L('HAYAJALINGANISHWA', 'UNRECONCILED'), SKH_NA, L('Ulinganisho wa benki unakuja', 'Bank reconciliation pending'))
         ];
 
         ws.innerHTML = `
         <div style="animation: fadeIn 0.3s ease; display:flex; flex-direction:column; gap:20px; text-align:left;">
             <div style="background:#FFF8E6; border:1px solid #F0DFAE; border-radius:12px; padding:12px 14px; color:#5C4A12; font-size:12.5px; line-height:1.45;">
-                <b style="display:block; font-size:13px; margin-bottom:2px;">General Ledger haijajengwa bado</b>
-                Ukurasa huu unaonyesha matumizi, mapato na madeni yaliyorekodiwa (shop_ledger). Uwezo kamili wa uhasibu
-                (Chart of Accounts, debit/credit kwa akaunti, trial balance, AR/AP, Cash &amp; Bank, Reconciliation)
-                haupo kwenye mfumo — umo kwenye orodha ya vipengele vinavyohitaji idhini.
+                <b style="display:block; font-size:13px; margin-bottom:2px;">${L('Leja kuu kamili bado inaboreshwa', 'Full General Ledger coming soon')}</b>
+                ${L('Ukurasa huu unaonyesha matumizi, mapato na madeni yako halisi yaliyorekodiwa kwenye daftari la duka.', 'This view displays your recorded income, expenses, and customer debts from your store ledger.')}
             </div>
 
-            <h2 style="margin:0; font-size:20px; color:#0f172a; font-weight:800;"> Matumizi &amp; Gharama (Expenses &amp; Costs)</h2>
-            <p style="margin:0; color:#64748b; font-size:12px; margin-top:-15px;">Namba zote zinatoka kwenye rekodi zako halisi. Sehemu zisizo na chanzo zinaonyesha ${SKH_NA}.</p>
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;background:#EAF8F2;border:1px solid #CFE9DF;border-radius:14px;padding:14px 16px;">
+                <div><b style="color:#17604E;font-size:14px;display:block;">${L('Mapato, Malipo & SokoPay', 'Earnings, Payouts & SokoPay')}</b><small style="color:#526962;">${L('Angalia salio la pochi, historia ya malipo au omba kutoa pesa.', 'Check wallet balance, payout history, or request a withdrawal.')}</small></div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" onclick="window.openSokoPay && window.openSokoPay()" style="padding:8px 13px;border-radius:9px;border:none;background:#18A982;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">${L('Fungua SokoPay', 'Open SokoPay')}</button>
+                    <button type="button" onclick="window.openUserPaymentModal && window.openUserPaymentModal()" style="padding:8px 13px;border-radius:9px;border:1px solid #CFE9DF;background:#fff;color:#17604E;font-weight:800;font-size:12px;cursor:pointer;">${L('Mipangilio ya Malipo', 'Payout Settings')}</button>
+                </div>
+            </div>
+            <h2 style="margin:0; font-size:20px; color:#18352D; font-weight:800;">${L('Mapato & Matumizi', 'Earnings & Expenses')}</h2>
+            <p style="margin:0; color:#64748b; font-size:12px; margin-top:-15px;">${L('Namba zote zinatoka kwenye rekodi zako halisi. Sehemu zisizo na data zinaonyesha', 'All figures come from your recorded store entries. Missing sources show')} ${SKH_NA}.</p>
             ${skhKpiGrid(kpiCards)}
 
             <div class="bos-grid-2">
-                ${skhChartCard('Revenue Trend', 'ledgerRevenueLine', hasAny && incomeRows.length > 0, 'Hakuna rekodi za mapato zilizopakiwa, kwa hiyo mwenendo hauwezi kuonyeshwa.')}
-                ${skhChartCard('Expenses by Category', 'ledgerExpenseDonut', hasAny && expenseRows.some(l => l.category), 'Matumizi hayana kategoria (category) kwenye rekodi, kwa hiyo mgawanyo hauwezi kuhesabiwa.')}
+                ${skhChartCard(L('Mwenendo wa Mapato', 'Revenue Trend'), 'ledgerRevenueLine', hasAny && incomeRows.length > 0, L('Hakuna rekodi za mapato zilizopakiwa bado.', 'No income records loaded yet.'))}
+                ${skhChartCard(L('Matumizi kwa Kategoria', 'Expenses by Category'), 'ledgerExpenseDonut', hasAny && expenseRows.some(l => l.category), L('Matumizi hayana kategoria kwenye rekodi.', 'Expenses have no category assigned yet.'))}
             </div>
 
             <div style="background:white; border:1px solid #cbd5e1; border-radius:16px; padding:20px;">
-                <b style="font-size:12px; text-transform:uppercase; display:block; margin-bottom:15px; border-bottom:2px solid #f1f5f9; padding-bottom:8px;"> JOURNAL ENTRIES (KITABU CHA MIAMALA)</b>
+                <b style="font-size:12px; text-transform:uppercase; display:block; margin-bottom:15px; border-bottom:2px solid #f1f5f9; padding-bottom:8px;">${L('Kitabu cha Miamala', 'Journal Entries')}</b>
                 <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left;">
                     <thead>
-                        <tr style="border-bottom:1px solid #e2e8f0; color:gray;"><th style="padding:6px 0;">Tarehe</th><th>Maelezo / Miamala</th><th>Debit (Ingia)</th><th>Credit (Toka)</th></tr>
+                        <tr style="border-bottom:1px solid #e2e8f0; color:gray;"><th style="padding:6px 0;">${L('Tarehe', 'Date')}</th><th>${L('Maelezo', 'Description')}</th><th>${L('Kuingia', 'Debit')}</th><th>${L('Kutoka', 'Credit')}</th></tr>
                     </thead>
                     <tbody>
-                        ${journalRows.length ? journalRows.join('') : skhTableEmpty(4, 'Hakuna miamala ya mapato/matumizi iliyorekodiwa bado. Rekodi zitaonekana hapa mara tu zitakapoongezwa.')}
+                        ${journalRows.length ? journalRows.join('') : skhTableEmpty(4, L('Hakuna miamala ya mapato au matumizi iliyorekodiwa bado.', 'No income or expense entries recorded yet.'))}
                     </tbody>
                 </table>
             </div>
 
             <div style="background:white; border:1px solid #cbd5e1; border-radius:16px; padding:20px;">
-                <b style="font-size:12px; text-transform:uppercase; display:block; margin-bottom:12px;"> Madeni Yanayodaiwa (MATEJA)</b>
+                <b style="font-size:12px; text-transform:uppercase; display:block; margin-bottom:12px;">${L('Madeni ya Wateja', 'Customer Receivables')}</b>
                 ${debtRows.length
-                    ? debtRows.map(l => `<div style="padding:10px; border-bottom:1px solid #f1f5f9; display:flex; justify-content:space-between; font-size:12.5px;"><span><b>${l.title || 'Deni'}</b> · ${dateOf(l)}</span><b>${skhMoney(amt(l))}</b></div>`).join('')
-                    : skhStateBox('empty', 'Hakuna madeni', 'Hakuna rekodi za madeni yanayosubiri malipo kwenye shop_ledger.')}
+                    ? debtRows.map(l => `<div style="padding:10px; border-bottom:1px solid #f1f5f9; display:flex; justify-content:space-between; font-size:12.5px;"><span><b>${l.title || L('Deni', 'Debt')}</b> · ${dateOf(l)}</span><b>${skhMoney(amt(l))}</b></div>`).join('')
+                    : skhStateBox('empty', L('Hakuna madeni', 'No outstanding debts'), L('Hakuna madeni ya wateja yanayosubiri malipo.', 'No pending customer debts in your store ledger.'))}
             </div>
         </div>`;
 
@@ -789,7 +980,7 @@ window.renderActiveTabContent = function() {
                             type: 'line',
                             data: {
                                 labels: labels,
-                                datasets: [{ label: 'Mapato (TZS)', data: labels.map(k => Math.round(byMonth[k])), borderColor: '#10b981', fill: false }]
+                                datasets: [{ label: L('Mapato (TSh)', 'Revenue (TSh)'), data: labels.map(k => Math.round(byMonth[k])), borderColor: '#10b981', fill: false }]
                             },
                             options: { responsive: true, maintainAspectRatio: false }
                         });
@@ -861,36 +1052,37 @@ window.renderActiveTabContent = function() {
         const staffRoleOptions = staffRoleList.map((r, i) =>
             `<option value="${skh.skhEscape(r)}">${skh.skhEscape(r)}</option>`).join('');
 
+        const L = (sw, en) => (typeof window.skhL === 'function' ? window.skhL(sw, en) : sw);
         const kpiCards = [
-            skhKpi('TOTAL STAFF', hasAny ? skhCount(staff.length) : SKH_NA, hasAny ? '' : 'Hakuna wafanyakazi waliosajiliwa'),
-            skhKpi('PRESENT TODAY', SKH_NA, 'Mahudhurio (attendance) hayapakiwi kwenye ukurasa huu'),
-            skhKpi('MONTHLY PAYROLL', payrollTotal == null ? SKH_NA : skhMoney(payrollTotal), withSalary.length ? withSalary.length + ' wenye mshahara' : 'Hakuna mishahara iliyowekwa', '#178864'),
-            skhKpi('TOP PERFORMER', SKH_NA, 'Inahitaji data ya mauzo kwa mfanyakazi (haipo)')
+            skhKpi(L('JUMLA YA WAFANYAKAZI', 'TOTAL STAFF'), hasAny ? skhCount(staff.length) : SKH_NA, hasAny ? '' : L('Hakuna wafanyakazi waliosajiliwa', 'No staff registered yet')),
+            skhKpi(L('WALIOHUDHURIA LEO', 'PRESENT TODAY'), SKH_NA, L('Mahudhurio hayajapakiwa hapa', 'Attendance records not loaded')),
+            skhKpi(L('MISHAHARA YA MWEZI', 'MONTHLY PAYROLL'), payrollTotal == null ? SKH_NA : skhMoney(payrollTotal), withSalary.length ? withSalary.length + ' ' + L('wenye mshahara', 'with salary set') : L('Hakuna mishahara iliyowekwa', 'No salaries configured'), '#178864'),
+            skhKpi(L('MFANYAKAZI BORA', 'TOP PERFORMER'), SKH_NA, L('Inahitaji data ya mauzo kwa mfanyakazi', 'Requires sales-by-staff data'))
         ];
 
         ws.innerHTML = `
         <div style="animation: fadeIn 0.3s ease; display:flex; flex-direction:column; gap:20px; text-align:left;">
-            <h2 style="margin:0; font-size:20px; color:#0f172a; font-weight:800;"> Staff & Payroll Management</h2>
-            <p style="margin:0; color:#64748b; font-size:12px; margin-top:-15px;">Wafanyakazi na mishahara kutoka rekodi zako halisi. Sehemu zisizo na chanzo zinaonyesha ${SKH_NA}.</p>
+            <h2 style="margin:0; font-size:20px; color:#0f172a; font-weight:800;">${L('Wafanyakazi & Mishahara', 'Staff & Payroll Management')}</h2>
+            <p style="margin:0; color:#64748b; font-size:12px; margin-top:-15px;">${L('Wafanyakazi na mishahara kutoka rekodi zako halisi. Sehemu zisizo na data zinaonyesha', 'Staff and payroll from your live records. Missing sources show')} ${SKH_NA}.</p>
             ${skhKpiGrid(kpiCards)}
 
             <div class="bos-grid-2">
-                ${skhChartCard('Attendance Trend (Weekly)', 'chart_pAttendanceLine', false, 'Hakuna rekodi za mahudhurio (attendance) zilizopakiwa kwenye ukurasa huu.')}
-                ${skhChartCard('Staff Distribution', 'chart_pStaffDistributionDonut', hasRoleData, 'Wafanyakazi hawana sehemu ya nafasi (role) kwenye rekodi.')}
+                ${skhChartCard(L('Mwenendo wa Mahudhurio', 'Weekly Attendance Trend'), 'chart_pAttendanceLine', false, L('Hakuna rekodi za mahudhurio zilizopakiwa bado.', 'No attendance records loaded yet.'))}
+                ${skhChartCard(L('Mgawanyo wa Wafanyakazi', 'Staff Distribution'), 'chart_pStaffDistributionDonut', hasRoleData, L('Wafanyakazi hawana nafasi iliyowekwa kwenye rekodi.', 'Staff members have no role assigned yet.'))}
             </div>
 
             <!-- [PHASE3-DEEP 2026-11-04] SAJILI MFANYAKAZI — markup mpya inayounganisha handler iliyopo -->
             <div id="staffRegisterCard" style="background:white; border:1px solid #E1EDE8; border-radius:16px; padding:20px;">
-                <b style="font-size:12px; text-transform:uppercase; display:block; margin-bottom:12px; border-bottom:2px solid #f1f5f9; padding-bottom:8px; color:#18352D;"> SAJILI MFANYAKAZI MPYA</b>
+                <b style="font-size:12px; text-transform:uppercase; display:block; margin-bottom:12px; border-bottom:2px solid #f1f5f9; padding-bottom:8px; color:#18352D;">${L('Sajili Mfanyakazi Mpya', 'Register New Staff Member')}</b>
                 <form id="staffRegisterForm" onsubmit="event.preventDefault(); if (window.submitAddNewStaff) window.submitAddNewStaff();" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; align-items:end;">
-                    <label style="display:flex; flex-direction:column; gap:4px; font-size:11.5px; font-weight:800; color:#526962;">Jina la mfanyakazi
-                        <input id="staffNewName" name="staffNewName" type="text" maxlength="80" autocomplete="off" placeholder="mf. Asha Juma" required aria-label="Jina la mfanyakazi" style="padding:9px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; font-weight:600; color:#0f172a; background:#fff;">
+                    <label style="display:flex; flex-direction:column; gap:4px; font-size:11.5px; font-weight:800; color:#526962;">${L('Jina la mfanyakazi', 'Staff name')}
+                        <input id="staffNewName" name="staffNewName" type="text" maxlength="80" autocomplete="off" placeholder="${L('mf. Asha Juma', 'e.g. Asha Juma')}" required aria-label="${L('Jina la mfanyakazi', 'Staff name')}" style="padding:9px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; font-weight:600; color:#0f172a; background:#fff;">
                     </label>
-                    <label style="display:flex; flex-direction:column; gap:4px; font-size:11.5px; font-weight:800; color:#526962;">Mshahara (TSh)
-                        <input id="staffSalary" name="staffSalary" type="number" min="1" step="1" inputmode="numeric" autocomplete="off" placeholder="mf. 350000" required aria-label="Mshahara kwa TSh" style="padding:9px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; font-weight:600; color:#0f172a; background:#fff;">
+                    <label style="display:flex; flex-direction:column; gap:4px; font-size:11.5px; font-weight:800; color:#526962;">${L('Mshahara (TSh)', 'Salary (TSh)')}
+                        <input id="staffSalary" name="staffSalary" type="number" min="1" step="1" inputmode="numeric" autocomplete="off" placeholder="${L('mf. 350000', 'e.g. 350000')}" required aria-label="${L('Mshahara kwa TSh', 'Salary in TSh')}" style="padding:9px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; font-weight:600; color:#0f172a; background:#fff;">
                     </label>
-                    <label style="display:flex; flex-direction:column; gap:4px; font-size:11.5px; font-weight:800; color:#526962;">Nafasi / Role
-                        <select id="staffNewRole" name="staffNewRole" aria-label="Nafasi ya mfanyakazi" style="padding:9px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; font-weight:600; color:#0f172a; background:#fff;">${staffRoleOptions}</select>
+                    <label style="display:flex; flex-direction:column; gap:4px; font-size:11.5px; font-weight:800; color:#526962;">${L('Nafasi', 'Role')}
+                        <select id="staffNewRole" name="staffNewRole" aria-label="${L('Nafasi ya mfanyakazi', 'Staff role')}" style="padding:9px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; font-weight:600; color:#0f172a; background:#fff;">${staffRoleOptions}</select>
                     </label>
                     <div style="display:flex; gap:8px; align-items:center;">
                         <button id="staffSaveBtn" type="submit" style="flex:1; padding:10px 14px; background:#18A982; color:#fff; border:none; border-radius:9px; font-weight:800; font-size:13px; cursor:pointer;">Hifadhi Mfanyakazi</button>
@@ -952,6 +1144,213 @@ window.renderActiveTabContent = function() {
     }
 
     // ==========================================
+    // 5a. FOCUSED SELLER WORKFLOW TABS (reuse existing collections & modals)
+    // ==========================================
+    if (tab === 'product_categories') {
+        const L = (sw, en) => (typeof window.skhL === 'function' ? window.skhL(sw, en) : sw);
+        const prods = (data.prodSnap && Array.isArray(data.prodSnap.docs)) ? data.prodSnap.docs.map(d => Object.assign({ id: d.id }, d.data() || {})) : [];
+        const groups = new Map();
+        prods.forEach(p => {
+            if (p.archived || p.deleted || p.status === 'deleted') return;
+            const rawCat = String(p.category || 'nyingine');
+            const label = (skh.categoryLabel && skh.categoryLabel(rawCat)) || rawCat;
+            const entry = groups.get(rawCat) || { id: rawCat, label, count: 0, stock: 0, value: 0 };
+            entry.count++;
+            const qty = Number(p.stock != null ? p.stock : (p.quantity != null ? p.quantity : 0)) || 0;
+            entry.stock += qty;
+            entry.value += qty * (Number(p.price || 0) || 0);
+            groups.set(rawCat, entry);
+        });
+        const rows = [...groups.values()].sort((a, b) => b.count - a.count);
+        const esc = s => skh.skhEscape ? skh.skhEscape(String(s == null ? '' : s)) : String(s == null ? '' : s);
+        const emptyCats = typeof window.skhEmptyStateHtml === 'function'
+            ? window.skhEmptyStateHtml({
+                icon: 'tag',
+                title: L('Bado huna bidhaa zenye kategoria', 'No product categories yet'),
+                desc: L('Ongeza bidhaa yako ya kwanza kuona mgawanyo wa kategoria hapa.', 'Add your first product to see your category breakdown here.'),
+                ctaLabel: '+ ' + L('Ongeza Bidhaa', 'Add Product'),
+                ctaAttr: `onclick="window.showForm && window.showForm('sellerForm')"`
+              })
+            : `<div class="skh-empty-state"><b>${esc(L('Bado huna bidhaa zenye kategoria', 'No product categories yet'))}</b></div>`;
+        ws.innerHTML = `<div style="text-align:left;display:flex;flex-direction:column;gap:14px;">
+            <div class="skh-ws-toolbar">
+                <div class="skh-ws-toolbar-meta"><b>${rows.length}</b> ${esc(L('kategoria zinazotumika dukani mwako.', 'active categories in your store.'))}</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="skh-dash-btn-secondary" onclick="window.switchDashTab('my_products')">${esc(L('Bidhaa Zote', 'All Products'))}</button>
+                    <button type="button" onclick="if(window.skhOpenProductRecycleBin)window.skhOpenProductRecycleBin()" style="padding:8px 13px;border-radius:11px;border:1px solid #CBDCD6;background:#fff;color:#5A7069;font-weight:800;font-size:12.5px;cursor:pointer;">${esc(L('Kikapu cha Muda', 'Recycle Bin'))}</button>
+                </div>
+            </div>
+            ${rows.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;">${rows.map(r => `
+                <article style="background:#fff;border:1px solid #E1ECE8;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:6px;">
+                    <b style="color:#18352D;font-size:14px;">${esc(r.label)}</b>
+                    <small style="color:#5A7069;">${r.count} ${esc(L('bidhaa', 'items'))} · ${esc(L('Stoo', 'Stock'))}: ${r.stock.toLocaleString()}</small>
+                    <div style="font-size:12.5px;font-weight:800;color:#17604E;">${esc(L('Thamani', 'Value'))}: TSh ${Math.round(r.value).toLocaleString()}</div>
+                    <button type="button" class="skh-dash-btn-secondary" style="margin-top:6px;justify-content:center;" onclick="window.switchDashTab('my_products')">${esc(L('Angalia Bidhaa', 'View Products'))}</button>
+                </article>`).join('')}</div>`
+            : emptyCats}
+        </div>`;
+        return;
+    }
+
+    if (tab === 'seller_orders') {
+        const L = (sw, en) => (typeof window.skhL === 'function' ? window.skhL(sw, en) : sw);
+        const skel = (n) => (typeof window.skhSkeletonHtml === 'function' ? window.skhSkeletonHtml(n) : L('Inapakia...', 'Loading...'));
+        const ownerUid = (skh.currentUserData && skh.currentUserData.shopOwnerUid) || (skh.currentUser && skh.currentUser.uid) || '';
+        const esc = s => skh.skhEscape ? skh.skhEscape(String(s == null ? '' : s)) : String(s == null ? '' : s);
+        ws.innerHTML = `<div style="text-align:left;display:flex;flex-direction:column;gap:14px;">
+            <div class="skh-ws-toolbar">
+                <div class="skh-ws-toolbar-meta">${esc(L('Fuatilia, kubali na shughulikia oda za wateja wako kwa muda halisi.', 'Track, accept, and fulfill customer orders in real time.'))}</div>
+                <button type="button" class="skh-dash-btn-secondary" onclick="window.openSokoPay && window.openSokoPay()">${esc(L('Fungua SokoPay', 'Open SokoPay'))}</button>
+            </div>
+            <div id="sellerOrdersTabHost">${skel(3)}</div>
+        </div>`;
+        (async () => {
+            const host = document.getElementById('sellerOrdersTabHost');
+            if (!host || !ownerUid) return;
+            try {
+                const snap = await skh.getDocs(skh.query(skh.collection(skh.db, 'orders'), skh.where('sellerId', '==', ownerUid), skh.limit(80)));
+                const list = snap.docs.map(d => Object.assign({ id: d.id }, d.data() || {}))
+                    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+                if (!document.getElementById('sellerOrdersTabHost')) return;
+                if (!list.length) {
+                    host.innerHTML = typeof window.skhEmptyStateHtml === 'function'
+                        ? window.skhEmptyStateHtml({
+                            icon: 'shopping-bag',
+                            title: L('Hakuna oda bado', 'No orders yet'),
+                            desc: L('Oda mpya za wateja wako zitaonekana hapa moja kwa moja.', 'New customer orders will appear here automatically.')
+                          })
+                        : `<div class="skh-empty-state"><b>${esc(L('Hakuna oda bado', 'No orders yet'))}</b></div>`;
+                    return;
+                }
+                const statusMap = {
+                    pending: L('Inasubiri', 'Pending'),
+                    awaiting_payment: L('Inasubiri Malipo', 'Awaiting Payment'),
+                    paid: L('Imelipiwa', 'Paid'),
+                    held: L('Imeshikiliwa', 'In Escrow'),
+                    processing: L('Inaandaliwa', 'Processing'),
+                    shipped: L('Imetumwa', 'Shipped'),
+                    delivered: L('Imefikishwa', 'Delivered'),
+                    completed: L('Imekamilika', 'Completed'),
+                    cancelled: L('Imeghairiwa', 'Cancelled')
+                };
+                host.innerHTML = `<div style="display:flex;flex-direction:column;gap:10px;">${list.map(o => {
+                    const amt = Number(o.amount || o.total || 0);
+                    const rawSt = String(o.status || o.orderStatus || 'pending').toLowerCase();
+                    const stLbl = statusMap[rawSt] || rawSt;
+                    const rawPay = String(o.paymentStatus || 'pending').toLowerCase();
+                    const payLbl = statusMap[rawPay] || rawPay;
+                    return `<article style="background:#fff;border:1px solid #E1ECE8;border-radius:14px;padding:14px 16px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+                        <div>
+                            <b style="color:#18352D;font-size:14px;">${esc(o.itemTitle || o.productTitle || L('Oda', 'Order') + ' #' + o.id.slice(0, 8))}</b>
+                            <small style="display:block;color:#5A7069;">${esc(L('Mteja', 'Customer'))}: ${esc(o.buyerName || o.buyerId || '—')} · ${esc(String(o.createdAt || '').slice(0, 16).replace('T', ' '))}</small>
+                            <small style="display:block;color:#17604E;font-weight:800;margin-top:2px;">TSh ${amt.toLocaleString()} · ${esc(L('Malipo', 'Payment'))}: ${esc(payLbl)}</small>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:8px;">
+                            <span style="padding:4px 10px;border-radius:999px;background:#EAF8F2;color:#17604E;font-size:11.5px;font-weight:800;">${esc(stLbl)}</span>
+                            <button type="button" onclick="window.openSokoPayOrderDetail && window.openSokoPayOrderDetail('${skh.skhJsEsc(o.id)}')" style="padding:7px 12px;border-radius:9px;border:1px solid #CBDCD6;background:#fff;color:#18352D;font-weight:800;font-size:12px;cursor:pointer;">${esc(L('Angalia', 'View'))}</button>
+                        </div>
+                    </article>`;
+                }).join('')}</div>`;
+            } catch (err) {
+                if (host) host.innerHTML = `<div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:12px;padding:14px;color:#B43E3B;">${esc(L('Imeshindwa kupakia oda', 'Failed to load orders'))}: ${esc(err && err.message)}</div>`;
+            }
+        })();
+        return;
+    }
+
+    if (tab === 'delivery_fulfillment') {
+        const L = (sw, en) => (typeof window.skhL === 'function' ? window.skhL(sw, en) : sw);
+        const skel = (n) => (typeof window.skhSkeletonHtml === 'function' ? window.skhSkeletonHtml(n) : L('Inapakia...', 'Loading...'));
+        const ownerUid = (skh.currentUserData && skh.currentUserData.shopOwnerUid) || (skh.currentUser && skh.currentUser.uid) || '';
+        const esc = s => skh.skhEscape ? skh.skhEscape(String(s == null ? '' : s)) : String(s == null ? '' : s);
+        ws.innerHTML = `<div style="text-align:left;display:flex;flex-direction:column;gap:14px;">
+            <div class="skh-ws-toolbar">
+                <div class="skh-ws-toolbar-meta">${esc(L('Tuma mzigo wa mteja, hamisha stoo kati ya matawi au hakiki tokeni.', 'Dispatch customer shipments, transfer branch stock, or verify handover tokens.'))}</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="skh-dash-btn-primary" onclick="window.skhOpenTransportRequestModal ? window.skhOpenTransportRequestModal() : (document.getElementById('rideRequestModal') && (document.getElementById('rideRequestModal').style.display='flex'))">+ ${esc(L('Omba Usafiri', 'Request Delivery'))}</button>
+                    <button type="button" onclick="window.openStockTransferModal && window.openStockTransferModal()" style="padding:8px 13px;border-radius:11px;border:1px solid #CBDCD6;background:#fff;color:#18352D;font-weight:800;font-size:12.5px;cursor:pointer;">${esc(L('Uhamisho wa Matawi', 'Branch Transfers'))}</button>
+                    <button type="button" class="skh-dash-btn-secondary" onclick="window.openLogisticsTokenModal && window.openLogisticsTokenModal()">${esc(L('Kituo cha Tokeni', 'Token Center'))}</button>
+                </div>
+            </div>
+            <div id="sellerFulfillHost">${skel(3)}</div>
+        </div>`;
+        (async () => {
+            const host = document.getElementById('sellerFulfillHost');
+            if (!host || !ownerUid) return;
+            try {
+                const [bySeller, byCust] = await Promise.all([
+                    skh.getDocs(skh.query(skh.collection(skh.db, 'ride_requests'), skh.where('sellerId', '==', ownerUid), skh.limit(40))).catch(() => ({ docs: [] })),
+                    skh.getDocs(skh.query(skh.collection(skh.db, 'ride_requests'), skh.where('customerId', '==', ownerUid), skh.limit(40))).catch(() => ({ docs: [] }))
+                ]);
+                const seen = new Map();
+                bySeller.docs.concat(byCust.docs).forEach(d => seen.set(d.id, Object.assign({ id: d.id }, d.data() || {})));
+                const rides = [...seen.values()].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+                if (!document.getElementById('sellerFulfillHost')) return;
+                if (!rides.length) {
+                    host.innerHTML = typeof window.skhEmptyStateHtml === 'function'
+                        ? window.skhEmptyStateHtml({
+                            icon: 'truck',
+                            title: L('Hakuna usafirishaji ulioanzishwa bado', 'No shipments dispatched yet'),
+                            desc: L('Anzisha ombi la usafiri kutuma mzigo na kulinganisha ofa za madereva.', 'Submit a transport request to compare carrier quotes and track delivery.'),
+                            ctaLabel: '+ ' + L('Omba Usafiri', 'Request Delivery'),
+                            ctaAttr: `onclick="window.skhOpenTransportRequestModal && window.skhOpenTransportRequestModal()"`
+                          })
+                        : `<div class="skh-empty-state"><b>${esc(L('Hakuna usafirishaji ulioanzishwa bado', 'No shipments dispatched yet'))}</b></div>`;
+                    return;
+                }
+                host.innerHTML = `<div style="display:flex;flex-direction:column;gap:10px;">${rides.map(r => `
+                    <article style="background:#fff;border:1px solid #E1ECE8;border-radius:14px;padding:14px 16px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+                        <div>
+                            <b style="color:#18352D;font-size:14px;">${esc(r.cargoName || L('Mzigo', 'Cargo'))}</b>
+                            <small style="display:block;color:#5A7069;">${esc(r.fromLocation || '—')} &rarr; ${esc(r.toLocation || '—')}</small>
+                            <small style="display:block;color:#17604E;font-weight:700;">${esc(L('Msafirishaji', 'Carrier'))}: ${esc(r.driverName || (r.quotesCount ? r.quotesCount + ' ' + L('ofa zimepokelewa', 'quotes received') : L('Inasubiri ofa', 'Awaiting quotes')))} · TSh ${Number(r.agreedFare || r.fare || 0).toLocaleString()}</small>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:8px;">
+                            <span style="padding:4px 10px;border-radius:999px;background:#EAF8F2;color:#17604E;font-size:11.5px;font-weight:800;">${esc(r.status || L('Inatafuta', 'Searching'))}</span>
+                            <button type="button" onclick="window.skhOpenTransportRequestModal && window.skhOpenTransportRequestModal('my_requests')" style="padding:7px 12px;border-radius:9px;border:1px solid #CBDCD6;background:#fff;color:#18352D;font-weight:800;font-size:12px;cursor:pointer;">${esc(L('Fuatilia Ofa', 'Track Quotes'))}</button>
+                        </div>
+                    </article>`).join('')}</div>`;
+            } catch (err) {
+                if (host) host.innerHTML = `<div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:12px;padding:14px;color:#B43E3B;">${esc(L('Imeshindwa kupakia usafirishaji', 'Failed to load shipments'))}: ${esc(err && err.message)}</div>`;
+            }
+        })();
+        return;
+    }
+
+    if (tab === 'promotions') {
+        const L = (sw, en) => (typeof window.skhL === 'function' ? window.skhL(sw, en) : sw);
+        const prods = (data.prodSnap && Array.isArray(data.prodSnap.docs)) ? data.prodSnap.docs.map(d => Object.assign({ id: d.id }, d.data() || {})).filter(p => !p.archived && !p.deleted) : [];
+        const boosted = prods.filter(p => p.isBoosted === true);
+        const esc = s => skh.skhEscape ? skh.skhEscape(String(s == null ? '' : s)) : String(s == null ? '' : s);
+        const emptyPromo = typeof window.skhEmptyStateHtml === 'function'
+            ? window.skhEmptyStateHtml({
+                icon: 'star',
+                title: L('Huna bidhaa za kutangaza bado', 'No products to promote yet'),
+                desc: L('Ongeza bidhaa yako ya kwanza kisha uianzishie tangazo la kuongeza mauzo.', 'Add your first product, then promote it to reach more buyers.'),
+                ctaLabel: '+ ' + L('Ongeza Bidhaa', 'Add Product'),
+                ctaAttr: `onclick="window.showForm && window.showForm('sellerForm')"`
+              })
+            : `<div class="skh-empty-state"><b>${esc(L('Huna bidhaa za kutangaza bado', 'No products to promote yet'))}</b></div>`;
+        ws.innerHTML = `<div style="text-align:left;display:flex;flex-direction:column;gap:14px;">
+            <div class="skh-ws-toolbar">
+                <div class="skh-ws-toolbar-meta">${esc(L('Bidhaa zinazotangazwa', 'Promoted products'))}: <b>${boosted.length}</b> / ${prods.length}</div>
+                <button type="button" class="skh-dash-btn-secondary" onclick="window.skhOpenAdvertiserDashboard && window.skhOpenAdvertiserDashboard()">${esc(L('Studio ya Matangazo', 'Ads Studio'))}</button>
+            </div>
+            ${prods.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;">${prods.slice(0, 30).map(p => `
+                <article style="background:#fff;border:1px solid #E1ECE8;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px;">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                        <b style="color:#18352D;font-size:13.5px;">${esc(p.title || p.name || L('Bidhaa', 'Product'))}</b>
+                        ${p.isBoosted ? `<span style="padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:10.5px;font-weight:900;">${esc(L('INATANGAZWA', 'PROMOTED'))}</span>` : ''}
+                    </div>
+                    <small style="color:#5A7069;">TSh ${Number(p.price || 0).toLocaleString()}</small>
+                    <button type="button" class="skh-dash-btn-primary" style="margin-top:4px;justify-content:center;" onclick="window.openBoostModal && window.openBoostModal('${skh.skhJsEsc(p.id)}','products')">${esc(p.isBoosted ? L('Simamia Tangazo', 'Manage Promotion') : L('Tangaza Bidhaa', 'Promote Product'))}</button>
+                </article>`).join('')}</div>`
+            : emptyPromo}
+        </div>`;
+        return;
+    }
+
+    // ==========================================
     // 5b. TRANSPORT-LINKED MODULES (repair 2026-11-04)
     // ==========================================
     if (tab === 'cargo') {
@@ -969,6 +1368,8 @@ window.renderActiveTabContent = function() {
     // 6.  SYSTEM SETTINGS
     // ==========================================
     if (tab === 'settings') {
+        const L = (sw, en) => (typeof window.skhL === 'function' ? window.skhL(sw, en) : sw);
+        const esc = s => skh.skhEscape ? skh.skhEscape(String(s == null ? '' : s)) : String(s == null ? '' : s);
         const s = skh.currentUserData?.shopSettings || {
             stockMode: 'strict',
             showSales: true,
@@ -980,19 +1381,53 @@ window.renderActiveTabContent = function() {
         };
 
         ws.innerHTML = `
-            <div style="text-align: left; animation: fadeIn 0.3s ease;"> <h3 style="margin-top:0; color: var(--primary-dark); font-weight:900; text-transform: uppercase;"> USANIDI NA SHERIA ZA BIASHARA</h3> <div style="background:#f8fafc; padding:20px; border-radius:18px; border:1px solid #cbd5e1; margin-bottom:20px;"> <label style="font-size:12px; font-weight:bold; color:var(--primary-dark); display:block; margin-bottom:5px;">STOCK MODE (SHERIA ZA STOO) *</label> <select id="setStockMode" style="width:100%; padding:12px; border-radius:10px; border:1px solid #cbd5e1; background:white;"> <option value="strict" ${s.stockMode === 'strict' ? 'selected' : ''}> Strict (Zuia kuuza stoo ikiisha)</option> <option value="flexible" ${s.stockMode === 'flexible' ? 'selected' : ''}> Flexible (Ruhusu kuuza stoo ikiisha)</option> </select> </div> <div style="background:#f8fafc; border:1px solid #cbd5e1; padding:20px; border-radius:15px; margin-bottom:20px;"> <b style="font-size:12px; color:var(--primary-dark); display:block; margin-bottom:12px; text-transform:uppercase;"> MAMLAKA YA CASHIER (PERMISSIONS)</b> <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-size:12px; margin-bottom:10px;"> <input type="checkbox" id="setCashierViewProfit" ${s.cashierCanViewProfit ? 'checked':''} style="width:18px; height:18px;">
-                        Mpe Cashier uwezo wa kuona ripoti ya Faida (Profit)
-                    </label> <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-size:12px;"> <input type="checkbox" id="setCashierEditStock" ${s.cashierCanEditStock ? 'checked':''} style="width:18px; height:18px;">
-                        Mpe Cashier uwezo wa kuhariri au kuongeza Stock stoo
-                    </label> </div> <div style="background:#f8fafc; border:1px solid #cbd5e1; padding:20px; border-radius:15px; margin-bottom:20px;"> <b style="font-size:12px; color:var(--primary-dark); display:block; margin-bottom:12px; text-transform:uppercase;"> RIPOTI ZINAZOONEKANA KWENYE DASHIBODI</b> <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-size:12px; margin-bottom:10px;"> <input type="checkbox" id="setRepSales" ${s.showSales !== false ? 'checked' : ''} style="width:18px; height:18px;">
-                        Onyesha mauzo (Sales)
-                    </label> <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-size:12px; margin-bottom:10px;"> <input type="checkbox" id="setRepProfit" ${s.showProfit !== false ? 'checked' : ''} style="width:18px; height:18px;">
-                        Onyesha faida (Profit)
-                    </label> <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-size:12px; margin-bottom:10px;"> <input type="checkbox" id="setRepLowStock" ${s.showLowStock !== false ? 'checked' : ''} style="width:18px; height:18px;">
-                        Onyesha tahadhari ya stoo ndogo (Low stock)
-                    </label> <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-size:12px;"> <input type="checkbox" id="setRepDebts" ${s.showDebts !== false ? 'checked' : ''} style="width:18px; height:18px;">
-                        Onyesha madeni ya wateja (Debts)
-                    </label> </div> <button onclick="window.saveShopSettings()" id="btnSaveShopSettings" style="width:100%; padding:16px; background:var(--green); color:white; border:none; border-radius:14px; font-weight:900; font-size:14px; cursor:pointer; text-transform:uppercase;"> HIFADHI USANIDI </button> </div>`;
+            <div style="text-align: left; animation: fadeIn 0.3s ease; display:flex; flex-direction:column; gap:16px;">
+              <div style="background:#fff; padding:18px 20px; border-radius:15px; border:1px solid #E1ECE8;">
+                <label for="setStockMode" style="font-size:12.5px; font-weight:800; color:var(--primary-dark); display:block; margin-bottom:8px;">${esc(L('Sheria za Stoo', 'Stock Mode'))} *</label>
+                <select id="setStockMode" style="width:100%; padding:11px 12px; border-radius:10px; border:1px solid #CBDCD6; background:#fff; color:#18352D; font-weight:600;">
+                  <option value="strict" ${s.stockMode === 'strict' ? 'selected' : ''}>${esc(L('Kali — Zuia kuuza stoo ikiisha', 'Strict — Block sales when out of stock'))}</option>
+                  <option value="flexible" ${s.stockMode === 'flexible' ? 'selected' : ''}>${esc(L('Nyumbufu — Ruhusu kuuza stoo ikiisha', 'Flexible — Allow sales when out of stock'))}</option>
+                </select>
+              </div>
+              <div style="background:#fff; border:1px solid #E1ECE8; padding:18px 20px; border-radius:15px;">
+                <b style="font-size:12.5px; color:var(--primary-dark); display:block; margin-bottom:12px;">${esc(L('Ruhusa za Keshia', 'Cashier Permissions'))}</b>
+                <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-size:13px; color:#18352D; margin-bottom:10px;">
+                  <input type="checkbox" id="setCashierViewProfit" ${s.cashierCanViewProfit ? 'checked':''} style="width:18px; height:18px;">
+                  <span>${esc(L('Ruhusu keshia kuona ripoti ya faida', 'Allow cashier to view profit reports'))}</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-size:13px; color:#18352D;">
+                  <input type="checkbox" id="setCashierEditStock" ${s.cashierCanEditStock ? 'checked':''} style="width:18px; height:18px;">
+                  <span>${esc(L('Ruhusu keshia kuhariri au kuongeza stoo', 'Allow cashier to edit or add stock'))}</span>
+                </label>
+              </div>
+              <div style="background:#fff; border:1px solid #E1ECE8; padding:18px 20px; border-radius:15px;">
+                <b style="font-size:12.5px; color:var(--primary-dark); display:block; margin-bottom:12px;">${esc(L('Ripoti Zinazoonekana Kwenye Dashibodi', 'Visible Dashboard Reports'))}</b>
+                <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-size:13px; color:#18352D; margin-bottom:10px;">
+                  <input type="checkbox" id="setRepSales" ${s.showSales !== false ? 'checked' : ''} style="width:18px; height:18px;">
+                  <span>${esc(L('Onyesha ripoti ya mauzo', 'Show sales report'))}</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-size:13px; color:#18352D; margin-bottom:10px;">
+                  <input type="checkbox" id="setRepProfit" ${s.showProfit !== false ? 'checked' : ''} style="width:18px; height:18px;">
+                  <span>${esc(L('Onyesha ripoti ya faida', 'Show profit report'))}</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-size:13px; color:#18352D; margin-bottom:10px;">
+                  <input type="checkbox" id="setRepLowStock" ${s.showLowStock !== false ? 'checked' : ''} style="width:18px; height:18px;">
+                  <span>${esc(L('Onyesha tahadhari ya stoo ndogo', 'Show low-stock alerts'))}</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-size:13px; color:#18352D;">
+                  <input type="checkbox" id="setRepDebts" ${s.showDebts !== false ? 'checked' : ''} style="width:18px; height:18px;">
+                  <span>${esc(L('Onyesha madeni ya wateja', 'Show customer debts'))}</span>
+                </label>
+              </div>
+              <div style="background:#fff; border:1px solid #E1ECE8; padding:16px 20px; border-radius:15px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+                <div>
+                  <b style="font-size:13px; color:var(--primary-dark); display:block;">${esc(L('Timu na Wafanyakazi', 'Team & Staff'))}</b>
+                  <small style="color:#5A7069;">${esc(L('Simamia keshia, ruhusa za duka na mishahara.', 'Manage cashiers, store permissions, and payroll.'))}</small>
+                </div>
+                <button type="button" class="skh-dash-btn-secondary" onclick="window.switchDashTab('staff')">${esc(L('Fungua Wafanyakazi', 'Open Staff'))}</button>
+              </div>
+              <button type="button" onclick="window.saveShopSettings()" id="btnSaveShopSettings" class="skh-dash-btn-primary" style="width:100%; justify-content:center; padding:14px; font-size:14px;">${esc(L('Hifadhi Usanidi', 'Save Settings'))}</button>
+            </div>`;
         return;
     }
 

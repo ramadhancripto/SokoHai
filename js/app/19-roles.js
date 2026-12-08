@@ -14,62 +14,285 @@ import {
 window.loadDriverDashboard = function() {
     const container = document.getElementById('richDashboardContainer');
     if(!container) return;
+    const L = (sw, en) => (typeof window.skhL === 'function' ? window.skhL(sw, en) : sw);
+    const sbIco = (name) => `<span class="skh-sb-ico" aria-hidden="true">${window.skhNavIcon ? window.skhNavIcon(name, 16) : ''}</span>`;
+    const sbBtn = (id, tab, icon, sw, en, extraCls, customClick) => {
+        const click = customClick || `window.switchDashTab('${tab}')`;
+        const lbl = skh.skhEscape(L(sw, en));
+        return `<button type="button" id="${id}" class="ct-sidebar-menu-btn ${extraCls || 'side-menu-link'}" onclick="${click}" title="${lbl}">${sbIco(icon)}<span class="skh-sb-lbl">${lbl}</span></button>`;
+    };
+    const avatarUrl = skh.skhEscape(skh.currentUser?.photoURL || (window.skhAvatarUrl || (() => ''))((skh.currentUser && skh.currentUser.displayName) || 'Driver'));
+    const displayName = skh.skhEscape(skh.currentUser?.displayName || (skh.currentUser?.email ? skh.currentUser.email.split('@')[0] : L('Msafirishaji', 'Carrier')));
+    const roleSwitcher = typeof window.skhRoleSwitcherHtml === 'function' ? window.skhRoleSwitcherHtml('driver') : '';
+    const initTab = (arguments[0] && arguments[0].initialTab) || 'overview';
 
     container.innerHTML = `
-    <div class="control-tower-wrapper"> <!-- 1. SOKOHAI COCKPIT LOGISTICS SIDEBAR --> <div class="ct-sidebar" style="background:#fff; color:#18352D; min-height:100vh; border-right:1px solid #E5ECEC;"> <div class="ct-sidebar-brand"> <span style="font-size: 28px;"></span> <div class="ct-sidebar-brand-text"> <h3>SOKOHAI</h3> <span>Logistics Hub</span> </div> </div> <span class="ct-sidebar-group-title">Logistics Menu</span> <button id="btnTab_overview" class="ct-sidebar-menu-btn side-menu-link active" onclick="window.switchDashTab('overview')"> Dashboard / Cockpit</button> <button id="btnTab_bookings" class="ct-sidebar-menu-btn side-menu-link" onclick="window.switchDashTab('bookings')"> Requests Marketplace</button> <button id="btnTab_inbox" class="ct-sidebar-menu-btn" onclick="if(window.skhOpenRequestInbox) window.skhOpenRequestInbox()"> Request Inbox (NEW)</button> <button id="btnTab_trips" class="ct-sidebar-menu-btn side-menu-link" onclick="window.switchDashTab('trips')"> Active Shipments</button> <button id="btnTab_cargo" class="ct-sidebar-menu-btn side-menu-link" onclick="window.switchDashTab('cargo')"> Token Center</button> <button id="btnTab_tokenbox" class="ct-sidebar-menu-btn" onclick="if(window.skhOpenTokenBox) window.skhOpenTokenBox()"> My Token Box (PK · TR · DL)</button> <button id="btnTab_fleet" class="ct-sidebar-menu-btn side-menu-link" onclick="window.switchDashTab('fleet')"> Fleet Status</button> <button id="btnTab_drivers" class="ct-sidebar-menu-btn side-menu-link" onclick="window.switchDashTab('drivers')">✈ Drivers Directory</button> <button id="btnTab_tracking" class="ct-sidebar-menu-btn side-menu-link" onclick="window.switchDashTab('tracking')"> Live Tracking</button> <button id="btnTab_finance" class="ct-sidebar-menu-btn side-menu-link" onclick="window.switchDashTab('finance')"> Revenue & Costs</button> <button id="btnTab_analytics" class="ct-sidebar-menu-btn side-menu-link" onclick="window.switchDashTab('analytics')"> Performance Analytics</button> <button class="ct-sidebar-menu-btn" onclick="window.openModeMenu()" style="background:#fff; color:#526962; border:1px solid #D5E2DE; font-weight:900; margin-top:20px; text-align:center;"> Badili Dashboard / Rudi</button> </div> <!-- 2. MAIN FRAME --> <div class="ct-main-content"> <!-- HEADER BAR --> <div class="ct-header-bar" style="background: white; border-bottom: 1px solid #cbd5e1; padding: 15px 25px;"> <div style="display: flex; align-items: center; gap: 12px;"> <span class="ct-menu-toggle-btn" onclick="window.toggleDashboardSidebar()" style="font-size:0; line-height:0; cursor: pointer; display: none; color: #0f172a;">${window.skhNavIcon ? window.skhNavIcon('menu', 24) : ''}</span> <b style="font-size: 16px; color: #0f172a;">LOGISTICS HUB CONTROL BRIDGE</b> </div> <div class="ct-header-actions"> <button type="button" class="drc-provider-head" onclick="window.skhOpenPersonalRecycle()" aria-label="Recycle Bin ya shughuli" title="Recycle Bin ya shughuli"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6M14 10v6"/></svg></button> <button onclick="window.switchMode('buyer')" style="background:#fff; color:#526962; border:1px solid #D5E2DE; padding:10px 18px; border-radius:10px; font-weight:900; font-size:12px; cursor:pointer;"> FUNGA / SOKO KUU</button> </div> </div> <!-- WORKSPACE --> <div class="ct-workspace" id="dashWorkspace" style="padding: 25px;"> <!-- Tab contents render here --> </div> </div> </div> `;
+    <div class="control-tower-wrapper skh-dash-shell">
+      <aside class="ct-sidebar skh-fixed-sidebar" aria-label="${skh.skhEscape(L('Menyu ya Usafirishaji', 'Transport navigation'))}">
+        <div class="ct-sidebar-brand skh-sb-head">
+          <div class="skh-sb-brand-row">
+            <div class="skh-sb-mark" aria-hidden="true">S</div>
+            <div class="ct-sidebar-brand-text">
+              <h3 style="color:#17604E;margin:0;font-size:15px;font-weight:900;letter-spacing:.4px;">SOKOHAI</h3>
+              <span style="font-size:12px;color:#526962;font-weight:700;">${skh.skhEscape(L('Kituo cha Usafirishaji', 'Logistics Hub'))}</span>
+            </div>
+          </div>
+          <button type="button" class="skh-sb-close" onclick="window.skhCloseDashboardSidebar && window.skhCloseDashboardSidebar()" aria-label="${skh.skhEscape(L('Funga menyu', 'Close menu'))}">&#10005;</button>
+        </div>
+        ${roleSwitcher}
+        <div class="skh-sb-profile">
+          <img src="${avatarUrl}" alt="" style="width:38px;height:38px;border-radius:50%;object-fit:cover;border:2px solid #18A982;flex-shrink:0;">
+          <div style="min-width:0;text-align:left;">
+            <b data-user-content style="display:block;color:#18352D;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${displayName}</b>
+            <small style="color:#526962;font-size:11.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><span class="skh-role-dot" aria-hidden="true"></span>${skh.skhEscape(L('Dereva · Mwakilishi', 'Driver · Carrier'))}</small>
+          </div>
+        </div>
+        <nav class="skh-sb-scroll" aria-label="${skh.skhEscape(L('Sehemu za Usafirishaji', 'Logistics sections'))}">
+          <span class="ct-sidebar-group-title">${skh.skhEscape(L('Uendeshaji', 'Operations'))}</span>
+          ${sbBtn('btnTab_overview', 'overview', 'home', 'Muhtasari', 'Overview', 'side-menu-link active')}
+          ${sbBtn('btnTab_quotes', 'quotes', 'clipboard', 'Maombi & Ofa', 'Incoming Quotes')}
+          ${sbBtn('btnTab_bookings', 'bookings', 'globe', 'Soko la Maombi', 'Requests Marketplace')}
+          ${sbBtn('btnTab_inbox', '', 'chat', 'Kikasha cha Maombi', 'Request Inbox', '', 'if(window.skhOpenRequestInbox) window.skhOpenRequestInbox()')}
+          ${sbBtn('btnTab_trips', 'trips', 'truck', 'Safari Zinazoendelea', 'Active Shipments')}
+          <span class="ct-sidebar-group-title">${skh.skhEscape(L('Ulinzi & Vyombo', 'Custody & Fleet'))}</span>
+          ${sbBtn('btnTab_cargo', 'cargo', 'key', 'Kituo cha Tokeni', 'Token Center')}
+          ${sbBtn('btnTab_tokenbox', '', 'lock', 'Sanduku la Tokeni', 'My Token Box', '', 'if(window.skhOpenTokenBox) window.skhOpenTokenBox()')}
+          ${sbBtn('btnTab_fleet', 'fleet', 'car', 'Hali ya Vyombo', 'Fleet Status')}
+          ${sbBtn('btnTab_drivers', 'drivers', 'users', 'Orodha ya Madereva', 'Drivers Directory')}
+          ${sbBtn('btnTab_tracking', 'tracking', 'map', 'Ufuatiliaji', 'Live Tracking')}
+          <span class="ct-sidebar-group-title">${skh.skhEscape(L('Fedha & Ripoti', 'Finance & Reports'))}</span>
+          ${sbBtn('btnTab_finance', 'finance', 'wallet', 'Mapato & Gharama', 'Revenue & Costs')}
+          ${sbBtn('btnTab_analytics', 'analytics', 'target', 'Takwimu za Utendaji', 'Performance Analytics')}
+        </nav>
+        <div class="skh-sb-foot">
+          <button type="button" class="ct-sidebar-menu-btn skh-sb-btn-pay" onclick="window.openUserPaymentModal && window.openUserPaymentModal()">${skh.skhEscape(L('SokoPay Malipo', 'SokoPay Wallet'))}</button>
+          <button type="button" class="ct-sidebar-menu-btn skh-sb-btn-exit" onclick="window.switchMode('buyer')">${skh.skhEscape(L('Rudi Soko Kuu', 'Back to Market'))}</button>
+        </div>
+      </aside>
+      <div class="ct-main-content">
+        <div class="ct-header-bar skh-dash-header">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <button type="button" class="skh-dash-back-btn" data-skh-top-back="1" onclick="window.skhDashBack ? window.skhDashBack('driver') : window.switchMode('buyer')" aria-label="${skh.skhEscape(L('Rudi nyuma', 'Go back'))}">&#8592; <span>${skh.skhEscape(L('Rudi', 'Back'))}</span></button>
+            <button type="button" class="ct-menu-toggle-btn" onclick="window.toggleDashboardSidebar()" aria-label="${skh.skhEscape(L('Fungua menyu', 'Open menu'))}" style="font-size:0;line-height:0;cursor:pointer;display:none;color:#18352D;background:transparent;border:1px solid #D5E2DE;border-radius:10px;padding:6px;">${window.skhNavIcon ? window.skhNavIcon('menu', 22) : ''}</button>
+            <div style="min-width:0;">
+              <h2 id="drvHubTitle" style="margin:0;font-size:15.5px;color:#18352D;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${skh.skhEscape(L('Kituo cha Usafirishaji', 'Logistics Hub'))}</h2>
+              <small style="color:#526962;font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${skh.skhEscape(L('Karibu', 'Welcome'))}, <span data-user-content>${displayName}</span></small>
+            </div>
+          </div>
+          <div class="ct-header-actions" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="skh-dash-btn-primary" onclick="window.switchDashTab('quotes')">${skh.skhEscape(L('Maombi & Ofa', 'Incoming Quotes'))}</button>
+            <button type="button" class="drc-provider-head" onclick="window.skhOpenPersonalRecycle()" aria-label="${skh.skhEscape(L('Kikapu cha shughuli', 'Activity recycle bin'))}" title="${skh.skhEscape(L('Kikapu cha shughuli', 'Activity recycle bin'))}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6M14 10v6"/></svg></button>
+          </div>
+        </div>
+        <div class="ct-workspace" id="dashWorkspace" style="padding:20px;"></div>
+      </div>
+    </div>`;
 
-    // Active tab selection
-    window.switchDashTab('overview');
+    window.switchDashTab(initTab);
+    if (typeof window.skhRefreshDashBadges === 'function') {
+        setTimeout(() => window.skhRefreshDashBadges('driver'), 140);
+    }
 };
 
 window.activeProviderTab = 'dashboard';
+window.__skhProviderTabHistory = [];
 
-window.loadProviderDashboard = function() {
+window.loadProviderDashboard = function(opts) {
     const container = document.getElementById('richDashboardContainer');
     if(!container) return;
+    if (!(opts && opts.preserveHistory)) window.__skhProviderTabHistory = [];
+    const L = (sw, en) => (typeof window.skhL === 'function' ? window.skhL(sw, en) : sw);
+    const sbIco = (name) => `<span class="skh-sb-ico" aria-hidden="true">${window.skhNavIcon ? window.skhNavIcon(name, 16) : ''}</span>`;
+    const pBtn = (tab, icon, sw, en, isActive) => {
+        const lbl = skh.skhEscape(L(sw, en));
+        return `<button type="button" id="pTab_${tab}" class="ct-sidebar-menu-btn side-menu-link${isActive ? ' active' : ''}" onclick="window.switchProviderDashTab('${tab}')" title="${lbl}">${sbIco(icon)}<span class="skh-sb-lbl">${lbl}</span></button>`;
+    };
+
+    const avatarUrl = skh.skhEscape(skh.currentUser?.photoURL || (window.skhAvatarUrl || (() => ''))((skh.currentUser && skh.currentUser.displayName) || 'User'));
+    const displayName = skh.skhEscape(skh.currentUser?.displayName || (skh.currentUser?.email ? skh.currentUser.email.split('@')[0] : L('Mtoa Huduma', 'Service Provider')));
+    const roleSwitcher = typeof window.skhRoleSwitcherHtml === 'function' ? window.skhRoleSwitcherHtml('provider') : '';
+    const initTab = (opts && opts.initialTab) || 'dashboard';
 
     container.innerHTML = `
-    <div class="control-tower-wrapper" style="display:flex; min-height:100vh; background:#fff; font-family:inherit;"> <!-- 1. LEFT SIDEBAR (Dark Custom Theme #071625) --> <div class="ct-sidebar" style="width:260px; background:#fff; color:#18352D; border-right:1px solid #E5ECEC; padding:20px; display:flex; flex-direction:column; gap:12px; flex-shrink:0;"> <div class="ct-sidebar-brand" style="border-bottom:1px solid #E5ECEC; padding-bottom:15px; margin-bottom:10px;"> <span style="font-size:24px;"></span> <div class="ct-sidebar-brand-text"> <h3 style="color:white; margin:0; font-size:15px; font-weight:900; letter-spacing:0.5px;">SOKOHAI</h3> <span style="font-size:12.5px; color:#94a3b8; display:block; font-weight:bold;">Huduma Hub</span> </div> </div> <!-- Profile Card (DATA HALISI pekee — hakuna tiki/idadi za kubuni) --> <div style="background:#F8FBFA; padding:15px; border-radius:16px; text-align:center; border:1px solid #E5ECEC; margin-bottom:10px;"> <img src="${skh.skhEscape(skh.currentUser?.photoURL || (window.skhAvatarUrl || (() => ''))((skh.currentUser && skh.currentUser.displayName) || 'User'))}" style="width:55px; height:55px; border-radius:50%; object-fit:cover; border:2px solid var(--gold);"> <b style="display:block; color:#18352D; font-size:13px; margin-top:8px;">${skh.skhEscape(skh.currentUser?.displayName || (skh.currentUser?.email ? skh.currentUser.email.split('@')[0] : 'Fundi'))}</b> <small style="color:#94a3b8; font-size:12px; display:block; margin-top:3px; word-break:break-all;">${skh.skhEscape(skh.currentUser?.email || '')}</small> </div> <div style="flex-grow:1; display:flex; flex-direction:column; gap:8px; overflow-y:auto; padding-right:5px;"> <span class="ct-sidebar-group-title" style="font-size:12px; color:#475569;">HUB MANAGEMENT</span> <button id="pTab_dashboard" class="ct-sidebar-menu-btn side-menu-link active" onclick="window.switchProviderDashTab('dashboard')"> Dashboard</button> <button id="pTab_requests" class="ct-sidebar-menu-btn side-menu-link" onclick="window.switchProviderDashTab('requests')">Maombi Mapya</button> <button id="pTab_active_tasks" class="ct-sidebar-menu-btn side-menu-link" onclick="window.switchProviderDashTab('active_tasks')">Kazi Zinazoendelea</button> <button id="pTab_completed" class="ct-sidebar-menu-btn side-menu-link" onclick="window.switchProviderDashTab('completed')">Kazi Zilizokamilika</button> <button id="pTab_calendar" class="ct-sidebar-menu-btn side-menu-link" onclick="window.switchProviderDashTab('calendar')">Booking Calendar</button> <button id="pTab_my_services" class="ct-sidebar-menu-btn side-menu-link" onclick="window.switchProviderDashTab('my_services')">Huduma Zangu</button> <button id="pTab_clients" class="ct-sidebar-menu-btn side-menu-link" onclick="window.switchProviderDashTab('clients')">Wateja</button> <button id="pTab_contracts" class="ct-sidebar-menu-btn side-menu-link" onclick="window.switchProviderDashTab('contracts')">Mikataba</button> <button id="pTab_escrow" class="ct-sidebar-menu-btn side-menu-link" onclick="window.switchProviderDashTab('escrow')">Escrow Summary</button> <button id="pTab_earnings" class="ct-sidebar-menu-btn side-menu-link" onclick="window.switchProviderDashTab('earnings')">Mapato</button> <button id="pTab_reviews" class="ct-sidebar-menu-btn side-menu-link" onclick="window.switchProviderDashTab('reviews')">Reviews</button> <button id="pTab_disputes" class="ct-sidebar-menu-btn side-menu-link" onclick="window.switchProviderDashTab('disputes')">Migogoro</button> <button id="pTab_analytics" class="ct-sidebar-menu-btn side-menu-link" onclick="window.switchProviderDashTab('analytics')">Analytics</button> </div> <!-- SOKOPAY WIDGET --> <div style="background:#F8FBFA; border:1px solid #CCEBDD; border-radius:14px; padding:12px; font-size:12.5px; margin-top:10px;"> <b style="color:var(--primary-blue); display:block; margin-bottom:4px;"> SOKOPAY INSTANT</b> <span style="color:#94a3b8; display:block; margin-bottom:8px;">Pokea malipo kwa haraka na usalama.</span> <button onclick="window.openUserPaymentModal()" style="width:100%; padding:6px; background:var(--primary-blue); color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">Jifunze Zaidi</button> </div> <button class="ct-sidebar-menu-btn" onclick="window.switchMode('buyer')" style="background:#fff; color:#526962; border:1px solid #D5E2DE; font-weight:900; margin-top:15px; text-align:center;"> Rudi Soko Kuu</button> </div> <!-- 2. MAIN COCKPIT BRIDGE --> <div class="ct-main-content" style="flex-grow:1; display:flex; flex-direction:column; min-width:0; background:#fff;"> <!-- HEADER BAR --> <div class="ct-header-bar" style="display:flex; justify-content:space-between; align-items:center; background:#ffffff; padding:12px 25px; border-bottom:1px solid #E2E8F0; height:60px;"> <div style="display:flex; align-items:center; gap:12px;"> <span class="ct-menu-toggle-btn" onclick="window.toggleDashboardSidebar()" style="font-size:0; line-height:0; cursor: pointer; display: none; color: #0f172a;">${window.skhNavIcon ? window.skhNavIcon('menu', 24) : ''}</span> <div> <h2 style="margin:0; font-size:16px; color:#0f172a; font-weight:900; text-transform:uppercase;">Huduma Dashboard</h2> <small style="color:#64748b; font-size:13px;"><span>Karibu,</span> <span data-user-content>${skh.skhEscape(skh.currentUser?.displayName || 'Fundi Umeme')}</span>! <span>Hapa ni muhtasari wa huduma zako.</span></small> </div> </div> <button type="button" class="drc-provider-head" onclick="window.skhOpenPersonalRecycle && window.skhOpenPersonalRecycle()" aria-label="Recycle Bin ya shughuli" title="Recycle Bin ya shughuli"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6M14 10v6"/></svg></button> </div> <!-- DYNAMIC WORKSPACE --> <div class="ct-workspace" id="providerWorkspace" style="padding:20px; display:flex; flex-direction:column; gap:20px; overflow-y:auto; box-sizing:border-box;"> <!-- Tab views rendering dynamically --> </div> </div> </div>`;
+    <div class="control-tower-wrapper skh-dash-shell">
+      <aside class="ct-sidebar skh-fixed-sidebar" aria-label="${skh.skhEscape(L('Menyu ya Kituo cha Huduma', 'Services Hub navigation'))}">
+        <div class="ct-sidebar-brand skh-sb-head">
+          <div class="skh-sb-brand-row">
+            <div class="skh-sb-mark" aria-hidden="true">S</div>
+            <div class="ct-sidebar-brand-text">
+              <h3 style="color:#17604E;margin:0;font-size:15px;font-weight:900;letter-spacing:.4px;">SOKOHAI</h3>
+              <span style="font-size:12px;color:#526962;display:block;font-weight:700;">${skh.skhEscape(L('Kituo cha Huduma', 'Services Hub'))}</span>
+            </div>
+          </div>
+          <button type="button" class="skh-sb-close" onclick="window.skhCloseDashboardSidebar && window.skhCloseDashboardSidebar()" aria-label="${skh.skhEscape(L('Funga menyu', 'Close menu'))}">&#10005;</button>
+        </div>
+        ${roleSwitcher}
+        <div class="skh-sb-profile">
+          <img src="${avatarUrl}" alt="" style="width:38px;height:38px;border-radius:50%;object-fit:cover;border:2px solid #18A982;flex-shrink:0;">
+          <div style="min-width:0;text-align:left;">
+            <b data-user-content style="display:block;color:#18352D;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${displayName}</b>
+            <small style="color:#526962;font-size:11.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><span class="skh-role-dot" aria-hidden="true"></span>${skh.skhEscape(L('Mtoa & Mwombaji', 'Provider & Seeker'))}</small>
+          </div>
+        </div>
+        <nav class="skh-sb-scroll" aria-label="${skh.skhEscape(L('Sehemu za Huduma', 'Services sections'))}">
+          ${pBtn('dashboard', 'home', 'Muhtasari', 'Overview', true)}
+          <span class="ct-sidebar-group-title">${skh.skhEscape(L('Kama Mtoa Huduma', 'As Service Provider'))}</span>
+          ${pBtn('requests', 'clipboard', 'Maombi Yanayoingia', 'Incoming Requests')}
+          ${pBtn('my_services', 'briefcase', 'Huduma Zangu', 'My Services')}
+          ${pBtn('active_tasks', 'clock', 'Kazi Zinazoendelea', 'Active Jobs')}
+          ${pBtn('completed', 'check', 'Kazi Zilizokamilika', 'Completed Jobs')}
+          <span class="ct-sidebar-group-title">${skh.skhEscape(L('Kama Mwombaji Huduma', 'As Service Seeker'))}</span>
+          ${pBtn('my_submitted_requests', 'send', 'Maombi Niliyotuma', 'My Submitted Requests')}
+          ${pBtn('offers_received', 'tag', 'Ofa Zilizopokelewa', 'Offers Received')}
+          <span class="ct-sidebar-group-title">${skh.skhEscape(L('Taarifa', 'Updates'))}</span>
+          ${pBtn('notifications', 'bell', 'Taarifa & Arifa', 'Notifications')}
+          <details class="skh-sb-group">
+            <summary class="ct-sidebar-group-title skh-sb-summary">${skh.skhEscape(L('Zana za Biashara', 'Business Tools'))}</summary>
+            ${pBtn('calendar', 'calendar', 'Kalenda ya Miadi', 'Booking Calendar')}
+            ${pBtn('clients', 'users', 'Wateja', 'Clients')}
+            ${pBtn('contracts', 'book', 'Mikataba', 'Contracts')}
+            ${pBtn('escrow', 'shield', 'Muhtasari wa Escrow', 'Escrow Summary')}
+            ${pBtn('earnings', 'wallet', 'Mapato', 'Earnings')}
+            ${pBtn('reviews', 'star', 'Maoni & Tathmini', 'Reviews')}
+            ${pBtn('disputes', 'alert', 'Migogoro', 'Disputes')}
+            ${pBtn('analytics', 'target', 'Takwimu', 'Analytics')}
+          </details>
+        </nav>
+        <div class="skh-sb-foot">
+          <button type="button" class="ct-sidebar-menu-btn skh-sb-btn-pay" onclick="window.openUserPaymentModal && window.openUserPaymentModal()">${skh.skhEscape(L('SokoPay Malipo', 'SokoPay Wallet'))}</button>
+          <button type="button" class="ct-sidebar-menu-btn skh-sb-btn-exit" onclick="window.switchMode('buyer')">${skh.skhEscape(L('Rudi Soko Kuu', 'Back to Market'))}</button>
+        </div>
+      </aside>
+      <div class="ct-main-content" style="flex-grow:1;display:flex;flex-direction:column;min-width:0;background:#fff;">
+        <div class="ct-header-bar skh-dash-header">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <button type="button" class="skh-dash-back-btn" data-skh-top-back="1" onclick="window.skhDashBack ? window.skhDashBack('provider') : window.switchMode('buyer')" aria-label="${skh.skhEscape(L('Rudi nyuma', 'Go back'))}">&#8592; <span>${skh.skhEscape(L('Rudi', 'Back'))}</span></button>
+            <button type="button" class="ct-menu-toggle-btn" onclick="window.toggleDashboardSidebar()" aria-label="${skh.skhEscape(L('Fungua menyu', 'Open menu'))}" style="font-size:0;line-height:0;cursor:pointer;display:none;color:#18352D;background:transparent;border:1px solid #D5E2DE;border-radius:10px;padding:6px;">${window.skhNavIcon ? window.skhNavIcon('menu', 22) : ''}</button>
+            <div style="min-width:0;">
+              <h2 id="pHubTitle" style="margin:0;font-size:15.5px;color:#18352D;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${skh.skhEscape(L('Dashibodi ya Huduma', 'Services Dashboard'))}</h2>
+              <small id="pHubSub" style="color:#526962;font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${skh.skhEscape(L('Karibu', 'Welcome'))}, <span data-user-content>${displayName}</span></small>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="skh-dash-btn-primary" onclick="window.skhOpenServiceRequestModal && window.skhOpenServiceRequestModal()">+ ${skh.skhEscape(L('Omba Huduma', 'Request Service'))}</button>
+            <button type="button" class="skh-dash-btn-secondary" onclick="window.showForm && window.showForm('serviceForm')">+ ${skh.skhEscape(L('Chapisha Huduma', 'Publish Service'))}</button>
+            <button type="button" class="drc-provider-head" onclick="window.skhOpenPersonalRecycle && window.skhOpenPersonalRecycle()" aria-label="${skh.skhEscape(L('Kikapu cha shughuli', 'Activity recycle bin'))}" title="${skh.skhEscape(L('Kikapu cha shughuli', 'Activity recycle bin'))}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6M14 10v6"/></svg></button>
+          </div>
+        </div>
+        <div class="ct-workspace" id="providerWorkspace" style="padding:20px;display:flex;flex-direction:column;gap:18px;overflow-y:auto;box-sizing:border-box;"></div>
+      </div>
+    </div>`;
 
-    window.switchProviderDashTab('dashboard');
+    window.switchProviderDashTab(initTab, opts && opts.preserveHistory ? { fromBack: true } : undefined);
+    if (typeof window.skhRefreshDashBadges === 'function') {
+        setTimeout(() => window.skhRefreshDashBadges('provider'), 140);
+    }
 };
 
-window.switchProviderDashTab = function(tabName) {
+window.switchProviderDashTab = function(tabName, opts) {
+    const L = (sw, en) => (typeof window.skhL === 'function' ? window.skhL(sw, en) : sw);
+    const skel = (n) => (typeof window.skhSkeletonHtml === 'function' ? window.skhSkeletonHtml(n) : L('Inapakia...', 'Loading...'));
     if (typeof window.skhCloseDashboardSidebar === 'function') {
-        window.skhCloseDashboardSidebar(); // Funga drawer kabla ya kubadili tab (simu)
+        window.skhCloseDashboardSidebar();
+    }
+    const prev = window.activeProviderTab;
+    if (!(opts && opts.fromBack) && prev && prev !== tabName) {
+        window.__skhProviderTabHistory = window.__skhProviderTabHistory || [];
+        window.__skhProviderTabHistory.push(prev);
+        if (window.__skhProviderTabHistory.length > 20) window.__skhProviderTabHistory.shift();
     }
     window.activeProviderTab = tabName;
+    if (typeof window.skhSyncDashHash === 'function') window.skhSyncDashHash('provider', tabName);
+
+    const pMeta = {
+        dashboard: ['Dashibodi ya Huduma', 'Services Dashboard'],
+        requests: ['Maombi Yanayoingia', 'Incoming Requests'],
+        my_services: ['Huduma Zangu', 'My Services'],
+        active_tasks: ['Kazi Zinazoendelea', 'Active Jobs'],
+        completed: ['Kazi Zilizokamilika', 'Completed Jobs'],
+        my_submitted_requests: ['Maombi Niliyotuma', 'My Submitted Requests'],
+        offers_received: ['Ofa Zilizopokelewa', 'Offers Received'],
+        notifications: ['Taarifa & Arifa', 'Notifications'],
+        calendar: ['Kalenda ya Miadi', 'Booking Calendar'],
+        clients: ['Wateja', 'Clients'],
+        contracts: ['Mikataba', 'Contracts'],
+        escrow: ['Muhtasari wa Escrow', 'Escrow Summary'],
+        earnings: ['Mapato', 'Earnings'],
+        reviews: ['Maoni & Tathmini', 'Reviews'],
+        disputes: ['Migogoro', 'Disputes'],
+        analytics: ['Takwimu', 'Analytics']
+    };
+    const hEl = document.getElementById('pHubTitle');
+    if (hEl && pMeta[tabName]) hEl.textContent = L(pMeta[tabName][0], pMeta[tabName][1]);
 
     document.querySelectorAll('.ct-sidebar .side-menu-link').forEach(btn => btn.classList.remove('active'));
     const activeBtn = document.getElementById('pTab_' + tabName);
-    if(activeBtn) activeBtn.classList.add('active');
+    if (activeBtn) {
+        activeBtn.classList.add('active');
+        const det = activeBtn.closest('details');
+        if (det) det.open = true;
+        try { activeBtn.scrollIntoView({ block: 'nearest' }); } catch (_) {}
+    }
 
     const workspace = document.getElementById('providerWorkspace');
     if(!workspace) return;
 
-    // A.  OVERVIEW TOWER (Exact Match to Your Hub Image)
+    // A. OVERVIEW
     if (tabName === 'dashboard') {
-        // Present the real request/task lists, not the historical illustrative
-        // amounts, calendar appointments, ratings or sample charts.
-        workspace.innerHTML = `<section class="drc-provider-overview"><div class="drc-title"><div><h3>Muhtasari wa huduma</h3><p>Maombi na kazi zako halisi, zikiwa zimepangwa kwa hatua.</p></div><button type="button" onclick="window.skhOpenPersonalRecycle()">Recycle Bin</button></div>
-          <div class="drc-overview-actions"><button type="button" onclick="window.switchProviderDashTab('requests')">Maombi mapya</button><button type="button" onclick="window.switchProviderDashTab('active_tasks')">Kazi zinazoendelea</button><button type="button" onclick="window.switchProviderDashTab('completed')">Kazi zilizokamilika</button><button type="button" onclick="window.switchProviderDashTab('earnings')">Mapato</button></div>
-          <div class="drc-overview-grid"><section><h4>Maombi mapya</h4><div id="hubNewRequestsArea">Inapakia…</div></section><section><h4>Kazi zinazoendelea</h4><div id="hubActiveTasksArea">Inapakia…</div></section></div></section>`;
+        workspace.innerHTML = `<section class="drc-provider-overview"><div class="drc-title"><div><h3>${skh.skhEscape(L('Muhtasari wa huduma', 'Services overview'))}</h3><p>${skh.skhEscape(L('Pokea na kamilisha maombi ya wateja, au tuma maombi ya huduma kwa wataalamu wengine.', 'Receive and complete client requests, or request services from other specialists.'))}</p></div><button type="button" onclick="window.skhOpenPersonalRecycle()">${skh.skhEscape(L('Kikapu cha Muda', 'Recycle Bin'))}</button></div>
+          <div class="drc-overview-actions">
+            <button type="button" onclick="window.switchProviderDashTab('requests')">${skh.skhEscape(L('Maombi Yanayoingia', 'Incoming Requests'))}</button>
+            <button type="button" onclick="window.switchProviderDashTab('my_submitted_requests')">${skh.skhEscape(L('Maombi Niliyotuma', 'My Submitted Requests'))}</button>
+            <button type="button" onclick="window.switchProviderDashTab('offers_received')">${skh.skhEscape(L('Ofa Zilizopokelewa', 'Offers Received'))}</button>
+            <button type="button" onclick="window.switchProviderDashTab('active_tasks')">${skh.skhEscape(L('Kazi Zinazoendelea', 'Active Jobs'))}</button>
+            <button type="button" onclick="window.switchProviderDashTab('completed')">${skh.skhEscape(L('Zilizokamilika', 'Completed'))}</button>
+          </div>
+          <div class="drc-overview-grid"><section><h4>${skh.skhEscape(L('Maombi mapya', 'New requests'))}</h4><div id="hubNewRequestsArea">${skel(2)}</div></section><section><h4>${skh.skhEscape(L('Kazi zinazoendelea', 'Active jobs'))}</h4><div id="hubActiveTasksArea">${skel(2)}</div></section></div></section>`;
         setTimeout(() => { if(window.activeProviderTab!=='dashboard')return; window.loadHubNewRequests(); window.loadHubActiveTasks(); },100);
         return;
     }
 
-    // B. OTHER TABS (Maombi Mapya n.k.)
+    // B. TWO-WAY MARKETPLACE TABS (Provider + Seeker + Notifications)
     if (tabName === 'requests') {
         workspace.innerHTML = `
-            <div style="text-align:left; animation:fadeIn 0.2s ease-out;"> <h3 style="color:var(--primary-dark); margin-top:0; text-transform:uppercase;"> Maombi Mapya ya Huduma</h3> <p style="color:gray; font-size:12px; margin-bottom:20px;">Kagua maombi yote yaliyotumwa na wateja wa karibu kwako sasa hivi [1].</p> <div style="display:flex; flex-direction:column; gap:12px;" id="hubDetailedNewReqArea">Inapakia maombi...</div> </div>`;
-        setTimeout(() => window.loadHubDetailedRequests(), 100);
+            <div style="text-align:left; animation:fadeIn 0.2s ease-out; display:flex; flex-direction:column; gap:14px;">
+              <div class="skh-ws-toolbar">
+                <div class="skh-ws-toolbar-meta">${skh.skhEscape(L('Maombi ya moja kwa moja na maombi ya wazi yaliyokulingana. Tuma ofa yenye bei na muda.', 'Direct and matched open requests. Send an offer with your price and timeline.'))}</div>
+                <button type="button" class="skh-ts-btn" onclick="window.loadHubIncomingTwoWayRequests && window.loadHubIncomingTwoWayRequests()">${skh.skhEscape(L('Onyesha Upya', 'Refresh'))}</button>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:12px;" id="hubDetailedNewReqArea">${skel(3)}</div>
+            </div>`;
+        setTimeout(() => {
+            if (typeof window.loadHubIncomingTwoWayRequests === 'function') window.loadHubIncomingTwoWayRequests();
+            else window.loadHubDetailedRequests();
+        }, 50);
+        return;
+    }
+
+    if (tabName === 'my_submitted_requests') {
+        if (typeof window.loadHubSubmittedRequests === 'function') window.loadHubSubmittedRequests();
+        return;
+    }
+
+    if (tabName === 'offers_received') {
+        if (typeof window.loadHubOffersReceived === 'function') window.loadHubOffersReceived();
+        return;
+    }
+
+    if (tabName === 'notifications') {
+        if (typeof window.loadHubNotifications === 'function') window.loadHubNotifications();
         return;
     }
 
     if (tabName === 'active_tasks') {
         workspace.innerHTML = `
-            <div style="text-align:left; animation:fadeIn 0.2s ease-out;"> <h3 style="color:var(--primary-dark); margin-top:0; text-transform:uppercase;"> Kazi Zinazoendelea (Active Tasks)</h3> <p style="color:gray; font-size:12px; margin-bottom:20px;">Fuatilia maendeleo, fanya mawasiliano na thibitisha kumalizika kwa mikataba.</p> <div style="display:flex; flex-direction:column; gap:12px;" id="hubDetailedActiveArea">Inapakia kazi...</div> </div>`;
-        setTimeout(() => window.loadHubDetailedActiveTasks(), 100);
+            <div style="text-align:left; animation:fadeIn 0.2s ease-out; display:flex; flex-direction:column; gap:14px;">
+              <div class="skh-ws-toolbar">
+                <div class="skh-ws-toolbar-meta">${skh.skhEscape(L('Kazi zote zinazoendelea ulizopewa kama mtoa huduma au ulizoomba kama mteja.', 'All active jobs assigned to you as provider or submitted by you as client.'))}</div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:12px;" id="hubDetailedActiveArea">${skel(3)}</div>
+            </div>`;
+        setTimeout(() => window.loadHubDetailedActiveTasks(), 50);
         return;
     }
 
@@ -93,13 +316,17 @@ window.switchProviderDashTab = function(tabName) {
 };
 
 window.initHubOverviewCharts = function() {
+    const L = (sw, en) => (typeof window.skhL === 'function' ? window.skhL(sw, en) : sw);
+    const isEn = typeof window.skhIsEn === 'function' && window.skhIsEn();
     // 1. Maombi ya Huduma (Line Chart)
     window.safeCreateChart('hubRequestLineChart', {
         type: 'line',
         data: {
-            labels: ['Jumapili', 'Jumatatu', 'Jumanne', 'Jumatano', 'Alhamisi', 'Ijumaa', 'Jumamosi'],
+            labels: isEn
+                ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+                : ['Jumapili', 'Jumatatu', 'Jumanne', 'Jumatano', 'Alhamisi', 'Ijumaa', 'Jumamosi'],
             datasets: [{
-                label: 'Maombi',
+                label: L('Maombi', 'Requests'),
                 data: [12, 18, 11, 25, 20, 38, 22],
                 borderColor: '#1d4ed8',
                 backgroundColor: 'rgba(29, 78, 216, 0.05)',
@@ -120,9 +347,11 @@ window.initHubOverviewCharts = function() {
     window.safeCreateChart('hubEarningsBarChart', {
         type: 'bar',
         data: {
-            labels: ['Wiki 1', 'Wiki 2', 'Wiki 3', 'Wiki 4'],
+            labels: isEn
+                ? ['Week 1', 'Week 2', 'Week 3', 'Week 4']
+                : ['Wiki 1', 'Wiki 2', 'Wiki 3', 'Wiki 4'],
             datasets: [{
-                label: 'Earnings (TZS)',
+                label: L('Mapato (TSh)', 'Earnings (TSh)'),
                 data: [1500000, 2200000, 1300000, 1900000],
                 backgroundColor: '#10b981',
                 borderRadius: 6
@@ -141,28 +370,35 @@ window.initHubOverviewCharts = function() {
 window.loadHubNewRequests = async function () {
     const area = document.getElementById('hubNewRequestsArea');
     if (!area || !skh.currentUser) return;
+    const L = (sw, en) => (typeof window.skhL === 'function' ? window.skhL(sw, en) : sw);
     try {
         const q = skh.query(skh.collection(skh.db, "requests"),
             skh.where("receiverId", "==", skh.currentUser.uid),
             skh.where("status", "==", "pending"));
         const snap = await skh.getDocs(q);
         if (snap.empty) {
-            area.innerHTML = `<div style="background:#f8fafc; border:1px dashed #e2e8f0; padding:16px; border-radius:12px; text-align:center; color:#94a3b8; font-size:12.5px;">Bado hakuna ombi jipya. Ombi la mteja litapofika litaonekana hapa.</div>`;
+            area.innerHTML = typeof window.skhEmptyStateHtml === 'function'
+                ? window.skhEmptyStateHtml({
+                    icon: 'inbox',
+                    title: L('Hakuna ombi jipya bado', 'No new requests yet'),
+                    desc: L('Ombi la mteja likifika litaonekana hapa moja kwa moja.', 'Incoming client requests will appear here automatically.')
+                  })
+                : `<div class="skh-empty-state"><b>${skh.skhEscape(L('Hakuna ombi jipya bado', 'No new requests yet'))}</b></div>`;
             return;
         }
         let html = '';
         snap.forEach(docSnap => {
             const r = docSnap.data();
             const price = parseFloat(r.detail2 || r.price || 0);
-            const task = String(r.itemTitle || r.detail1 || 'Huduma').slice(0, 60);
-            const name = String(r.senderName || 'Mteja');
+            const task = String(r.itemTitle || r.detail1 || L('Huduma', 'Service')).slice(0, 60);
+            const name = String(r.senderName || L('Mteja', 'Client'));
             const sName = name.replace(/'/g, "\\'"), sTask = task.replace(/'/g, "\\'");
             html += `
-                <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px; border-radius:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;"> <div> <b style="font-size:13px; color:#0f172a; display:block;"> ${skh.skhEscape(name)}</b> <small style="color:gray;">${skh.skhEscape(task)}</small> <b style="display:block; color:var(--terracotta); font-size:13px; margin-top:2px;">TZS ${price.toLocaleString()}</b> </div> <div style="display:flex; gap:6px;"> <button onclick="window.acceptHubServiceRequest('${docSnap.id}', '${sName}', '${sTask}', ${price}, '${r.senderId || ''}')" style="padding:6px 12px; background:var(--green); color:white; border:none; border-radius:6px; font-weight:bold; font-size:12.5px; cursor:pointer;">Kubali</button> <button onclick="window.rejectHubServiceRequest('${docSnap.id}')" style="padding:6px 12px; background:#fee2e2; color:#ef4444; border:none; border-radius:6px; font-weight:bold; font-size:12.5px; cursor:pointer;">Kataa</button> </div> </div>`;
+                <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px; border-radius:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;"> <div> <b style="font-size:13px; color:#18352D; display:block;"> ${skh.skhEscape(name)}</b> <small style="color:#5A7069;">${skh.skhEscape(task)}</small> <b style="display:block; color:var(--terracotta); font-size:13px; margin-top:2px;">TSh ${price.toLocaleString()}</b> </div> <div style="display:flex; gap:6px;"> <button type="button" onclick="window.acceptHubServiceRequest('${docSnap.id}', '${sName}', '${sTask}', ${price}, '${r.senderId || ''}')" style="padding:6px 12px; background:var(--green); color:white; border:none; border-radius:8px; font-weight:bold; font-size:12.5px; cursor:pointer;">${skh.skhEscape(L('Kubali', 'Accept'))}</button> <button type="button" onclick="window.rejectHubServiceRequest('${docSnap.id}')" style="padding:6px 12px; background:#fee2e2; color:#B43E3B; border:none; border-radius:8px; font-weight:bold; font-size:12.5px; cursor:pointer;">${skh.skhEscape(L('Kataa', 'Decline'))}</button> </div> </div>`;
         });
         area.innerHTML = html;
     } catch (e) {
-        area.innerHTML = `<div style="color:#b45309; font-size:12.5px; padding:12px; text-align:center;">Imeshindwa kupakia maombi: ${skh.skhEscape(e.message || '')}</div>`;
+        area.innerHTML = `<div style="color:#b45309; font-size:12.5px; padding:12px; text-align:center;">${skh.skhEscape(L('Imeshindwa kupakia maombi', 'Failed to load requests'))}: ${skh.skhEscape(e.message || '')}</div>`;
     }
 };
 
@@ -170,6 +406,7 @@ window.loadHubNewRequests = async function () {
 window.loadHubActiveTasks = async function () {
     const area = document.getElementById('hubActiveTasksArea');
     if (!area || !skh.currentUser) return;
+    const L = (sw, en) => (typeof window.skhL === 'function' ? window.skhL(sw, en) : sw);
     try {
         const q = skh.query(skh.collection(skh.db, "orders"), skh.where("sellerId", "==", skh.currentUser.uid));
         const snap = await skh.getDocs(q);
@@ -181,16 +418,22 @@ window.loadHubActiveTasks = async function () {
             }
         });
         if (active.length === 0) {
-            area.innerHTML = `<div style="background:#f8fafc; border:1px dashed #e2e8f0; padding:16px; border-radius:12px; text-align:center; color:#94a3b8; font-size:12.5px;">Bado huna kazi inayoendelea iliyokubaliwa.</div>`;
+            area.innerHTML = typeof window.skhEmptyStateHtml === 'function'
+                ? window.skhEmptyStateHtml({
+                    icon: 'clock',
+                    title: L('Hakuna kazi inayoendelea', 'No active jobs yet'),
+                    desc: L('Kazi utakazokubali au ofa utakazochagua zitaonekana hapa.', 'Accepted jobs and awarded service offers will appear here.')
+                  })
+                : `<div class="skh-empty-state"><b>${skh.skhEscape(L('Hakuna kazi inayoendelea', 'No active jobs yet'))}</b></div>`;
             return;
         }
         area.innerHTML = active.slice(0, 6).map(t => {
             const progress = 0;
             return `
-                <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px; border-radius:12px; display:flex; flex-direction:column; gap:5px;"> <div style="display:flex; justify-content:space-between;"> <b> ${skh.skhEscape((t.itemTitle || 'Huduma') + '')}</b> <span style="font-size:12px; background:#eef2f6; color:#475569; padding:2px 8px; border-radius:8px; font-weight:bold;">${t.status || 'Accepted'}</span> </div> <small style="color:gray;">Mteja: ${skh.skhEscape(String(t.buyerName || '—'))} | TZS ${Number(t.amount || 0).toLocaleString()}</small> <div style="width:100%; height:6px; background:#e2e8f0; border-radius:3px; overflow:hidden; margin-top:4px;"> <div style="width:${progress}%; height:100%; background:#3b82f6;"></div> </div> </div>`;
+                <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px; border-radius:12px; display:flex; flex-direction:column; gap:5px;"> <div style="display:flex; justify-content:space-between;"> <b> ${skh.skhEscape((t.itemTitle || L('Huduma', 'Service')) + '')}</b> <span style="font-size:12px; background:#EAF8F2; color:#17604E; padding:2px 8px; border-radius:8px; font-weight:bold;">${skh.skhEscape(t.status || L('Imekubaliwa', 'Accepted'))}</span> </div> <small style="color:#5A7069;">${skh.skhEscape(L('Mteja', 'Client'))}: ${skh.skhEscape(String(t.buyerName || '—'))} · TSh ${Number(t.amount || 0).toLocaleString()}</small> <div style="width:100%; height:6px; background:#e2e8f0; border-radius:3px; overflow:hidden; margin-top:4px;"> <div style="width:${progress}%; height:100%; background:#18A982;"></div> </div> </div>`;
         }).join('');
     } catch (e) {
-        area.innerHTML = `<div style="color:#b45309; font-size:12.5px; padding:12px; text-align:center;">Imeshindwa kupakia kazi: ${skh.skhEscape(e.message || '')}</div>`;
+        area.innerHTML = `<div style="color:#b45309; font-size:12.5px; padding:12px; text-align:center;">${skh.skhEscape(L('Imeshindwa kupakia kazi', 'Failed to load active jobs'))}: ${skh.skhEscape(e.message || '')}</div>`;
     }
 };
 
@@ -198,42 +441,53 @@ window.updateHubCategories = function() {
     const groupVal = document.getElementById('servGroupType').value;
     const catSelect = document.getElementById('servHubCategory');
     const subSelect = document.getElementById('servHubSubCategory');
-    
-    document.getElementById('hubServiceFiltersBox').style.display = 'none';
-    subSelect.innerHTML = `<option value="">-- Chagua Aina Ndogo --</option>`;
-    
+    const isEn = (window.SokoHaiLMS && window.SokoHaiLMS.lang === 'en');
+    const taxL = (v) => (window.skhTaxLabel ? window.skhTaxLabel(v) : v);
+    const esc = (v) => String(v || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    const fBox = document.getElementById('hubServiceFiltersBox');
+    if (fBox) fBox.style.display = 'none';
+    subSelect.innerHTML = `<option value="">${isEn ? '-- Choose Subcategory --' : '-- Chagua Aina Ndogo --'}</option>`;
+
     if(!groupVal || !skh.serviceDataMap[groupVal]) {
-        catSelect.innerHTML = `<option value="">-- Chagua Kategoria --</option>`;
+        catSelect.innerHTML = `<option value="">${isEn ? '-- Choose Category --' : '-- Chagua Kategoria --'}</option>`;
         return;
     }
-    
+
     const categories = Object.keys(skh.serviceDataMap[groupVal]);
-    catSelect.innerHTML = `<option value="">-- Chagua Kategoria --</option>` + 
-                          categories.map(c => `<option value="${c}">${c}</option>`).join('');
+    catSelect.innerHTML = `<option value="">${isEn ? '-- Choose Category --' : '-- Chagua Kategoria --'}</option>` +
+                          categories.map(c => `<option value="${esc(c)}">${esc(taxL(c))}</option>`).join('');
 };
 
 window.updateHubSubcategories = function() {
     const groupVal = document.getElementById('servGroupType').value;
     const catVal = document.getElementById('servHubCategory').value;
     const subSelect = document.getElementById('servHubSubCategory');
-    
-    document.getElementById('hubServiceFiltersBox').style.display = 'none';
-    
+    const isEn = (window.SokoHaiLMS && window.SokoHaiLMS.lang === 'en');
+    const taxL = (v) => (window.skhTaxLabel ? window.skhTaxLabel(v) : v);
+    const esc = (v) => String(v || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    const fBox = document.getElementById('hubServiceFiltersBox');
+    if (fBox) fBox.style.display = 'none';
+
     if(!groupVal || !catVal || !skh.serviceDataMap[groupVal] || !skh.serviceDataMap[groupVal][catVal]) {
-        subSelect.innerHTML = `<option value="">-- Chagua Aina Ndogo --</option>`;
+        subSelect.innerHTML = `<option value="">${isEn ? '-- Choose Subcategory --' : '-- Chagua Aina Ndogo --'}</option>`;
         return;
     }
-    
+
     const subcats = Object.keys(skh.serviceDataMap[groupVal][catVal]);
-    subSelect.innerHTML = `<option value="">-- Chagua Aina Ndogo --</option>` + 
-                          subcats.map(s => `<option value="${s}">${s}</option>`).join('');
+    subSelect.innerHTML = `<option value="">${isEn ? '-- Choose Subcategory --' : '-- Chagua Aina Ndogo --'}</option>` +
+                          subcats.map(s => `<option value="${esc(s)}">${esc(taxL(s))}</option>`).join('');
 };
 
 window.generateHubServiceFilters = function() {
     const groupVal = document.getElementById('servGroupType').value;
     const catVal = document.getElementById('servHubCategory').value;
     const subVal = document.getElementById('servHubSubCategory').value;
-    
+    const isEn = (window.SokoHaiLMS && window.SokoHaiLMS.lang === 'en');
+    const taxL = (v) => (window.skhTaxLabel ? window.skhTaxLabel(v) : v);
+    const esc = (v) => String(v || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
     const filterContainer = document.getElementById('hubServiceFiltersBox');
     const filtersArea = document.getElementById('hubServiceFiltersArea');
 
@@ -245,12 +499,42 @@ window.generateHubServiceFilters = function() {
     const data = skh.serviceDataMap[groupVal][catVal][subVal];
 
     if(data.filters && data.filters.length > 0) {
+        const hintChips = function(filterName) {
+            const f = String(filterName || '').toLowerCase();
+            if (/urgency/.test(f)) return isEn ? ['Emergency (Today)', 'Within 24h', 'Flexible'] : ['Dharura (Leo)', 'Ndani ya saa 24', 'Muda wowote'];
+            if (/frequency/.test(f)) return isEn ? ['One-time', 'Daily', 'Weekly', 'Monthly'] : ['Mara moja', 'Kila siku', 'Kila wiki', 'Kila mwezi'];
+            if (/gender/.test(f)) return isEn ? ['Women', 'Men', 'Unisex', 'Kids'] : ['Wanawake', 'Wanaume', 'Wote', 'Watoto'];
+            if (/materials (included|provided)|supplies included|equipment provided|tools provided|products provided/.test(f)) return isEn ? ['Included', 'Client provides', 'Negotiable'] : ['Vimejumuishwa', 'Mteja anatoa', 'Maelewano'];
+            if (/location.*home|salon/.test(f)) return isEn ? ['At client home', 'At salon / shop', 'Both'] : ['Nyumbani kwa mteja', 'Saluni / dukani', 'Zote mbili'];
+            if (/warranty/.test(f)) return isEn ? ['30 days', '3 months', '6 months', '1 year'] : ['Siku 30', 'Miezi 3', 'Miezi 6', 'Mwaka 1'];
+            if (/interior\/exterior|indoor\/outdoor/.test(f)) return isEn ? ['Indoor', 'Outdoor', 'Both'] : ['Ndani', 'Nje', 'Zote mbili'];
+            if (/language/.test(f)) return isEn ? ['Swahili', 'English', 'Swahili & English'] : ['Kiswahili', 'Kiingereza', 'Kiswahili na Kiingereza'];
+            if (/insurance/.test(f)) return isEn ? ['NHIF', 'Private Insurance', 'Cash / Mobile'] : ['NHIF', 'Bima Binafsi', 'Taslimu / Simu'];
+            if (/delivery|pickup/.test(f)) return isEn ? ['Pickup & delivery', 'Drop-off only', 'On-site'] : ['Kuchukua na kuleta', 'Kuleta tu', 'Mahali husika'];
+            if (/platform/.test(f)) return ['Instagram', 'TikTok', 'Facebook', 'WhatsApp', 'Google', 'YouTube'];
+            if (/phase/.test(f)) return isEn ? ['Single Phase', 'Three Phase'] : ['Single Phase', 'Three Phase'];
+            if (/shift/.test(f)) return isEn ? ['Day shift', 'Night shift', '24/7'] : ['Mchana', 'Usiku', 'Saa 24/7'];
+            return [];
+        };
         let inputsHtml = '';
-        data.filters.forEach(f => {
+        data.filters.forEach((f, idx) => {
+            const label = taxL(f);
+            const chips = hintChips(f);
+            const chipsHtml = chips.length ? `<div class="skh-svc-chips" style="display:flex;flex-wrap:wrap;gap:5px;margin-top:5px;">${chips.map(ch => `<button type="button" class="skh-qs-chip" data-svc-chip="${idx}" data-svc-val="${esc(ch)}">${esc(ch)}</button>`).join('')}</div>` : '';
+            const ph = isEn ? `Enter ${label}...` : `Jaza ${label}...`;
             inputsHtml += `
-            <div style="margin-top:10px;"> <label style="font-size:13px; font-weight:bold; color:gray; display:block; margin-bottom:3px;">${f} *</label> <input type="text" class="hub-service-filter-input" data-filter="${f}" placeholder="Jaza ${f}..." style="width:100%; padding:10px; border-radius:8px; border:1px solid #cbd5e1; outline:none; background:white;" required> </div>`;
+            <div style="margin-top:10px;"> <label style="font-size:12.5px; font-weight:700; color:#334155; display:block; margin-bottom:3px;">${esc(label)} *</label> <input type="text" class="hub-service-filter-input" data-filter="${esc(f)}" data-svc-idx="${idx}" placeholder="${esc(ph)}" style="width:100%; padding:10px; border-radius:8px; border:1px solid #cbd5e1; outline:none; background:white; box-sizing:border-box;" required>${chipsHtml} </div>`;
         });
         filtersArea.innerHTML = inputsHtml;
+        if (typeof filtersArea.querySelectorAll === 'function') {
+            filtersArea.querySelectorAll('[data-svc-chip]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const inp = filtersArea.querySelector(`.hub-service-filter-input[data-svc-idx="${btn.dataset.svcChip}"]`);
+                    if (inp) { inp.value = btn.dataset.svcVal || ''; inp.dispatchEvent(new Event('input', { bubbles: true })); }
+                    btn.parentElement.querySelectorAll('.skh-qs-chip').forEach(b => b.classList.toggle('is-on', b === btn));
+                });
+            });
+        }
         filterContainer.style.display = 'block';
     } else {
         filterContainer.style.display = 'none';
@@ -473,7 +757,7 @@ window.submitSokohaiService = async function(event) {
             return;
         }
 
-        const docId = await skh.saveData('services', {
+        const svcPayload = {
             title: title,
             price: price,
             groupType: grp,
@@ -492,7 +776,14 @@ window.submitSokohaiService = async function(event) {
             // [NEGO LOCK §21/§22] Provider Settings — kweli iliyo kwenye doc la huduma.
             negotiationAllowed: (function(){ var el = document.getElementById('servNegoAllowed'); return el ? !!el.checked : true; })(),
             createdAt: new Date().toISOString()
-        });
+        };
+        if (window.SKHAdminHierarchy && typeof window.SKHAdminHierarchy.buildServiceIndexFields === 'function') {
+            const sIdx = window.SKHAdminHierarchy.buildServiceIndexFields(svcPayload);
+            svcPayload.activeRegions = sIdx.activeRegions;
+            svcPayload.serviceKey = sIdx.serviceKey;
+            if (!svcPayload.availabilityStatus) svcPayload.availabilityStatus = sIdx.availabilityStatus;
+        }
+        const docId = await skh.saveData('services', svcPayload);
 
         if (docId) {
             SERVICE_EDIT.lastOkAt = Date.now();

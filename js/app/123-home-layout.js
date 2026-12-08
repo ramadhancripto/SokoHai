@@ -61,7 +61,7 @@ window.skhEscrowInfo = function () {
     el.className = 'lv-modal'; el.hidden = false; el.style.display = '';
     const steps = [['Weka oda', 'Chagua bidhaa na uweke oda.'], ['Malipo salama', 'Unalipa kupitia SokoPay; pesa zinashikiliwa kwenye Escrow.'], ['Tuma mzigo', 'Muuzaji anatuma bidhaa.'], ['Pokea na kagua', 'Unapokea na kukagua bidhaa.'], ['Malipo kwa muuzaji', 'Ukithibitisha, muuzaji analipwa.']];
     el.innerHTML = `<div class="lv-modal-card" role="dialog" aria-modal="true"><button class="lv-modal-x" onclick="skhLvModalClose()" aria-label="Funga">${ico('x', 16)}</button>
-        <div class="lv-mav">${ico('shield-check', 26)}</div><h3>Malipo Salama kupitia Escrow</h3><p class="lv-muted">Malipo yako yanalindwa hadi upokee na kukagua mzigo wako.</p>
+        <div class="lv-mav">${ico('shield-check', 26)}</div><h3>${window.skhL ? window.skhL('Malipo Salama kupitia Escrow', 'Secure Payment via Escrow') : 'Malipo Salama kupitia Escrow'}</h3><p class="lv-muted">${window.skhL ? window.skhL('Malipo yako yanalindwa hadi upokee na kukagua mzigo wako.', 'Your payment stays protected until you receive and inspect your order.') : 'Malipo yako yanalindwa hadi upokee na kukagua mzigo wako.'}</p>
         <ol class="shc-info">${steps.map((s, i) => `<li><b>${i + 1}. ${s[0]}</b><span>${s[1]}</span></li>`).join('')}</ol>
         <button class="lv-btn" onclick="skhLvModalClose(); window.openBuyerOrdersModal && openBuyerOrdersModal()">Oda zangu</button></div>`;
     el.onclick = (e) => { if (e.target === el) el.hidden = true; };
@@ -140,7 +140,7 @@ function buildPromos() {
     const s = section('skhHomePromos', '', null); if (!s) return;
     s.classList.add('shx-promos'); s.querySelector('.shx-h').remove();
     s.querySelector('.shx-body').innerHTML = `<div class="shm-row">
-        <button class="shm shm-g" onclick="skhEscrowInfo()"><span class="shm-ic">${ico('shield-check', 30)}</span><span><b>Malipo Salama</b><small>kupitia Escrow</small></span><em>Jifunze Zaidi ${ico('arrow-right', 13)}</em></button>
+        <button class="shm shm-g" onclick="skhEscrowInfo()"><span class="shm-ic">${ico('shield-check', 30)}</span><span><b data-skh-sw="Malipo Salama" data-skh-en="Secure Payment">Malipo Salama</b><small data-skh-sw="kupitia Escrow" data-skh-en="via Escrow">kupitia Escrow</small></span><em><span data-skh-sw="Jifunze Zaidi" data-skh-en="Learn more">Jifunze Zaidi</span> ${ico('arrow-right', 13)}</em></button>
         <button class="shm shm-b" onclick="window.openTrackingTokenLookup ? openTrackingTokenLookup() : updateApp('delivery')"><span class="shm-ic">${ico('truck', 30)}</span><span><b>Ufuatiliaji wa Usafirishaji</b><small>Mzigo wako salama</small></span><em>Tazama Hapa ${ico('arrow-right', 13)}</em></button>
         <button class="shm shm-y" onclick="window.showForm ? showForm('agentForm') : null"><span class="shm-ic">${ico('handshake', 30)}</span><span><b>Mawakala wa SokoHai</b><small>Huduma karibu nawe</small></span><em>Jiunge Sasa ${ico('arrow-right', 13)}</em></button></div>`;
     s.hidden = false;

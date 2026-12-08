@@ -65,21 +65,26 @@ console.log('[61-full-repair] loading — P0-P4 stabilization...');
     if (typeof window.doLogout === 'function' && !window.doLogout._patched61) {
       const orig = window.doLogout;
       window.doLogout = async function patchedLogout() {
-        try {
-          // Wipe all session caches BEFORE logout
-          if (typeof window.skhIdentityRestore === 'function') window.skhIdentityRestore();
-          try { localStorage.removeItem('skh_assist_session'); } catch(e){}
-          try { sessionStorage.removeItem('skh_assist_session'); } catch(e){}
-          try { localStorage.removeItem('sokohai_cart'); } catch(e){}
-          skh.cachedItems = [];
-          skh.myCart = [];
-          skh.currentOpenProduct = null;
-          if (window.skhCancelAllListeners) window.skhCancelAllListeners();
-          if (skh.notifUnsubscribe) { try { skh.notifUnsubscribe(); } catch(e){} skh.notifUnsubscribe = null; }
-          if (skh.chatUnsubscribe) { try { skh.chatUnsubscribe(); } catch(e){} skh.chatUnsubscribe = null; }
-          if (window.activeProductUnsubscribe) { try { window.activeProductUnsubscribe(); } catch(e){} window.activeProductUnsubscribe = null; }
-        } catch (e) {}
-        return orig.apply(this, arguments);
+        const res = await orig.apply(this, arguments);
+        // Only wipe local session caches if sign-out actually happened (not when user clicked Ghairi/Cancel).
+        if (!skh.auth || !skh.auth.currentUser) {
+          try {
+            if (typeof window.skhIdentityRestore === 'function') window.skhIdentityRestore();
+            try { localStorage.removeItem('skh_assist_session'); } catch(e){}
+            try { sessionStorage.removeItem('skh_assist_session'); } catch(e){}
+            try { localStorage.removeItem('sokohai_cart'); } catch(e){}
+            skh.cachedItems = [];
+            skh.myCart = [];
+            skh.currentOpenProduct = null;
+            skh.currentUser = null;
+            skh.currentUserData = null;
+            if (window.skhCancelAllListeners) window.skhCancelAllListeners();
+            if (skh.notifUnsubscribe) { try { skh.notifUnsubscribe(); } catch(e){} skh.notifUnsubscribe = null; }
+            if (skh.chatUnsubscribe) { try { skh.chatUnsubscribe(); } catch(e){} skh.chatUnsubscribe = null; }
+            if (window.activeProductUnsubscribe) { try { window.activeProductUnsubscribe(); } catch(e){} window.activeProductUnsubscribe = null; }
+          } catch (e) {}
+        }
+        return res;
       };
       window.doLogout._patched61 = true;
       console.log('[61] doLogout patched — stale state wipe');

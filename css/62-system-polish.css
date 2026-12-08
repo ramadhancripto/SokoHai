@@ -80,7 +80,7 @@ body:has(#navTabHome.active) .shh { display: block; }
 .shh-qi { width: 36px; height: 36px; border-radius: 11px; background: #EAF7F2; color: var(--skh-green-dark); display: grid; place-items: center; }
 .shh-qi svg { width: 19px; height: 19px; }
 .shh-quick b { font: 800 12px/1.2 Inter, system-ui, sans-serif; }
-.shh-quick small { display: none; font: 500 11px/1.3 Inter, system-ui, sans-serif; color: #66787F; }
+.shh-quick small { display: none; font: 500 11px/1.3 Inter, system-ui, sans-serif; color: #4E5E65; }
 
 @media (max-width: 380px) {
     .shh-banner { grid-template-columns: minmax(0, 1fr) 30%; }
@@ -164,3 +164,9 @@ img[src*="category-icons/"] { object-fit: contain !important; background: transp
 .cps-card-img img[src*="category-icons/"] { width: auto !important; height: 100% !important; max-width: 100%; padding: 6px; box-sizing: border-box; }
 .skh-cat-photo img[src*="category-icons/"] { width: auto !important; height: 100% !important; max-height: 118px; padding: 6px; box-sizing: border-box; }
 .cps-chip-img[src*="category-icons/"] { border-radius: 50%; background: #fff; }
+
+/* [PART 17 WCAG 2.1 AA] Ensure category & wholesale pill badges meet >=4.5:1 contrast (#fff on #0d6e52 = 6.16:1) */
+html body .skh-oc.skh-oc.skh-oc.skh-oc > .feed-img-box.skh-img > .skh-badge--category.skh-badge,
+html body .skh-oc.skh-oc.skh-oc.skh-oc .skh-badge--category.skh-badge,
+html body .skh-oc.skh-oc.skh-oc.skh-oc > .feed-img-box.skh-img > .skh-badge--wholesale.skh-badge,
+html body .skh-oc.skh-oc.skh-oc.skh-oc .skh-badge--wholesale.skh-badge { background: #0d6e52 !important; background-color: #0d6e52 !important; color: #ffffff !important; }

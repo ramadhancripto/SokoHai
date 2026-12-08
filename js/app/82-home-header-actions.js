@@ -62,12 +62,12 @@
           +     '<button type="button" class="skh-kazi-item" onclick="window.skhKaziGo(\'cart\')">'
           +       '<span class="skh-kazi-ico">' + ico(ICONS.cart) + '</span>'
           +       '<span class="skh-kazi-txt"><b>Cart</b><small>Vitu ulivyoweka kwenye kikapu</small></span>'
-          +       '<span class="badge skh-kazi-badge" id="skhCartCount" style="display:none;">0</span>'
+          +       '<span class="badge skh-kazi-badge" id="skhKaziCartCount" data-skh-count="cart" style="display:none;">0</span>'
           +       '<span class="skh-kazi-chev">›</span></button>'
           +     '<button type="button" class="skh-kazi-item" onclick="window.skhKaziGo(\'notif\')">'
           +       '<span class="skh-kazi-ico">' + ico(ICONS.bell) + '</span>'
           +       '<span class="skh-kazi-txt"><b>Taarifa</b><small>Notifications zako</small></span>'
-          +       '<span class="badge skh-kazi-badge" id="skhNotifCount" style="display:none;">0</span>'
+          +       '<span class="badge skh-kazi-badge" id="skhKaziNotifCount" data-skh-count="notif" style="display:none;">0</span>'
           +       '<span class="skh-kazi-chev">›</span></button>'
           +   '</div>'
           + '</div>';
@@ -91,8 +91,8 @@
             if (legacyNotif && legacyNotif.style.display !== 'none') notif = +legacyNotif.textContent || 0;
         } catch (e) {}
 
-        [['skhCartCount', cart], ['skhNotifCount', notif]].forEach(function (pair) {
-            var els = document.querySelectorAll('[id="' + pair[0] + '"]');
+        [['#skhCartCount, [data-skh-count="cart"]', cart], ['#skhNotifCount, [data-skh-count="notif"]', notif]].forEach(function (pair) {
+            var els = document.querySelectorAll(pair[0]);
             Array.prototype.forEach.call(els, function (el) {
                 var n = pair[1];
                 el.textContent = n > 99 ? '99+' : String(n);

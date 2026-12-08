@@ -48,14 +48,14 @@ for (const definitions of Object.values(data.PRODUCT_TYPE_DEFINITIONS)) for (con
     process.stdout.write(JSON.stringify([t,a,o,f,fe,r,c.size]));`], { cwd: new URL('..', import.meta.url), env: { ...process.env, SKH_TAXONOMY_SKIP_OWNER_BRANCHES: '1' } }).toString());
   assert.deepEqual(base, [720, 1122, 387, 681, 209, 112, 19]);
 }
-// Post-merge snapshot (owner source 2026-11-06): only product types, attributes and
-// (empty-variant) branches grow; options, filters, features and compliance are unchanged.
-assert.equal(typeOccurrences, 5418);
-assert.equal(attrOccurrences, 2917);
-assert.equal(optionValueOccurrences, 387);
-assert.equal(filterOccurrences, 681);
-assert.equal(featureOccurrences, 209);
-assert.equal(ruleCount, 576);
+// Post-merge snapshot (2026-12-07 full enrichment + owner source 2026-11-06):
+// Previous snapshot (2026-11-06): 5418 / 2917 / 387 / 681 / 209 / 576 / 19.
+assert.equal(typeOccurrences, 7954);
+assert.equal(attrOccurrences, 11350);
+assert.equal(optionValueOccurrences, 12614);
+assert.equal(filterOccurrences, 4761);
+assert.equal(featureOccurrences, 6302);
+assert.equal(ruleCount, 899);
 assert.equal(compliance.size, 19);
 assert.equal(data.PROFILE_LIBRARY.commerce.includes('Unit'), true);
 assert.ok(taxonomy.getUnitDefinitions().groups.weight);
@@ -80,15 +80,15 @@ const semanticAudit = taxonomy.auditCanonicalProductTaxonomy();
 assert.equal(semanticAudit.errors.length, 0);
 assert.equal(semanticAudit.duplicateIds.length, 0);
 assert.equal(semanticAudit.orphanEntities.length, 0);
-assert.ok(semanticAudit.missingBranches.some(item => item.categoryId === 'CAT-16' && item.reason === 'CAT-16 SPECIFICATION REQUIRED'));
-assert.equal(semanticAudit.semanticComplete, false);
+// [2026-12-07] CAT-16 (Usafiri & Logistics) now carries 14 active product branches.
+assert.ok(data.PRODUCT_SUBCATEGORIES['CAT-16'].length >= 14);
+assert.equal(semanticAudit.missingBranches.length, 0);
 const specificationArtifact = fs.readFileSync(new URL('../docs/PRODUCT-TAXONOMY-SPECIFICATION.md', import.meta.url), 'utf8');
 assert.ok(specificationArtifact.includes('# SokoHai Product Taxonomy Specification'));
 for (const id of ['CAT-01','CAT-02','CAT-03','CAT-04','CAT-05','CAT-06','CAT-16','CAT-19','CAT-39','CAT-40','CAT-41','CAT-42','CAT-43','CAT-44']) assert.ok(specificationArtifact.includes(`## ${id} `));
-assert.ok(specificationArtifact.includes('CAT-16 Product branch specification = UNSPECIFIED'));
 assert.ok(specificationArtifact.includes('CAT-19 = Product + Service'));
 const reconciliation = taxonomy.reconcileProductSpecification();
-assert.ok(reconciliation.rows.some(row => row.categoryId === 'CAT-16' && row.classification === 'GENUINELY_UNSPECIFIED'));
+assert.ok(reconciliation.rows.some(row => row.categoryId === 'CAT-16' && row.classification === 'SPECIFIED_AND_IMPLEMENTED'));
 // [2026-11-06] Filled from the owner source (01.6 Samaki & Seafood) — previously SPECIFIED_BUT_INCOMPLETE.
 assert.ok(reconciliation.rows.some(row => row.categoryId === 'CAT-01' && row.branch === 'Samaki & Seafood' && row.classification === 'SPECIFIED_AND_IMPLEMENTED'));
 assert.equal(data.PRODUCT_TYPE_DEFINITIONS['CAT-01']['Samaki & Seafood'].definitionState, 'OWNER_SOURCE_BRANCH');

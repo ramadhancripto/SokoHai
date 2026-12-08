@@ -26,6 +26,7 @@ async function routingEvent(myDb, rideId, event, actorId, extra) {
     try {
         await myDb.collection('delivery_events').add(Object.assign({
             deliveryId: rideId,
+            rideId: rideId,
             event: event,
             actorId: actorId || 'system',
             timestamp: nowIso()

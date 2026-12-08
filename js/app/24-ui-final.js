@@ -656,13 +656,14 @@ setTimeout(()=>window.scanAndFixSokoHaiUI?.(),1200);
         const ico = el.querySelector('svg, img, .skh-ico');
         if(ico){
           let hit=false;
-          el.childNodes.forEach(n=>{ if(n.nodeType===3 && n.nodeValue.trim()){ n.nodeValue=' '+txt; hit=true; } });
-          if(!hit) el.appendChild(document.createTextNode(' '+txt));
+          const spaced=' '+txt;
+          el.childNodes.forEach(n=>{ if(n.nodeType===3 && n.nodeValue.trim()){ if(n.nodeValue!==spaced) n.nodeValue=spaced; hit=true; } });
+          if(!hit) el.appendChild(document.createTextNode(spaced));
         } else {
-          el.textContent = txt;
+          if(el.textContent !== txt) el.textContent = txt;
         }
       });
-      root.querySelectorAll('[data-i18n-placeholder]').forEach(el => { const key=el.getAttribute('data-i18n-placeholder'); if(key) el.setAttribute('placeholder', this.t(key)); });
+      root.querySelectorAll('[data-i18n-placeholder]').forEach(el => { const key=el.getAttribute('data-i18n-placeholder'); if(key){ const pv=this.t(key); if(el.getAttribute('placeholder')!==pv) el.setAttribute('placeholder', pv); } });
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
         acceptNode(node){
           const p=node.parentElement;

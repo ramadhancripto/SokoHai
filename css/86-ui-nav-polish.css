@@ -1,0 +1,591 @@
+/* ============================================================================
+ * css/86-ui-nav-polish.css
+ * ----------------------------------------------------------------------------
+ * [NAV & UI POLISH 2026-12-07] Unified Design Tokens, Cross-Dashboard Shell
+ * Consistency (Seller · Provider · Driver), Single-Language Cleanliness,
+ * Role Switcher, Live Badge Pills, Shimmer Skeletons & Empty States.
+ *
+ * Strictly preserves:
+ *  - white-first emerald aesthetic (zero dark sidebars, no #0F172A tokens)
+ *  - 8-section Seller Dashboard layout & test contracts
+ *  - desktop layout rules inside css/61-desktop-layout.css
+ * ============================================================================ */
+
+:root {
+  --skh-ui-primary: #18A982;
+  --skh-ui-primary-hover: #149370;
+  --skh-ui-primary-dark: #17604E;
+  --skh-ui-primary-soft: #EAF8F2;
+  --skh-ui-primary-soft-hover: #DBF2E8;
+  --skh-ui-primary-border: #C4E5D7;
+  --skh-ui-surface: #FFFFFF;
+  --skh-ui-bg: #F6FAF8;
+  --skh-ui-border: #E1ECE8;
+  --skh-ui-border-strong: #CBDCD6;
+  --skh-ui-text: #18352D;
+  --skh-ui-text-secondary: #3D564E;
+  --skh-ui-muted: #5A7069;
+  --skh-ui-danger: #B43E3B;
+  --skh-ui-danger-soft: #FEF2F2;
+  --skh-ui-danger-border: #FECACA;
+  --skh-ui-radius-sm: 8px;
+  --skh-ui-radius-md: 11px;
+  --skh-ui-radius-lg: 15px;
+  --skh-ui-shadow-xs: 0 1px 2px rgba(23, 96, 78, 0.05);
+  --skh-ui-shadow-sm: 0 4px 12px rgba(23, 96, 78, 0.07);
+}
+
+/* ---------- 1. Seller Dashboard Sidebar — Uniform Title Case & Breathing Room ---------- */
+#bosSidebar .bos-nav-group-num {
+  /* Keep in DOM for screen-reader/contract compatibility, hide visually to eliminate redundant number+icon clutter */
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+#bosSidebar .bos-nav-group-btn,
+#bosSidebar .bos-nav-direct-btn {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  color: var(--skh-ui-text) !important;
+  min-height: 42px;
+  padding: 9px 12px !important;
+  border-radius: var(--skh-ui-radius-md) !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  background: transparent;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+
+#bosSidebar .bos-nav-group-title-text,
+#bosSidebar .bos-nav-direct-btn .bos-nav-text b {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.25;
+  color: inherit !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#bosSidebar .bos-nav-group-btn:hover,
+#bosSidebar .bos-nav-direct-btn:hover,
+#bosSidebar .bos-nav-item:hover {
+  background: #F2FAF6 !important;
+  color: var(--skh-ui-primary-dark) !important;
+}
+
+#bosSidebar .bos-nav-item.active,
+#bosSidebar .bos-nav-item.is-active,
+#bosSidebar .bos-nav-direct-btn.active,
+#bosSidebar .bos-nav-direct-btn.is-active {
+  background: var(--skh-ui-primary-soft) !important;
+  border-color: var(--skh-ui-primary-border) !important;
+  color: var(--skh-ui-primary-dark) !important;
+  box-shadow: inset 3px 0 0 var(--skh-ui-primary);
+}
+
+#bosSidebar .bos-nav-ico,
+#bosSidebar .bos-nav-group-ico {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--skh-ui-muted);
+  flex-shrink: 0;
+}
+
+#bosSidebar .bos-nav-item.active .bos-nav-ico,
+#bosSidebar .bos-nav-item.is-active .bos-nav-ico,
+#bosSidebar .bos-nav-group:not(.is-collapsed) > .bos-nav-group-btn .bos-nav-group-ico {
+  color: var(--skh-ui-primary-dark);
+}
+
+#bosSidebar .bos-nav-chevron {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--skh-ui-muted);
+  transition: transform .18s ease;
+  flex-shrink: 0;
+}
+
+#bosSidebar .bos-nav-group:not(.is-collapsed) > .bos-nav-group-btn .bos-nav-chevron {
+  transform: rotate(90deg);
+  color: var(--skh-ui-primary-dark);
+}
+
+#bosSidebar .bos-nav-group-items {
+  padding-left: 10px;
+  margin-top: 2px;
+}
+
+#bosSidebar .bos-nav-group-items .bos-nav-item {
+  min-height: 38px;
+  font-size: 13px !important;
+  padding: 7px 11px !important;
+}
+
+#bosSidebar .bos-nav-group {
+  margin-bottom: 3px !important;
+}
+
+/* ---------- 2. Seller Header — Clear Primary vs Secondary CTA Hierarchy ---------- */
+#bosTopAction_pos {
+  background: var(--skh-ui-primary) !important;
+  color: #ffffff !important;
+  border: 1px solid var(--skh-ui-primary) !important;
+  border-radius: var(--skh-ui-radius-md) !important;
+  min-height: 38px;
+  padding: 8px 14px !important;
+  font-weight: 800 !important;
+  font-size: 12.5px !important;
+  box-shadow: var(--skh-ui-shadow-xs);
+  transition: background .15s ease, transform .12s ease;
+}
+#bosTopAction_pos:hover {
+  background: var(--skh-ui-primary-hover) !important;
+  border-color: var(--skh-ui-primary-hover) !important;
+}
+
+#bosTopAction_add_product {
+  background: var(--skh-ui-primary-soft) !important;
+  color: var(--skh-ui-primary-dark) !important;
+  border: 1px solid var(--skh-ui-primary-border) !important;
+  border-radius: var(--skh-ui-radius-md) !important;
+  min-height: 38px;
+  padding: 8px 14px !important;
+  font-weight: 800 !important;
+  font-size: 12.5px !important;
+  box-shadow: none !important;
+  transition: background .15s ease, border-color .15s ease, transform .12s ease;
+}
+#bosTopAction_add_product:hover {
+  background: var(--skh-ui-primary-soft-hover) !important;
+  border-color: var(--skh-ui-primary) !important;
+}
+#bosTopAction_add_product svg {
+  stroke: var(--skh-ui-primary-dark) !important;
+  color: var(--skh-ui-primary-dark) !important;
+}
+
+/* Calm, non-danger "Back to Market" exit button in Seller sidebar */
+#bosSidebar .bos-nav-exit {
+  background: var(--skh-ui-bg) !important;
+  color: var(--skh-ui-text-secondary) !important;
+  border: 1px solid var(--skh-ui-border-strong) !important;
+  border-radius: var(--skh-ui-radius-md) !important;
+  justify-content: center !important;
+  min-height: 40px;
+  font-weight: 800 !important;
+  font-size: 13px !important;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+#bosSidebar .bos-nav-exit:hover {
+  background: var(--skh-ui-primary-soft) !important;
+  border-color: var(--skh-ui-primary-border) !important;
+  color: var(--skh-ui-primary-dark) !important;
+}
+#bosSidebar .bos-nav-exit .bos-nav-ico,
+#bosSidebar .bos-nav-exit svg,
+#bosSidebar .bos-nav-exit .bos-nav-text b {
+  color: inherit !important;
+}
+
+/* ---------- 3. Unified Sidebar Links with Icons (Provider & Driver Hubs) ---------- */
+.skh-fixed-sidebar .ct-sidebar-menu-btn {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-height: 40px;
+  padding: 8px 11px !important;
+  border-radius: var(--skh-ui-radius-md) !important;
+  font-size: 13.2px !important;
+  font-weight: 700 !important;
+  color: var(--skh-ui-text) !important;
+  border: 1px solid transparent !important;
+  background: transparent;
+  width: 100%;
+  text-align: left;
+  box-sizing: border-box;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+
+.skh-fixed-sidebar .ct-sidebar-menu-btn:hover {
+  background: #F2FAF6 !important;
+  color: var(--skh-ui-primary-dark) !important;
+}
+
+.skh-fixed-sidebar .ct-sidebar-menu-btn.active {
+  background: var(--skh-ui-primary-soft) !important;
+  border-color: var(--skh-ui-primary-border) !important;
+  color: var(--skh-ui-primary-dark) !important;
+  box-shadow: inset 3px 0 0 var(--skh-ui-primary);
+}
+
+.skh-sb-ico {
+  width: 17px;
+  height: 17px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--skh-ui-muted);
+  flex-shrink: 0;
+}
+.skh-fixed-sidebar .ct-sidebar-menu-btn.active .skh-sb-ico {
+  color: var(--skh-ui-primary-dark);
+}
+.skh-sb-lbl {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.skh-fixed-sidebar .skh-sb-foot .ct-sidebar-menu-btn {
+  justify-content: center !important;
+  text-align: center !important;
+}
+.skh-sb-btn-pay {
+  background: var(--skh-ui-primary-soft) !important;
+  color: var(--skh-ui-primary-dark) !important;
+  border: 1px solid var(--skh-ui-primary-border) !important;
+  font-weight: 800 !important;
+}
+.skh-sb-btn-pay:hover {
+  background: var(--skh-ui-primary-soft-hover) !important;
+}
+.skh-sb-btn-exit {
+  background: var(--skh-ui-bg) !important;
+  color: var(--skh-ui-text-secondary) !important;
+  border: 1px solid var(--skh-ui-border-strong) !important;
+  font-weight: 800 !important;
+  margin-top: 6px;
+}
+.skh-sb-btn-exit:hover {
+  background: var(--skh-ui-primary-soft) !important;
+  color: var(--skh-ui-primary-dark) !important;
+  border-color: var(--skh-ui-primary-border) !important;
+}
+
+/* Unified compact brand mark across Seller, Provider & Driver */
+.skh-sb-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.skh-sb-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--skh-ui-primary-soft);
+  border: 1px solid var(--skh-ui-primary-border);
+  color: var(--skh-ui-primary-dark);
+  font-weight: 900;
+  font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* ---------- 4. One-Click Role Switcher Pill ---------- */
+.skh-role-switch-wrap {
+  padding: 0 2px 10px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--skh-ui-border);
+  flex-shrink: 0;
+}
+#bosSidebar .skh-role-switch-wrap {
+  padding: 8px 12px 10px;
+  margin-bottom: 4px;
+}
+.skh-role-switch-select {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 28px 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--skh-ui-border-strong);
+  background-color: var(--skh-ui-bg);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2317604E' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  color: var(--skh-ui-text);
+  font-size: 12.2px;
+  font-weight: 800;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.skh-role-switch-select:hover,
+.skh-role-switch-select:focus {
+  border-color: var(--skh-ui-primary);
+  background-color: var(--skh-ui-surface);
+  outline: none;
+}
+
+/* Privacy-safe status dot inside profile chip */
+.skh-role-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--skh-ui-primary);
+  margin-right: 5px;
+  vertical-align: middle;
+}
+
+/* ---------- 5. Live Sidebar Badge Counts ---------- */
+.skh-sb-badge {
+  margin-left: auto;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--skh-ui-primary);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 20px;
+  text-align: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+.ct-sidebar-menu-btn.active .skh-sb-badge,
+.bos-nav-item.active .skh-sb-badge {
+  background: var(--skh-ui-primary-dark);
+}
+
+/* ---------- 6. Unified Dashboard Primary / Secondary Action Buttons ---------- */
+.skh-dash-btn-primary {
+  background: var(--skh-ui-primary);
+  color: #ffffff;
+  border: 1px solid var(--skh-ui-primary);
+  padding: 8px 14px;
+  min-height: 38px;
+  border-radius: var(--skh-ui-radius-md);
+  font-weight: 800;
+  font-size: 12.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background .15s ease, transform .12s ease;
+}
+.skh-dash-btn-primary:hover {
+  background: var(--skh-ui-primary-hover);
+  border-color: var(--skh-ui-primary-hover);
+}
+.skh-dash-btn-secondary {
+  background: var(--skh-ui-primary-soft);
+  color: var(--skh-ui-primary-dark);
+  border: 1px solid var(--skh-ui-primary-border);
+  padding: 8px 13px;
+  min-height: 38px;
+  border-radius: var(--skh-ui-radius-md);
+  font-weight: 800;
+  font-size: 12.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background .15s ease, border-color .15s ease;
+}
+.skh-dash-btn-secondary:hover {
+  background: var(--skh-ui-primary-soft-hover);
+  border-color: var(--skh-ui-primary);
+}
+
+/* Clean compact sub-toolbar inside workspace (no redundant oversized duplicate H3) */
+.skh-ws-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--skh-ui-surface);
+  border: 1px solid var(--skh-ui-border);
+  border-radius: var(--skh-ui-radius-lg);
+}
+.skh-ws-toolbar-meta {
+  font-size: 13px;
+  color: var(--skh-ui-muted);
+  font-weight: 600;
+}
+.skh-ws-toolbar-meta b {
+  color: var(--skh-ui-text);
+  font-weight: 800;
+}
+
+/* ---------- 7. Rich Actionable Empty States ---------- */
+.skh-empty-state {
+  background: var(--skh-ui-surface);
+  border: 1px dashed var(--skh-ui-primary-border);
+  border-radius: var(--skh-ui-radius-lg);
+  padding: 36px 22px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.skh-empty-ico {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--skh-ui-primary-soft);
+  color: var(--skh-ui-primary-dark);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+.skh-empty-state b {
+  color: var(--skh-ui-text);
+  font-size: 15px;
+  font-weight: 800;
+}
+.skh-empty-state p {
+  margin: 0;
+  color: var(--skh-ui-muted);
+  font-size: 13px;
+  max-width: 420px;
+  line-height: 1.45;
+}
+.skh-empty-cta {
+  margin-top: 8px;
+}
+
+/* ---------- 8. Shimmer Skeleton Loaders ---------- */
+@keyframes skhShimmer {
+  0% { background-position: -320px 0; }
+  100% { background-position: 320px 0; }
+}
+.skh-skel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.skh-skel-card {
+  background: var(--skh-ui-surface);
+  border: 1px solid var(--skh-ui-border);
+  border-radius: var(--skh-ui-radius-lg);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.skh-skel-line {
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #EDF4F1 25%, #E0ECE7 50%, #EDF4F1 75%);
+  background-size: 640px 100%;
+  animation: skhShimmer 1.3s ease-in-out infinite;
+}
+.skh-skel-line.w-60 { width: 60%; height: 15px; }
+.skh-skel-line.w-85 { width: 85%; }
+.skh-skel-line.w-40 { width: 40%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .skh-skel-line { animation: none; }
+}
+
+/* ---------- 9. Mobile Touch Targets, Safe Area & Scroll-Collapse ---------- */
+@media (max-width: 768px) {
+  .skh-fixed-sidebar .ct-sidebar-menu-btn,
+  #bosSidebar .bos-nav-group-btn,
+  #bosSidebar .bos-nav-direct-btn,
+  #bosSidebar .bos-nav-item,
+  .skh-dash-back-btn,
+  .skh-dash-btn-primary,
+  .skh-dash-btn-secondary,
+  #bosTopAction_pos,
+  #bosTopAction_add_product {
+    min-height: 44px;
+  }
+
+  #locationFilterBar {
+    transition: max-height .22s ease, opacity .18s ease, padding .2s ease, margin .2s ease;
+    overflow: hidden;
+  }
+  #locationFilterBar.skh-loc-collapsed {
+    max-height: 0 !important;
+    opacity: 0 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    border-width: 0 !important;
+    pointer-events: none;
+  }
+
+  .bottom-nav-main {
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+}
+
+/* Keep Transport/Services consistent single emerald shade */
+.skh-ts-btn.primary,
+#rideTabBtnNew.is-active,
+#rideTabBtnMy.is-active {
+  background: var(--skh-ui-primary) !important;
+  border-color: var(--skh-ui-primary) !important;
+  color: #ffffff !important;
+}
+.skh-ts-btn.primary:hover,
+#rideTabBtnNew.is-active:hover,
+#rideTabBtnMy.is-active:hover {
+  background: var(--skh-ui-primary-hover) !important;
+  border-color: var(--skh-ui-primary-hover) !important;
+}
+.skh-ts-grid3 select {
+  padding-left: 10px !important;
+  padding-right: 24px !important;
+  font-size: 13px !important;
+}
+.skh-dash-header h2 {
+  text-transform: none !important;
+  letter-spacing: -0.01em;
+}
+
+/* Hide stray empty ad-badge close button ("×") when no ad card is rendered inside */
+.skh-ad-badge-wrap:has(> .skh-ad-badge:empty),
+.skh-dash-shell .skh-ad-badge-wrap:not(:has(.skh-ann-card)) {
+  display: none !important;
+}
+
+/* Desktop left rail: prevent "Nyumbani" label edge-clipping inside active emerald pill */
+@media (min-width: 1100px) {
+  .bottom-nav-main .main-nav-icons .nav-tab span {
+    font-size: 9.5px !important;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    max-width: 100%;
+    padding: 0 2px;
+    box-sizing: border-box;
+  }
+}

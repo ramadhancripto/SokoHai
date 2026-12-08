@@ -4,63 +4,126 @@
    "collectionGroup": "sales",
    "queryScope": "COLLECTION",
    "fields": [
-    { "fieldPath": "businessId", "order": "ASCENDING" },
-    { "fieldPath": "storeId", "order": "ASCENDING" },
-    { "fieldPath": "completedAt", "order": "ASCENDING" }
+    {
+     "fieldPath": "businessId",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "storeId",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "completedAt",
+     "order": "ASCENDING"
+    }
    ]
   },
   {
    "collectionGroup": "sale_adjustments",
    "queryScope": "COLLECTION",
    "fields": [
-    { "fieldPath": "businessId", "order": "ASCENDING" },
-    { "fieldPath": "storeId", "order": "ASCENDING" },
-    { "fieldPath": "updatedAt", "order": "ASCENDING" }
+    {
+     "fieldPath": "businessId",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "storeId",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "updatedAt",
+     "order": "ASCENDING"
+    }
    ]
   },
   {
    "collectionGroup": "refunds",
    "queryScope": "COLLECTION",
    "fields": [
-    { "fieldPath": "businessId", "order": "ASCENDING" },
-    { "fieldPath": "storeId", "order": "ASCENDING" },
-    { "fieldPath": "updatedAt", "order": "ASCENDING" }
+    {
+     "fieldPath": "businessId",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "storeId",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "updatedAt",
+     "order": "ASCENDING"
+    }
    ]
   },
   {
    "collectionGroup": "credit_adjustments",
    "queryScope": "COLLECTION",
    "fields": [
-    { "fieldPath": "businessId", "order": "ASCENDING" },
-    { "fieldPath": "storeId", "order": "ASCENDING" },
-    { "fieldPath": "updatedAt", "order": "ASCENDING" }
+    {
+     "fieldPath": "businessId",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "storeId",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "updatedAt",
+     "order": "ASCENDING"
+    }
    ]
   },
   {
    "collectionGroup": "sale_voids",
    "queryScope": "COLLECTION",
    "fields": [
-    { "fieldPath": "businessId", "order": "ASCENDING" },
-    { "fieldPath": "storeId", "order": "ASCENDING" },
-    { "fieldPath": "updatedAt", "order": "ASCENDING" }
+    {
+     "fieldPath": "businessId",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "storeId",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "updatedAt",
+     "order": "ASCENDING"
+    }
    ]
   },
   {
    "collectionGroup": "inventory_movements",
    "queryScope": "COLLECTION",
    "fields": [
-    { "fieldPath": "businessId", "order": "ASCENDING" },
-    { "fieldPath": "storeId", "order": "ASCENDING" },
-    { "fieldPath": "createdAt", "order": "ASCENDING" }
+    {
+     "fieldPath": "businessId",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "storeId",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "createdAt",
+     "order": "ASCENDING"
+    }
    ]
   },
   {
    "collectionGroup": "shop_ledger",
    "queryScope": "COLLECTION",
    "fields": [
-    { "fieldPath": "businessId", "order": "ASCENDING" },
-    { "fieldPath": "storeId", "order": "ASCENDING" },
-    { "fieldPath": "date", "order": "ASCENDING" }
+    {
+     "fieldPath": "businessId",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "storeId",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "date",
+     "order": "ASCENDING"
+    }
    ]
   },
   {
@@ -800,6 +863,226 @@
      "order": "ASCENDING"
     }
    ]
+  },
+  {
+   "collectionGroup": "ride_requests",
+   "queryScope": "COLLECTION",
+   "fields": [
+    {
+     "fieldPath": "matchedProviderIds",
+     "arrayConfig": "CONTAINS"
+    },
+    {
+     "fieldPath": "status",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "createdAt",
+     "order": "DESCENDING"
+    }
+   ]
+  },
+  {
+   "collectionGroup": "ride_requests",
+   "queryScope": "COLLECTION",
+   "fields": [
+    {
+     "fieldPath": "status",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "expiresAt",
+     "order": "ASCENDING"
+    }
+   ]
+  },
+  {
+   "collectionGroup": "delivery_offers",
+   "queryScope": "COLLECTION",
+   "fields": [
+    {
+     "fieldPath": "agentId",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "status",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "createdAt",
+     "order": "DESCENDING"
+    }
+   ]
+  },
+  {
+   "collectionGroup": "delivery_offers",
+   "queryScope": "COLLECTION",
+   "fields": [
+    {
+     "fieldPath": "customerId",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "status",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "createdAt",
+     "order": "DESCENDING"
+    }
+   ]
+  },
+  {
+   "collectionGroup": "requests",
+   "queryScope": "COLLECTION",
+   "fields": [
+    {
+     "fieldPath": "matchedProviderIds",
+     "arrayConfig": "CONTAINS"
+    },
+    {
+     "fieldPath": "status",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "createdAt",
+     "order": "DESCENDING"
+    }
+   ]
+  },
+  {
+   "collectionGroup": "requests",
+   "queryScope": "COLLECTION",
+   "fields": [
+    {
+     "fieldPath": "senderId",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "status",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "createdAt",
+     "order": "DESCENDING"
+    }
+   ]
+  },
+  {
+   "collectionGroup": "requests",
+   "queryScope": "COLLECTION",
+   "fields": [
+    {
+     "fieldPath": "status",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "expiresAt",
+     "order": "ASCENDING"
+    }
+   ]
+  },
+  {
+   "collectionGroup": "offers",
+   "queryScope": "COLLECTION",
+   "fields": [
+    {
+     "fieldPath": "sellerId",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "status",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "createdAt",
+     "order": "DESCENDING"
+    }
+   ]
+  },
+  {
+   "collectionGroup": "drivers",
+   "queryScope": "COLLECTION",
+   "fields": [
+    {
+     "fieldPath": "availabilityStatus",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "activeRegions",
+     "arrayConfig": "CONTAINS"
+    }
+   ]
+  },
+  {
+   "collectionGroup": "transport_profiles",
+   "queryScope": "COLLECTION",
+   "fields": [
+    {
+     "fieldPath": "availabilityStatus",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "activeRegions",
+     "arrayConfig": "CONTAINS"
+    }
+   ]
+  },
+  {
+   "collectionGroup": "logistics_companies",
+   "queryScope": "COLLECTION",
+   "fields": [
+    {
+     "fieldPath": "availabilityStatus",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "activeRegions",
+     "arrayConfig": "CONTAINS"
+    }
+   ]
+  },
+  {
+   "collectionGroup": "services",
+   "queryScope": "COLLECTION",
+   "fields": [
+    {
+     "fieldPath": "availabilityStatus",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "activeRegions",
+     "arrayConfig": "CONTAINS"
+    }
+   ]
+  },
+  {
+   "collectionGroup": "services",
+   "queryScope": "COLLECTION",
+   "fields": [
+    {
+     "fieldPath": "region",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "category",
+     "order": "ASCENDING"
+    }
+   ]
+  },
+  {
+   "collectionGroup": "services",
+   "queryScope": "COLLECTION",
+   "fields": [
+    {
+     "fieldPath": "serviceKey",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "activeRegions",
+     "arrayConfig": "CONTAINS"
+    }
+   ]
   }
  ],
  "fieldOverrides": [
@@ -824,6 +1107,24 @@
   {
    "collectionGroup": "adDeliverySessions",
    "fieldPath": "expiresAt",
+   "ttl": true,
+   "indexes": []
+  },
+  {
+   "collectionGroup": "rate_limits",
+   "fieldPath": "ttlAt",
+   "ttl": true,
+   "indexes": []
+  },
+  {
+   "collectionGroup": "client_error_limits",
+   "fieldPath": "ttlAt",
+   "ttl": true,
+   "indexes": []
+  },
+  {
+   "collectionGroup": "client_errors",
+   "fieldPath": "ttlAt",
    "ttl": true,
    "indexes": []
   }

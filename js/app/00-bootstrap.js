@@ -4,9 +4,11 @@
 // Faili zote za feature (01..24) zinaimportia `skh` kutoka hapa.
 // Mutable state & helpers zote za kiwango cha juu zimehamia kwenye `skh` object.
 
-// Firebase services are now loaded lazily via js/app/lazy-firebase.js
-// This file only imports shared modules and sets up core skh object
-import { skhFirebase } from './lazy-firebase.js';
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+import { getAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithCustomToken, signOut, updateProfile, signInWithPopup, GoogleAuthProvider, sendPasswordResetEmail, sendEmailVerification, verifyPasswordResetCode, confirmPasswordReset } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+import { getFirestore, connectFirestoreEmulator, collection, addDoc, onSnapshot, query, orderBy, limit, where, updateDoc, doc, increment, arrayUnion, arrayRemove, getDocs, getDoc, getCountFromServer, startAfter, setDoc, deleteDoc, runTransaction, writeBatch, serverTimestamp, deleteField, documentId } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+import { getFunctions, httpsCallable, httpsCallableFromURL } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-functions.js";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider, getToken } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app-check.js";
 import '../../shared/search-dictionary.js'; // [SEARCH-INTEL 2026-11-21] globalThis.SKHSearchDictionary (language data)
 import '../../shared/search-tokens.js'; // [SEARCH 2026-11-14] globalThis.SKHSearchTokens
 import '../../shared/location-core.js'; // [LOCATION 2026-11-21] globalThis.SKHLocationCore (one set of location rules)
@@ -786,6 +788,7 @@ try { window.skhCustodyServerCancel = skh.wrapCallable("deliveryCancel"); } catc
 // [REQUEST ROUTING 2026-09] Routing Engine — ofa kwa mawakala waliostahili,
 // accept/decline, muda-kuisha/reassignment, na kurudia routing.
 try { window.skhRoutingServerRouteBooking = skh.wrapCallable("deliveryRouteBooking"); } catch (e) { console.warn("[Routing] routeBooking callable haikusajiliwa:", e && e.message); }
+try { window.skhRoutingServerPlanCorridor = skh.wrapCallable("deliveryPlanCorridor"); } catch (e) { console.warn("[Routing] planCorridor callable haikusajiliwa:", e && e.message); }
 try { window.skhRoutingServerOfferAccept = skh.wrapCallable("deliveryOfferAccept"); } catch (e) { console.warn("[Routing] offerAccept callable haikusajiliwa:", e && e.message); }
 try { window.skhRoutingServerOfferDecline = skh.wrapCallable("deliveryOfferDecline"); } catch (e) { console.warn("[Routing] offerDecline callable haikusajiliwa:", e && e.message); }
 try { window.skhRoutingServerTransportFault = skh.wrapCallable("deliveryReportTransportFault"); } catch (e) { console.warn("[Routing] transportFault callable haikusajiliwa:", e && e.message); }
@@ -982,28 +985,364 @@ skh.userUnsubscribe = null;
 
 skh.notifUnsubscribe = null;
 
-skh.serviceDataMap = { "physical": { "Home & Personal": { "Cleaning Services": { filters: ["Type of cleaning", "House size (rooms)", "Frequency (daily/weekly)"] }, "Beauty & Grooming": { filters: ["Service type", "Gender", "Location (home/salon)"] }, "Laundry Services": { filters: ["Weight (kg)", "Type of clothes", "Pickup & delivery"] }, "Home Cooking": { filters: ["Number of people", "Menu type", "Cooking location"] }, "Home Maintenance": { filters: ["Problem type", "Urgency level", "Tools required"] }, "Personal Care": { filters: ["Age group", "Duration", "Special needs"] }
-        }, "Construction & Handyman": { "Building Construction": { filters: ["Project type", "Size of building", "Materials included"] }, "Electrical Installation": { filters: ["Type of electrical work", "House size", "Safety inspection needed"] }, "Plumbing Services": { filters: ["Problem type", "Water system type", "Materials included"] }, "Carpentry & Furniture": { filters: ["Custom design", "Material type", "Size"] }, "Painting & Finishing": { filters: ["Area size (m²)", "Paint type", "Interior/exterior"] }, "General Repairs": { filters: ["Type of repair", "Urgency level", "Parts required"] }, "Welding & Metal Works": { filters: ["Material type", "Design complexity", "Installation needed"] }
-        }, "Cleaning & Maintenance": { "House Cleaning": { filters: ["Number of rooms", "Frequency", "Deep cleaning", "Materials provided"] }, "Office Cleaning": { filters: ["Office size", "Number of rooms", "Working hours"] }, "Vehicle Cleaning": { filters: ["Vehicle type", "Wash type", "Location"] }, "Deep Cleaning": { filters: ["Area size", "Dirt level", "Chemicals required"] }, "Pest Control": { filters: ["Type of pest", "Area size", "Frequency", "Safety precautions"] }, "Outdoor Maintenance": { filters: ["Area size", "Frequency", "Tools provided", "Waste disposal"] }
-        }, "Event & Entertainment": { "Event Planning": { filters: ["Event type", "Guest count", "Location", "Budget range"] }, "DJ & Music": { filters: ["Event type", "Duration (hours)", "Music genre", "Equipment provided"] }, "Sound Systems": { filters: ["Event size", "Indoor/outdoor", "Technician needed"] }, "Decoration Services": { filters: ["Theme type", "Venue size", "Color scheme"] }, "Photography & Video": { filters: ["Event duration", "Number of photographers", "Editing required"] }, "MC / Host Services": { filters: ["Event type", "Language preference", "Duration"] }, "Entertainment Performers": { filters: ["Performance type", "Duration", "Audience size"] }
-        }, "Tech & Repair": { "Phone Repair": { filters: ["Phone brand/model", "Problem type", "Spare parts needed"] }, "Computer Repair": { filters: ["Device type", "Problem category", "Onsite/offsite"] }, "Network Setup": { filters: ["Location size", "Number of devices", "Speed requirements"] }, "Electronics Repair": { filters: ["Device type", "Fault description", "Warranty needed"] }, "Printer Services": { filters: ["Machine type", "Error type", "Replacement parts needed"] }, "CCTV Systems": { filters: ["Number of cameras", "Indoor/outdoor", "Remote access needed"] }
-        }, "Industrial Support": { "Machine Maintenance": { filters: ["Machine type", "Industry type", "Downtime urgency"] }, "Industrial Installation": { filters: ["Plant size", "Machine complexity", "Installation timeline"] }, "Warehouse Support": { filters: ["Warehouse size", "Type of goods", "Staff required"] }, "Logistics Handling": { filters: ["Load weight", "Transport type", "Distance"] }, "Quality Control": { filters: ["Product type", "Inspection depth", "Certification needed"] }, "Heavy Equipment": { filters: ["Equipment type", "Job size", "Operator required"] }
-        }, "Agriculture Support": { "Farm Preparation": { filters: ["Farm size", "Type of land", "Equipment needed"] }, "Crop Production": { filters: ["Crop type", "Growth stage", "Pest type"] }, "Irrigation Systems": { filters: ["Farm size", "Water source", "System type"] }, "Livestock Services": { filters: ["Animal type", "Herd size", "Disease issue"] }, "Agricultural Advisory": { filters: ["Farm goal", "Crop type", "Soil condition"] }, "Post-Harvest Services": { filters: ["Crop type", "Quantity", "Storage duration"] }
+skh.serviceDataMap = {
+    "physical": {
+        "Home & Personal": {
+            "Cleaning Services": { filters: ["Type of cleaning", "House size (rooms)", "Frequency (daily/weekly)", "Cleaning supplies included"] },
+            "Beauty & Grooming": { filters: ["Service type", "Gender", "Location (home/salon)", "Products provided"] },
+            "Laundry Services": { filters: ["Weight (kg)", "Type of clothes", "Pickup & delivery", "Turnaround time"] },
+            "Home Cooking": { filters: ["Number of people", "Menu type", "Cooking location", "Dietary preference"] },
+            "Home Maintenance": { filters: ["Problem type", "Urgency level", "Tools required", "Spare parts needed"] },
+            "Personal Care": { filters: ["Age group", "Duration", "Special needs", "Location (home/facility)"] },
+            "Babysitting & Nanny": { filters: ["Number of children", "Age group", "Live-in / Daily", "Hours per day"] },
+            "Elderly & Home Nursing": { filters: ["Care level", "Shift (day/night/24h)", "Medical training needed", "Duration"] },
+            "Gardening & Landscaping": { filters: ["Compound size", "Service scope", "Frequency", "Green waste removal"] },
+            "Fumigation & Disinfection": { filters: ["Property type", "Area size (rooms/sqm)", "Target pest / germ", "Eco-safe chemical"] },
+            "Interior Design & Setup": { filters: ["Space type", "Number of rooms", "Style preference", "Budget range"] }
+        },
+        "Beauty & Salon": {
+            "Hair Braiding & Styling": { filters: ["Style type", "Hair length", "Extensions included", "Location (home/salon)"] },
+            "Barbering & Haircut": { filters: ["Cut style", "Beard grooming", "Age group", "Location (home/salon)"] },
+            "Makeup & Bridal Glam": { filters: ["Occasion (wedding/party)", "Number of people", "Trial session", "Kit provided"] },
+            "Manicure & Pedicure": { filters: ["Treatment (gel/acrylic/spa)", "Nail art", "Location (home/salon)"] },
+            "Skincare & Facial Spa": { filters: ["Treatment type", "Skin type", "Duration (mins)", "Products included"] },
+            "Massage & Body Therapy": { filters: ["Massage style", "Duration (mins)", "Therapist preference", "Location (home/spa)"] },
+            "Wig Installation & Revamp": { filters: ["Wig type (lace/frontal)", "Service (install/wash/tint)", "Location"] },
+            "Henna & Body Art": { filters: ["Design complexity", "Occasion", "Coverage (hands/feet)", "Number of guests"] }
+        },
+        "Tailoring & Fashion": {
+            "Custom Tailoring (Mavazi)": { filters: ["Garment type", "Gender", "Fabric provided by", "Completion days"] },
+            "Clothing Alterations & Repair": { filters: ["Alteration type", "Number of items", "Fabric type", "Urgency"] },
+            "Wedding & Bridal Sewing": { filters: ["Attire (gown/suit/kitenge)", "Number of outfits", "Fittings count", "Event date"] },
+            "Uniforms Bulk Tailoring": { filters: ["Uniform type (school/work)", "Quantity", "Embroidery/logo", "Delivery timeline"] },
+            "Shoe Repair & Cobbler": { filters: ["Shoe type", "Repair needed (sole/stitch/polish)", "Material", "Pairs count"] },
+            "Curtains & Sofa Upholstery": { filters: ["Item type", "Size / Seats", "Fabric supplied by", "Installation included"] }
+        },
+        "Construction & Handyman": {
+            "Building Construction": { filters: ["Project type", "Size of building", "Materials included", "Drawings available"] },
+            "Electrical Installation": { filters: ["Type of electrical work", "House size", "Safety inspection needed", "Phase (single/3-phase)"] },
+            "Plumbing Services": { filters: ["Problem type", "Water system type", "Materials included", "Urgency level"] },
+            "Carpentry & Furniture": { filters: ["Custom design", "Material type", "Size", "Polish / finish"] },
+            "Painting & Finishing": { filters: ["Area size (m²)", "Paint type", "Interior/exterior", "Materials included"] },
+            "General Repairs": { filters: ["Type of repair", "Urgency level", "Parts required", "Location"] },
+            "Welding & Metal Works": { filters: ["Material type", "Design complexity", "Installation needed", "Dimensions"] },
+            "Roofing & Mabati Installation": { filters: ["Roof type", "Area size (m²)", "Material (timber/steel)", "Repair or new"] },
+            "Tiling, Terrazzo & Flooring": { filters: ["Flooring type", "Area size (m²)", "Indoor/outdoor", "Materials included"] },
+            "Gypsum & Ceiling Works": { filters: ["Ceiling design", "Area size (m²)", "Lighting cutouts", "Painting included"] },
+            "Aluminium, Glass & Windows": { filters: ["Work type (doors/windows/partition)", "Glass thickness", "Number of units", "Frame colour"] },
+            "Solar & Inverter Installation": { filters: ["System capacity (kW)", "Roof/ground mount", "Battery backup", "Equipment provided"] },
+            "Borehole Drilling & Pumps": { filters: ["Service (survey/drill/flush/pump)", "Region/soil type", "Estimated depth (m)", "Pump type"] },
+            "AC & Refrigeration Installation": { filters: ["Unit type (split/cassette/coldroom)", "BTU / capacity", "Service (install/gas/repair)", "Number of units"] }
+        },
+        "Automotive & Roadside": {
+            "Car Mechanics & Engine Repair": { filters: ["Vehicle make & model", "Problem / service type", "Location (garage/mobile)", "Spare parts provided"] },
+            "Auto Electrical & Diagnostics": { filters: ["Vehicle make & model", "OBD scan needed", "Issue (battery/starter/wiring)", "Urgency"] },
+            "Tyre Repair, Balancing & Alignment": { filters: ["Vehicle type", "Service type", "Number of tyres", "Mobile service needed"] },
+            "Panel Beating & Spray Painting": { filters: ["Vehicle make", "Repair scope (full/spot)", "Paint code / colour", "Insurance claim"] },
+            "Car AC Repair & Gas Refill": { filters: ["Vehicle make & model", "Issue (gas/compressor/leak)", "Refrigerant type"] },
+            "Motorcycle & Bajaji Repair": { filters: ["Bike/Bajaji model", "Problem type", "Spare parts needed", "Urgency"] },
+            "Towing & Breakdown Recovery": { filters: ["Vehicle type", "Pickup location", "Destination garage", "Urgency (24/7)"] },
+            "Car Wash & Interior Detailing": { filters: ["Vehicle size", "Package (exterior/full/buffing)", "Location (home/bay)"] },
+            "Car Audio, Tint & GPS Install": { filters: ["Vehicle make", "Accessory type", "Equipment supplied by", "Warranty"] }
+        },
+        "Cleaning & Maintenance": {
+            "House Cleaning": { filters: ["Number of rooms", "Frequency", "Deep cleaning", "Materials provided"] },
+            "Office Cleaning": { filters: ["Office size", "Number of rooms", "Working hours", "Contract period"] },
+            "Vehicle Cleaning": { filters: ["Vehicle type", "Wash type", "Location"] },
+            "Deep Cleaning": { filters: ["Area size", "Dirt level", "Chemicals required"] },
+            "Pest Control": { filters: ["Type of pest", "Area size", "Frequency", "Safety precautions"] },
+            "Outdoor Maintenance": { filters: ["Area size", "Frequency", "Tools provided", "Waste disposal"] },
+            "Carpet, Sofa & Mattress Wash": { filters: ["Item type", "Quantity / seats", "Stain treatment", "Drying method"] },
+            "Septic Tank & Drainage Exhaust": { filters: ["Tank size / trips", "Property access", "Location", "Urgency"] },
+            "Water Tank & Pool Cleaning": { filters: ["Tank/pool capacity (L)", "Sanitization included", "Location", "Frequency"] },
+            "Post-Construction Cleaning": { filters: ["Building size (m²)", "Debris removal included", "Number of cleaners", "Timeline"] }
+        },
+        "Health & Wellness": {
+            "Doctor & Clinical Consultation": { filters: ["Specialty", "Visit type (clinic/home/tele)", "Patient age group", "Urgency"] },
+            "Dental Care Services": { filters: ["Treatment (checkup/filling/cleaning/braces)", "Patient age", "Insurance accepted"] },
+            "Optical & Eye Care": { filters: ["Service (eye test/glasses/contact lens)", "Insurance accepted", "Appointment type"] },
+            "Physiotherapy & Rehab": { filters: ["Condition / therapy type", "Sessions count", "Location (clinic/home)"] },
+            "Laboratory & Diagnostic Tests": { filters: ["Test category", "Sample collection (lab/home)", "Turnaround time"] },
+            "Pharmacy & Prescription Delivery": { filters: ["Prescription required", "Delivery area", "Urgency"] },
+            "Mental Health & Counseling": { filters: ["Session type (individual/couples/family)", "Mode (in-person/online)", "Language"] },
+            "Fitness & Personal Trainer": { filters: ["Goal (weight loss/strength/rehab)", "Sessions per week", "Location (gym/home/outdoor)"] },
+            "Maternal, Antenatal & Midwifery": { filters: ["Care type", "Location (clinic/home)", "Duration / visits"] },
+            "Nutrition & Dietetics": { filters: ["Goal / health condition", "Meal plan included", "Follow-up duration"] }
+        },
+        "Education & Training": {
+            "Private Tutoring / Tuition": { filters: ["Subject(s)", "Level (primary/O-level/A-level/uni)", "Mode (home/online)", "Hours per week"] },
+            "Language Classes (SW/EN/FR/AR)": { filters: ["Language", "Proficiency level", "Individual / group", "Duration"] },
+            "Driving School & License Prep": { filters: ["License class (A/B/C/D)", "Transmission (manual/auto)", "Duration (weeks)", "Vehicle provided"] },
+            "Computer & ICT Training": { filters: ["Course (Office/coding/design/networking)", "Level", "Certificate issued", "Duration"] },
+            "Vocational & Trade Training": { filters: ["Trade (tailoring/welding/electrical/culinary)", "Duration", "Practical tools included", "Certificate"] },
+            "Exam Prep (NECTA/IGCSE/IELTS)": { filters: ["Exam board", "Subjects", "Target exam date", "Mock tests included"] },
+            "Music, Art & Dance Lessons": { filters: ["Instrument / discipline", "Age group", "Skill level", "Location"] },
+            "Corporate & Staff Training": { filters: ["Topic (sales/safety/leadership/ICT)", "Number of trainees", "Duration (days)", "Venue"] }
+        },
+        "Business & Professional": {
+            "Accounting, Bookkeeping & Audit": { filters: ["Business size", "Service (monthly/annual/audit)", "Software used", "Reporting period"] },
+            "Tax Advisory & TRA Filing": { filters: ["Tax type (VAT/PAYE/SDL/Income)", "EFD/VFD setup", "Business type", "Frequency"] },
+            "Legal & Advocate Services": { filters: ["Practice area (contracts/land/family/corporate)", "Service (advice/drafting/court)", "Urgency"] },
+            "Company Registration (BRELA/TIN)": { filters: ["Entity type (sole/Ltd/NGO)", "Services (name/TIN/license/OSHA)", "Timeline"] },
+            "Architecture & Quantity Surveying": { filters: ["Project type", "Drawing scope (2D/3D/BOQ)", "Plot/floor size (m²)", "Permit support"] },
+            "Real Estate & Property Brokerage": { filters: ["Transaction (buy/sell/rent/manage)", "Property type", "Location", "Commission/fee model"] },
+            "Clearing & Forwarding (Customs)": { filters: ["Port / border (DSM/Tanga/Namanga)", "Cargo type", "Mode (sea/air/road)", "Container/weight"] },
+            "HR, Recruitment & Payroll": { filters: ["Service scope", "Number of roles / staff", "Industry", "Timeline"] },
+            "Printing, Branding & Signage": { filters: ["Item type (cards/banners/shirts/signs)", "Quantity", "Design included", "Turnaround"] },
+            "Business Consulting & Plans": { filters: ["Deliverable (business plan/proposal/feasibility)", "Industry", "Purpose (bank/investor/grant)"] }
+        },
+        "Finance & Insurance": {
+            "Insurance Brokerage (Motor/Health)": { filters: ["Cover type (motor/health/property/life)", "Sum insured / level", "Insurer preference", "Duration"] },
+            "Loan & Mortgage Advisory": { filters: ["Loan type (business/personal/mortgage)", "Target amount", "Collateral available"] },
+            "Microfinance & SACCOS Setup": { filters: ["Group / institution type", "Service needed", "Member count"] },
+            "Mobile Money / Wakala Support": { filters: ["Network(s)", "Service (float/onboarding/POS)", "Location"] },
+            "Investment & Wealth Advisory": { filters: ["Asset class (bonds/shares/real estate)", "Goal", "Consultation mode"] },
+            "Payroll & Statutory Compliance": { filters: ["Staff count", "Schemes (NSSF/WCF/NHIF/PAYE)", "Frequency"] }
+        },
+        "Jobs & Staffing": {
+            "Domestic Helpers / Househelp": { filters: ["Arrangement (live-in/day)", "Duties (cleaning/cooking/kids)", "Experience", "Location"] },
+            "Drivers for Hire": { filters: ["License class", "Vehicle type", "Duration (trip/daily/monthly)", "Route scope"] },
+            "Casual Labor & Day Workers": { filters: ["Work type (loading/cleaning/digging)", "Number of workers", "Duration (days)", "Location"] },
+            "Construction Fundis / Masons": { filters: ["Specialty (mason/steel/plaster/helper)", "Number of fundis", "Duration", "Site location"] },
+            "Event Waiters, Ushers & Stewards": { filters: ["Event type", "Staff count", "Uniform provided", "Hours"] },
+            "Farm & Plantation Workers": { filters: ["Task (planting/weeding/harvest/herding)", "Number of workers", "Season/duration", "Accommodation"] },
+            "Office Reception & Admin Staff": { filters: ["Contract (temp/full-time)", "Languages", "Software skills", "Location"] },
+            "Shop Attendants & Cashiers": { filters: ["Shop type", "POS experience", "Shift hours", "Location"] }
+        },
+        "Hospitality & Tourism": {
+            "Hotels & Resorts Booking": { filters: ["Room type", "Guests count", "Nights", "Meal plan (BB/HB/FB)"] },
+            "Serviced Apartments & Short Stays": { filters: ["Bedrooms", "Guests count", "Duration (nights/weeks)", "Wi-Fi & AC"] },
+            "Safari & Wildlife Tour Operators": { filters: ["Park(s) (Serengeti/Ngorongoro/Mikumi)", "Days count", "Group size", "Tier (budget/mid/luxury)"] },
+            "Zanzibar & Beach Excursions": { filters: ["Activity (diving/Spice tour/boat)", "Group size", "Pickup included", "Duration"] },
+            "Mountain Trekking (Kilimanjaro/Meru)": { filters: ["Mountain & route", "Days count", "Group size", "Gear rental included"] },
+            "Tour Guides & Translators": { filters: ["Language(s)", "Region / site", "Days count", "License / certification"] },
+            "Airport Transfers & Shuttles": { filters: ["Airport", "Destination", "Passengers & luggage", "Vehicle class"] },
+            "Conference Halls & Meeting Venues": { filters: ["Capacity (guests)", "Equipment (projector/PA/Wi-Fi)", "Catering included", "Hours/days"] }
+        },
+        "Security & Safety": {
+            "Security Guards & Patrols": { filters: ["Site type (home/office/event/site)", "Number of guards", "Shift (day/night/24h)", "Armed/unarmed"] },
+            "Event Bouncers & Crowd Control": { filters: ["Event type", "Guest count", "Number of personnel", "Hours"] },
+            "Electric Fence & Alarm Install": { filters: ["Perimeter length (m)", "Property type", "Materials included", "Response link"] },
+            "Fire Safety & Extinguisher Service": { filters: ["Service (refill/install/audit/drill)", "Number of units", "Building type"] },
+            "VIP & Close Protection": { filters: ["Duration", "Location / itinerary", "Number of officers", "Vehicle needed"] }
+        },
+        "Logistics & Moving": {
+            "House & Office Relocation": { filters: ["Size (rooms / desks)", "From → To area", "Packing & boxes included", "Helpers count"] },
+            "Same-Day Local Courier": { filters: ["Parcel size / weight", "Pickup & dropoff", "Vehicle (boda/van)", "Urgency"] },
+            "Warehousing & Storage": { filters: ["Space needed (sqm / pallets)", "Goods type", "Cold/dry storage", "Duration"] },
+            "Packaging & Crating": { filters: ["Item type (fragile/export)", "Quantity", "Materials supplied", "Location"] },
+            "Intercity Freight & Consolidation": { filters: ["Route (from → to)", "Weight / volume", "Cargo type", "Insurance needed"] }
+        },
+        "Event & Entertainment": {
+            "Event Planning": { filters: ["Event type", "Guest count", "Location", "Budget range"] },
+            "DJ & Music": { filters: ["Event type", "Duration (hours)", "Music genre", "Equipment provided"] },
+            "Sound Systems": { filters: ["Event size", "Indoor/outdoor", "Technician needed"] },
+            "Decoration Services": { filters: ["Theme type", "Venue size", "Color scheme", "Flowers (fresh/silk)"] },
+            "Photography & Video": { filters: ["Event duration", "Number of photographers", "Editing required", "Drone coverage"] },
+            "MC / Host Services": { filters: ["Event type", "Language preference", "Duration"] },
+            "Entertainment Performers": { filters: ["Performance type", "Duration", "Audience size"] },
+            "Live Band & Traditional Dance": { filters: ["Group style (band/ngoma/taarab/choir)", "Duration", "Sound included", "Event type"] },
+            "Kids Party & Bouncing Castle": { filters: ["Activity (clown/face paint/castle)", "Kids count", "Duration (hours)", "Location"] },
+            "Stage, Lighting & LED Screens": { filters: ["Event size", "Screen / stage size", "Indoor/outdoor", "Generator needed"] },
+            "Wedding Invitation & Card Design": { filters: ["Format (printed/digital/video)", "Quantity", "Theme/colours", "Turnaround"] }
+        },
+        "Tech & Repair": {
+            "Phone Repair": { filters: ["Phone brand/model", "Problem type", "Spare parts needed", "Warranty"] },
+            "Computer Repair": { filters: ["Device type", "Problem category", "Onsite/offsite", "Data backup needed"] },
+            "Network Setup": { filters: ["Location size", "Number of devices", "Speed requirements", "Hardware provided"] },
+            "Electronics Repair": { filters: ["Device type", "Fault description", "Warranty needed"] },
+            "Printer Services": { filters: ["Machine type", "Error type", "Replacement parts needed"] },
+            "CCTV Systems": { filters: ["Number of cameras", "Indoor/outdoor", "Remote access needed", "Storage (days)"] },
+            "TV & Audio System Repair": { filters: ["TV brand & size", "Fault (screen/backlight/power/sound)", "Home visit / shop"] },
+            "Fridge, Freezer & Washer Repair": { filters: ["Appliance type & brand", "Fault description", "Home visit needed"] },
+            "DSTV, AzamTV & Dish Installation": { filters: ["Provider", "Service (new install/align/decoder)", "Cable length"] },
+            "Smart Home & Gate Automation": { filters: ["System (gate motor/smart lock/lights)", "Property type", "Hardware included"] }
+        },
+        "Industrial Support": {
+            "Machine Maintenance": { filters: ["Machine type", "Industry type", "Downtime urgency"] },
+            "Industrial Installation": { filters: ["Plant size", "Machine complexity", "Installation timeline"] },
+            "Warehouse Support": { filters: ["Warehouse size", "Type of goods", "Staff required"] },
+            "Logistics Handling": { filters: ["Load weight", "Transport type", "Distance"] },
+            "Quality Control": { filters: ["Product type", "Inspection depth", "Certification needed"] },
+            "Heavy Equipment": { filters: ["Equipment type", "Job size", "Operator required"] },
+            "Generator Servicing & Repair": { filters: ["Generator kVA & brand", "Service (routine/fault/ATS)", "Location"] },
+            "Metal Fabrication & Machining": { filters: ["Material", "Drawing / spec available", "Quantity", "Finish"] },
+            "Waste & Scrap Collection": { filters: ["Waste type (metal/plastic/e-waste)", "Estimated weight", "Location"] }
+        },
+        "Agriculture Support": {
+            "Farm Preparation": { filters: ["Farm size", "Type of land", "Equipment needed"] },
+            "Crop Production": { filters: ["Crop type", "Growth stage", "Pest type"] },
+            "Irrigation Systems": { filters: ["Farm size", "Water source", "System type"] },
+            "Livestock Services": { filters: ["Animal type", "Herd size", "Disease issue"] },
+            "Agricultural Advisory": { filters: ["Farm goal", "Crop type", "Soil condition"] },
+            "Post-Harvest Services": { filters: ["Crop type", "Quantity", "Storage duration"] },
+            "Veterinary & Artificial Insemination": { filters: ["Animal type", "Service (vaccine/treatment/AI)", "Herd size", "Location"] },
+            "Tractor Ploughing & Harvesting": { filters: ["Farm size (acres)", "Service (plough/harrow/harvest)", "Crop", "Region"] },
+            "Soil Testing & Lab Analysis": { filters: ["Number of samples", "Farm size (acres)", "Report type"] },
+            "Greenhouse Construction": { filters: ["Dimensions (m)", "Crop type", "Drip kit included", "Location"] },
+            "Drone Spraying & Farm Mapping": { filters: ["Farm size (acres)", "Crop type", "Service (spray/NDVI map)", "Location"] }
         }
-    }, "online": { "Creative Freelancing": { "Graphic Design": { filters: ["Design type", "Purpose", "File format"] }, "Video Production": { filters: ["Video length", "Platform", "Style"] }, "Photography": { filters: ["Event type", "Number of photos", "Editing level"] }, "Content Writing": { filters: ["Topic", "Word count", "Tone"] }, "Web & App Design": { filters: ["Project type", "Number of pages", "Features required"] }, "Social Media Management": { filters: ["Platform", "Posting frequency", "Ad budget"] }, "Digital AI Services": { filters: ["Use case", "Platform integration", "Complexity level"] }
-        }, "Software & IT": { "Web & App Dev": { filters: ["Project type", "Programming language", "Required skills"] }
-        }, "Digital Marketing": { "Campaigns": { filters: ["Platform", "Campaign duration", "Target audience"] }
-        }, "Writing & Translation": { "Languages": { filters: ["Topic", "Word count", "Languages"] }
-        }, "Media Production": { "Editing": { filters: ["Video length", "Platform", "Style"] }
-        }, "AI Services": { "Prompt Engineering": { filters: ["Use case", "Platform integration", "Complexity level"] }
-        }, "Virtual Business": { "Office Support": { filters: ["Task type", "Work hours", "Remote/onsite"] }
-        }, "Online Coaching": { "Coaching & Lessons": { filters: ["Session Type", "Subject", "Duration"] }
-        }, "Website Services": { "Site Setup": { filters: ["Project type", "Number of pages", "Features required"] }
-        }, "Remote Support": { "Tech Help": { filters: ["Technical Support", "Software Troubleshooting", "Device Configuration"] }
+    },
+    "online": {
+        "Creative Freelancing": {
+            "Graphic Design": { filters: ["Design type", "Purpose", "File format", "Revisions included"] },
+            "Video Production": { filters: ["Video length", "Platform", "Style", "Subtitles included"] },
+            "Photography": { filters: ["Event type", "Number of photos", "Editing level"] },
+            "Content Writing": { filters: ["Topic", "Word count", "Tone", "Language (SW/EN)"] },
+            "Web & App Design": { filters: ["Project type", "Number of pages", "Features required"] },
+            "Social Media Management": { filters: ["Platform", "Posting frequency", "Ad budget"] },
+            "Digital AI Services": { filters: ["Use case", "Platform integration", "Complexity level"] },
+            "Logo & Brand Identity": { filters: ["Business industry", "Deliverables (logo/guide/kit)", "Concepts count", "Timeline"] },
+            "Motion Graphics & 3D Animation": { filters: ["Duration (seconds)", "Style (2D/3D/explainer)", "Voiceover needed", "Format"] },
+            "UI/UX Prototyping (Figma)": { filters: ["Product (mobile/web)", "Number of screens", "Interactive prototype"] }
+        },
+        "Software & IT": {
+            "Web & App Dev": { filters: ["Project type", "Programming language", "Required skills"] },
+            "Mobile App Development (iOS/Android)": { filters: ["Platform (Android/iOS/Flutter)", "Key features", "Backend included", "Timeline"] },
+            "E-Commerce & Payment Integration": { filters: ["Platform (custom/Shopify/Woo)", "Payments (M-Pesa/cards)", "Product count"] },
+            "POS, ERP & Inventory Systems": { filters: ["Business type", "Number of branches", "Cloud / offline", "EFD/VFD ready"] },
+            "API & WhatsApp Bot Integration": { filters: ["System / API", "Automation flow", "Hosting included"] },
+            "Cybersecurity & Penetration Test": { filters: ["Target (web/app/network)", "Scope", "Report included"] },
+            "Database & Cloud DevOps": { filters: ["Cloud provider", "Task (setup/migrate/optimize)", "Support level"] },
+            "QA Testing & Bug Fixing": { filters: ["App type", "Test scope", "Issue count", "Urgency"] }
+        },
+        "Digital Marketing": {
+            "Campaigns": { filters: ["Platform", "Campaign duration", "Target audience"] },
+            "Facebook, Instagram & TikTok Ads": { filters: ["Platform(s)", "Objective (sales/leads/reach)", "Monthly ad spend", "Creatives included"] },
+            "Google Ads & Search Marketing": { filters: ["Campaign type (search/display/YouTube)", "Target region", "Duration"] },
+            "SEO & Website Ranking": { filters: ["Website URL / niche", "Scope (audit/on-page/local)", "Duration (months)"] },
+            "Influencer & UGC Marketing": { filters: ["Platform", "Niche", "Deliverables (reels/posts)", "Follower tier"] },
+            "Email, SMS & WhatsApp Marketing": { filters: ["Channel", "Audience size", "Frequency", "Template design"] },
+            "Google Business Profile Setup": { filters: ["Business category", "Locations count", "Verification help"] }
+        },
+        "Writing & Translation": {
+            "Languages": { filters: ["Topic", "Word count", "Languages"] },
+            "Swahili ↔ English Translation": { filters: ["Document type", "Word / page count", "Certified / general", "Deadline"] },
+            "Copywriting & Sales Pages": { filters: ["Format (ads/web/brochure)", "Language", "Target audience", "Word count"] },
+            "CV, Resume & Cover Letters": { filters: ["Career level", "Industry", "LinkedIn optimization", "Turnaround"] },
+            "Business Proposals & Grant Writing": { filters: ["Purpose (tender/donor/investor)", "Page count", "Deadline"] },
+            "Proofreading & Academic Editing": { filters: ["Document type", "Word count", "Formatting style", "Language"] },
+            "Transcription & Subtitling": { filters: ["Audio/video length (mins)", "Language(s)", "Output format (SRT/Doc)"] }
+        },
+        "Media Production": {
+            "Editing": { filters: ["Video length", "Platform", "Style"] },
+            "Short-Form Reels / TikTok Editing": { filters: ["Number of clips", "Captions & effects", "Turnaround"] },
+            "YouTube Video Editing": { filters: ["Raw footage length", "Final duration", "Thumbnail included"] },
+            "Voiceover & Radio Jingles": { filters: ["Language (SW/EN)", "Voice gender/tone", "Script length", "Background music"] },
+            "Audio Mixing & Podcast Editing": { filters: ["Track length (mins)", "Service (clean/mix/master)", "Format"] },
+            "Photo Retouching & Background Edit": { filters: ["Number of images", "Edit level", "Delivery format"] }
+        },
+        "AI Services": {
+            "Prompt Engineering": { filters: ["Use case", "Platform integration", "Complexity level"] },
+            "AI Chatbots & Customer Support": { filters: ["Channel (WhatsApp/Web/IG)", "Languages (SW/EN)", "FAQ size"] },
+            "Workflow Automation (Make/Zapier)": { filters: ["Apps to connect", "Number of workflows", "Maintenance included"] },
+            "AI Data Analytics & Dashboards": { filters: ["Data source", "Tool (Excel/PowerBI/Python)", "KPIs needed"] },
+            "AI Product Photos & Creatives": { filters: ["Number of products", "Style / backdrop", "Output size"] },
+            "Custom ML / LLM Solutions": { filters: ["Problem statement", "Dataset availability", "Deployment mode"] }
+        },
+        "Virtual Business": {
+            "Office Support": { filters: ["Task type", "Work hours", "Remote/onsite"] },
+            "Virtual Assistant (Executive)": { filters: ["Hours per week", "Tasks (email/calendar/calls)", "Time zone", "Languages"] },
+            "Data Entry & Excel Processing": { filters: ["Volume (rows/pages)", "Format (Excel/Sheets/CRM)", "Deadline"] },
+            "Customer Care & Live Chat": { filters: ["Channels (phone/WhatsApp/email)", "Hours coverage", "Languages"] },
+            "Market Research & Lead Generation": { filters: ["Target industry/country", "Number of leads/pages", "Deliverable format"] },
+            "Presentation & Pitch Deck Design": { filters: ["Number of slides", "Tool (PowerPoint/Canva/Keynote)", "Content provided"] }
+        },
+        "Online Coaching": {
+            "Coaching & Lessons": { filters: ["Session Type", "Subject", "Duration"] },
+            "Online Academic Tutoring": { filters: ["Subject", "Level", "Platform (Zoom/Meet)", "Sessions per week"] },
+            "Business & Startup Mentorship": { filters: ["Business stage", "Focus area", "Sessions count"] },
+            "Career & Interview Coaching": { filters: ["Industry", "Mock interview included", "Duration"] },
+            "Language Conversation Practice": { filters: ["Language", "Current level", "Sessions count"] },
+            "Online Fitness & Nutrition Coach": { filters: ["Goal", "Check-in frequency", "Duration (weeks)"] },
+            "Tech & Coding Bootcamps": { filters: ["Stack / tool", "Level", "Live / recorded", "Duration"] }
+        },
+        "Website Services": {
+            "Site Setup": { filters: ["Project type", "Number of pages", "Features required"] },
+            "WordPress & WooCommerce Sites": { filters: ["Site type (business/shop/blog)", "Pages count", "Hosting/domain included"] },
+            "Landing Pages & Sales Funnels": { filters: ["Goal (leads/product launch)", "Copywriting included", "Turnaround"] },
+            "Domain, Hosting & Email Setup": { filters: ["Domain (.co.tz/.com)", "Email accounts count", "SSL included"] },
+            "Website Speed & Maintenance": { filters: ["Platform", "Scope (backup/updates/speed)", "Frequency"] },
+            "Website Redesign & Fixes": { filters: ["Current site type", "Issues / goals", "Timeline"] }
+        },
+        "Remote Support": {
+            "Tech Help": { filters: ["Technical Support", "Software Troubleshooting", "Device Configuration"] },
+            "Software Install & Virus Removal": { filters: ["OS (Windows/Mac/Linux)", "Issue type", "Remote tool"] },
+            "Microsoft 365 / Google Workspace": { filters: ["Number of users", "Task (setup/migrate/support)", "Domain ready"] },
+            "Remote Accounting Software Help": { filters: ["Software (QuickBooks/Tally/Wave)", "Task", "Urgency"] },
+            "Phone & Cloud Backup Setup": { filters: ["Device (Android/iPhone)", "Cloud service", "Data size"] }
+        },
+        "Finance & Legal Online": {
+            "Online Tax & TRA Consultation": { filters: ["Tax category", "Business/individual", "Filing needed"] },
+            "Contract Drafting & Review": { filters: ["Contract type", "Jurisdiction (TZ/EA/Intl)", "Turnaround"] },
+            "Remote Bookkeeping (Monthly)": { filters: ["Monthly transactions", "Software", "Currency"] },
+            "Online Business Valuation": { filters: ["Business size", "Purpose", "Financials ready"] }
+        },
+        "Travel & Booking Online": {
+            "Flight Ticket & Visa Assistance": { filters: ["Destination country", "Passengers", "Travel dates", "Visa type"] },
+            "Custom Safari & Trip Itinerary": { filters: ["Destinations", "Days count", "Budget tier", "Group size"] },
+            "Hotel & Ferry Reservations": { filters: ["Route / city", "Check-in date", "Guests count"] }
         }
-    }, "food": { "Food Services": { "Restaurants Food": { filters: ["Restaurant type", "Menu items", "Serving size"] }, "Catering Services": { filters: ["Event type", "Number of guests", "Menu selection"] }, "Street Food": { filters: ["Food type", "Portion size", "Location"] }, "Personal Chef": { filters: ["Service duration", "Meal plan type", "Number of people"] }, "Food Delivery": { filters: ["Pickup location", "Delivery location", "Urgency"] }, "Meal Prep Plans": { filters: ["Goal", "Calories target", "Duration plan"] }
+    },
+    "food": {
+        "Food Services": {
+            "Restaurants Food": { filters: ["Restaurant type", "Menu items", "Serving size", "Delivery available"] },
+            "Catering Services": { filters: ["Event type", "Number of guests", "Menu selection", "Serving staff included"] },
+            "Street Food": { filters: ["Food type", "Portion size", "Location"] },
+            "Personal Chef": { filters: ["Service duration", "Meal plan type", "Number of people"] },
+            "Food Delivery": { filters: ["Pickup location", "Delivery location", "Urgency"] },
+            "Meal Prep Plans": { filters: ["Goal", "Calories target", "Duration plan", "Meals per day"] },
+            "Office & Corporate Lunch Plans": { filters: ["Number of staff", "Days per week", "Menu variety", "Delivery time"] },
+            "Nyama Choma & BBQ Catering": { filters: ["Meat type (mbuzi/beef/chicken/fish)", "Guest count", "Grill & chef included", "Location"] },
+            "Traditional Tanzanian Dishes": { filters: ["Dish (pilau/biriani/ugali/ndizi/wali)", "Portions", "Spice level", "Delivery"] },
+            "Swahili Bites & Breakfast Packs": { filters: ["Items (vitumbua/mandazi/chapati/samosa)", "Quantity", "Event / daily", "Delivery time"] },
+            "Healthy, Vegan & Keto Meals": { filters: ["Diet type", "Portions / plan", "Allergies / exclusions"] },
+            "School & Institutional Catering": { filters: ["Headcount", "Meals per day", "Contract duration", "Location"] }
+        },
+        "Bakery & Confectionery": {
+            "Wedding & Send-Off Cakes": { filters: ["Number of tiers", "Flavour(s)", "Theme / colours", "Guest count"] },
+            "Birthday & Custom Cakes": { filters: ["Weight (kg)", "Flavour", "Design / photo cake", "Delivery date"] },
+            "Cupcakes, Muffins & Pastries": { filters: ["Item type", "Quantity (dozen/box)", "Flavour(s)", "Custom icing"] },
+            "Fresh Bread, Buns & Croissants": { filters: ["Type", "Quantity", "Wholesale / retail", "Pickup/delivery"] },
+            "Cookies, Biscuits & Desserts": { filters: ["Assortment", "Pack size", "Dietary (eggless/sugar-free)"] }
+        },
+        "Beverages & Coffee Bar": {
+            "Fresh Juices & Smoothies Bar": { filters: ["Flavours", "Litres / cups", "No added sugar", "Event or daily"] },
+            "Mobile Coffee & Tea Station": { filters: ["Event type", "Guest count", "Barista included", "Hours"] },
+            "Mocktails & Cocktail Bartending": { filters: ["Event type", "Guest count", "Alcoholic / non-alcoholic", "Glassware included"] },
+            "Drinking Water & Ice Supply": { filters: ["Type (dispensers/bottles/ice)", "Quantity", "Delivery area", "Frequency"] }
         }
-    }, "rental": { "Rental Services": { "Property Rentals": { filters: ["Property type", "Location", "Size", "Duration"] }, "Vehicle Rentals": { filters: ["Vehicle type", "Fuel policy", "Driver included"] }, "Equipment Rentals": { filters: ["Equipment type", "Power capacity", "Duration"] }, "Event Rentals": { filters: ["Event type", "Guest size", "Setup needed"] }, "Agricultural Rentals": { filters: ["Farm size", "Crop type", "Duration"] }, "Furniture Rentals": { filters: ["Item type", "Condition", "Duration"] }
+    },
+    "rental": {
+        "Rental Services": {
+            "Property Rentals": { filters: ["Property type", "Location", "Size", "Duration"] },
+            "Vehicle Rentals": { filters: ["Vehicle type", "Fuel policy", "Driver included", "Duration (days)"] },
+            "Equipment Rentals": { filters: ["Equipment type", "Power capacity", "Duration"] },
+            "Event Rentals": { filters: ["Event type", "Guest size", "Setup needed", "Duration"] },
+            "Agricultural Rentals": { filters: ["Farm size", "Crop type", "Duration"] },
+            "Furniture Rentals": { filters: ["Item type", "Condition", "Duration"] },
+            "Tents, Chairs & Tables Rental": { filters: ["Guest capacity", "Tent style", "Chairs/tables count", "Delivery & setup"] },
+            "Generator & Power Backup Rental": { filters: ["Capacity (kVA)", "Fuel included", "Duration (hours/days)", "Operator needed"] },
+            "Construction & Scaffolding Rental": { filters: ["Equipment (mixer/vibrator/scaffold)", "Quantity", "Duration (days/weeks)", "Site location"] },
+            "Sound, PA & Stage Equipment Rental": { filters: ["Crowd size", "Items needed", "Technician included", "Duration"] },
+            "Wedding & VIP Car Hire": { filters: ["Car model(s)", "Number of cars", "Chauffeur & ribbon included", "Hours"] },
+            "Safari 4x4 & Tour Vehicle Rental": { filters: ["Vehicle (Land Cruiser/Prado)", "Self-drive / driver-guide", "Days count", "Camping gear"] },
+            "Heavy Machinery Rental": { filters: ["Machine (excavator/grader/crane/forklift)", "Operator & fuel", "Duration", "Site"] },
+            "Cold Room & Freezer Truck Rental": { filters: ["Capacity", "Temperature range", "Duration", "Location"] }
+        },
+        "Fashion & Event Wear Rental": {
+            "Wedding Gown & Veil Rental": { filters: ["Size", "Style", "Accessories included", "Rental days"] },
+            "Men's Suits & Tuxedos Rental": { filters: ["Size", "Colour / style", "Shoes/tie included", "Rental days"] },
+            "Bridesmaids & Evening Dresses": { filters: ["Quantity", "Colour theme", "Sizes", "Event date"] },
+            "Traditional & Cultural Attire": { filters: ["Culture / style", "Gender", "Quantity", "Duration"] },
+            "Graduation Gowns Rental": { filters: ["Level (cert/dip/degree/masters)", "University colour", "Quantity", "Days"] }
+        },
+        "Electronics & Camera Rental": {
+            "Camera, Lens & Gimbal Rental": { filters: ["Equipment model", "Accessories needed", "Rental days", "ID deposit"] },
+            "Drone Rental (with/without Pilot)": { filters: ["Drone model", "Pilot included", "Duration", "Location"] },
+            "Projector, TV & Screen Rental": { filters: ["Size / brightness", "Stand & cables", "Rental days", "Setup"] },
+            "Laptops & Office IT Rental": { filters: ["Quantity", "Specs required", "Duration (days/months)"] },
+            "Gaming Console & VR Rental": { filters: ["Console (PS5/Xbox/VR)", "Controllers count", "Duration (days)"] }
         }
     }
 };
@@ -2414,7 +2753,7 @@ skh.cardEngage = function cardEngage(data, colName) {
     const _saved = !!((_eng.saved || {})[_ekey]);
     const _icLike = (window.SKH_ICONS && window.SKH_ICONS.like) ? window.SKH_ICONS.like : '';
     const _icSave = (window.SKH_ICONS && window.SKH_ICONS.save) ? window.SKH_ICONS.save : '';
-    return `<div class="skh-actions"> <span id="cardLike_${data.id}" onclick="event.stopPropagation(); window.skhCardToggle('like','${skh.skhJsEsc(data.id)}')" title="Like" aria-label="Like" role="button" tabindex="0" class="skh-eng-btn card-eng-like ${_liked ? 'skh-eng-on' : ''}">${_icLike}</span> <span id="cardSave_${data.id}" onclick="event.stopPropagation(); window.skhCardToggle('save','${skh.skhJsEsc(data.id)}')" title="Save" aria-label="Save" role="button" tabindex="0" class="skh-eng-btn card-eng-save ${_saved ? 'skh-eng-on' : ''}">${_icSave}</span> </div>`;
+    return `<div class="skh-actions"> <span data-card-like="${skh.skhJsEsc(data.id)}" onclick="event.stopPropagation(); window.skhCardToggle('like','${skh.skhJsEsc(data.id)}',this)" title="Like" aria-label="Like" role="button" tabindex="0" class="skh-eng-btn card-eng-like ${_liked ? 'skh-eng-on' : ''}">${_icLike}</span> <span data-card-save="${skh.skhJsEsc(data.id)}" onclick="event.stopPropagation(); window.skhCardToggle('save','${skh.skhJsEsc(data.id)}',this)" title="Save" aria-label="Save" role="button" tabindex="0" class="skh-eng-btn card-eng-save ${_saved ? 'skh-eng-on' : ''}">${_icSave}</span> </div>`;
 };
 
 // [PostImage] Picha thabiti (cover) + placeholder + idadi ya picha
@@ -2649,7 +2988,7 @@ skh.cardHeartIcon = function cardHeartIcon(data, colName) {
     const key = collectionName + '__' + data.id;
     const liked = !!((((window.skhEngagementState || {}).liked || {})[key]));
     const on = liked ? ' skh-eng-on' : '';
-    return `<button type="button" id="cardLike_${id}" class="skh-card-heart${on}" onclick="event.stopPropagation(); window.skhCardToggle(&quot;like&quot;,&quot;${id}&quot;)" title="Penda" aria-label="Penda" aria-pressed="${liked ? 'true' : 'false'}">${skh.cardIcon('heart', 14)}</button>`;
+    return `<button type="button" data-card-like="${id}" class="skh-card-heart${on}" onclick="event.stopPropagation(); window.skhCardToggle(&quot;like&quot;,&quot;${id}&quot;,this)" title="Penda" aria-label="Penda" aria-pressed="${liked ? 'true' : 'false'}">${skh.cardIcon('heart', 14)}</button>`;
 };
 
 // ============================================================

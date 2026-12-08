@@ -7,7 +7,7 @@
  */
 const skh = window.skh || {};
 const MSG_URL = 'https://www.gstatic.com/firebasejs/10.8.1/firebase-messaging.js';
-const LABELS = { orders: 'Oda', payments: 'Malipo na SokoPay', delivery: 'Usafirishaji', chat: 'Ujumbe na maoni', auctions: 'Minada', promotions: 'Ofa na matangazo' };
+const LABELS = { orders: 'Oda', services: 'Huduma', payments: 'Malipo na SokoPay', delivery: 'Usafirishaji', chat: 'Ujumbe na maoni', auctions: 'Minada', promotions: 'Ofa na matangazo' };
 const LS_TOKEN = 'skh_push_token';
 
 function vapid() {
@@ -56,7 +56,7 @@ async function prefs() {
 }
 
 function panelHtml(state, p) {
-    const cats = Object.assign({ orders: true, payments: true, delivery: true, chat: true, auctions: true, promotions: false }, (p && p.categories) || {});
+    const cats = Object.assign({ orders: true, services: true, payments: true, delivery: true, chat: true, auctions: true, promotions: false }, (p && p.categories) || {});
     const on = state === 'on';
     let h = '<div id="skhPushPanel" style="border:1px solid #e2e8f0;border-radius:14px;padding:12px;margin:0 0 12px;font-size:13px;color:#334155;">'
         + '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;"><b style="color:#13231e;">Arifa za simu</b>'

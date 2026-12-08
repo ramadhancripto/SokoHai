@@ -1832,28 +1832,49 @@ window.updateDeliverySubcats = function() {
     }
 
     let vehicles = [];
+    const isEn = (window.SokoHaiLMS && window.SokoHaiLMS.lang === 'en');
 
     if (category === 'Passengers') {
-        // Maelezo ya abiria
         if(paxDiv) paxDiv.style.display = 'block';
-        vehicles = ["Bodaboda", "Bajaji", "Taxi", "Van", "Bus"];
-    } 
+        vehicles = ["Bodaboda", "Bajaji", "Taxi", "Noah / Alphard", "Van", "Hiace / Minibus", "Coaster", "Bus", "Boat / Ferry"];
+    }
     else if (category === 'Livestock') {
-        // Maelezo ya mifugo
         if(livestockDiv) livestockDiv.style.display = 'block';
-        vehicles = ["Pickup", "Fuso", "Truck"];
-    } 
-    else if (category === 'Cargo') {
-        // Maelezo ya mizigo mikubwa na vifurushi
+        vehicles = ["Kirikuu", "Pickup", "Canter", "Fuso", "Truck", "Trailer"];
+    }
+    else if (category === 'Parcel') {
         if(cargoDiv) cargoDiv.style.display = 'block';
-        vehicles = ["Bodaboda", "Bajaji", "Pickup", "Van", "Fuso", "Truck", "Trailer"];
+        vehicles = ["Bicycle / Courier", "Bodaboda", "Bajaji", "Taxi", "Van", "Bus", "Boat / Ferry"];
+    }
+    else if (category === 'Agriculture') {
+        if(cargoDiv) cargoDiv.style.display = 'block';
+        vehicles = ["Bajaji", "Kirikuu", "Pickup", "Canter", "Fuso", "Truck", "Tipper", "Trailer"];
+    }
+    else if (category === 'ColdChain') {
+        if(cargoDiv) cargoDiv.style.display = 'block';
+        vehicles = ["Bodaboda", "Van", "Refrigerated Truck", "Truck", "Trailer"];
+    }
+    else if (category === 'Relocation') {
+        if(cargoDiv) cargoDiv.style.display = 'block';
+        vehicles = ["Kirikuu", "Pickup", "Van", "Canter", "Fuso", "Truck"];
+    }
+    else if (category === 'HeavyMachinery') {
+        if(cargoDiv) cargoDiv.style.display = 'block';
+        vehicles = ["Tipper", "Tanker", "Fuso", "Truck", "Flatbed / Lowbed", "Tow Truck", "Trailer"];
+    }
+    else if (category === 'Cargo') {
+        if(cargoDiv) cargoDiv.style.display = 'block';
+        vehicles = ["Bicycle / Courier", "Bodaboda", "Bajaji", "Kirikuu", "Pickup", "Van", "Canter", "Fuso", "Truck", "Refrigerated Truck", "Tipper", "Tanker", "Flatbed / Lowbed", "Trailer", "Boat / Ferry"];
     }
 
     // Jaza Dropdown ya Chombo kiotomatiki kulingana na huduma
     if (typeSelect) {
-        typeSelect.innerHTML = `<option value="">-- Chagua Chombo Kinachohitajika --</option>` + 
+        const ph = isEn ? '-- Select required vehicle --' : '-- Chagua Chombo Kinachohitajika --';
+        typeSelect.innerHTML = `<option value="">${ph}</option>` +
                                vehicles.map(v => `<option value="${v}">${v}</option>`).join('');
     }
+    const specBox = document.getElementById('rideExtraFeaturesDiv');
+    if (specBox) specBox.style.display = category ? 'block' : 'none';
 };
 
 window.updateDeliveryFilters = function() {
@@ -2111,9 +2132,13 @@ window.loadHubDetailedRequests = async function() {
 
         if(!snap.empty) {
             snap.forEach(docSnap => {
-                const r = docSnap.data();
+                const r = docSnap.data() || {};
+                const sName = skh.skhEscape(r.senderName || 'Mteja');
+                const iTitle = skh.skhEscape(r.itemTitle || r.title || 'Huduma');
+                const detail = skh.skhEscape(r.detail1 || r.description || '');
+                const amt = Number(r.detail2 || r.budget || 0) || 0;
                 html += `
-                    <div style="background:white; border:1px solid #cbd5e1; padding:20px; border-radius:16px; display:flex; justify-content:space-between; align-items:center; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); text-align:left;"> <div> <b style="font-size:15px; color:#0f172a; display:block; margin-bottom:4px;"> Mteja: ${r.senderName}</b> <small style="color:gray; display:block; margin-bottom:5px;">Aina ya Kazi: ${skh.skhEscape(r.itemTitle)}</small> <span style="font-size:12px; display:block; color:#475569; background:#f1f5f9; padding:8px; border-radius:8px;">Maelezo: ${r.detail1}</span> <b style="display:block; color:var(--terracotta); font-size:14px; margin-top:8px;">Malipo yaliyotengwa: TZS ${parseFloat(r.detail2 || 0).toLocaleString()}</b> </div> <div style="display:flex; flex-direction:column; gap:8px;"> <button onclick="window.skhServiceOffer('${docSnap.id}', '${r.senderId}', '${skh.skhEscape(r.itemTitle)}')" style="padding:10px 20px; background:#fff; color:#1268A8; border:1px solid #1268A8; border-radius:8px; font-weight:bold; cursor:pointer; font-size:12px;">Toa Ofa</button> <button onclick="window.acceptHubServiceRequest('${docSnap.id}', '${r.senderName.replace(/'/g, "\\'")}', '${r.itemTitle.replace(/'/g, "\\'")}', ${parseFloat(r.detail2 || 0)}, '${r.senderId}')" style="padding:10px 20px; background:var(--green); color:white; border:none; border-radius:8px; font-weight:bold; cursor:pointer; font-size:12px;">Kubali Kazi</button> <button onclick="window.rejectHubServiceRequest('${docSnap.id}')" style="padding:10px 20px; background:#fee2e2; color:#ef4444; border:none; border-radius:8px; font-weight:bold; cursor:pointer; font-size:12px;">Kataa</button> </div> </div>`;
+                    <div style="background:white; border:1px solid #cbd5e1; padding:20px; border-radius:16px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); text-align:left;"> <div> <b style="font-size:15px; color:#18352D; display:block; margin-bottom:4px;"> Mteja: ${sName}</b> <small style="color:#526962; display:block; margin-bottom:5px;">Aina ya Kazi: ${iTitle}</small> <span style="font-size:12px; display:block; color:#334155; background:#f1f5f9; padding:8px; border-radius:8px;">Maelezo: ${detail}</span> <b style="display:block; color:var(--terracotta); font-size:14px; margin-top:8px;">Malipo yaliyotengwa: TZS ${amt.toLocaleString()}</b> </div> <div style="display:flex; flex-direction:column; gap:8px;"> <button onclick="window.skhServiceOffer('${skh.skhJsEsc(docSnap.id)}', '${skh.skhJsEsc(r.senderId || '')}', '${skh.skhJsEsc(r.itemTitle || r.title || '')}')" style="padding:10px 20px; background:#fff; color:#1268A8; border:1px solid #1268A8; border-radius:8px; font-weight:bold; cursor:pointer; font-size:12px;">Toa Ofa</button> <button onclick="window.acceptHubServiceRequest('${skh.skhJsEsc(docSnap.id)}', '${skh.skhJsEsc(r.senderName || '')}', '${skh.skhJsEsc(r.itemTitle || r.title || '')}', ${amt}, '${skh.skhJsEsc(r.senderId || '')}')" style="padding:10px 20px; background:var(--green); color:white; border:none; border-radius:8px; font-weight:bold; cursor:pointer; font-size:12px;">Kubali Kazi</button> <button onclick="window.rejectHubServiceRequest('${skh.skhJsEsc(docSnap.id)}')" style="padding:10px 20px; background:#fee2e2; color:#b91c1c; border:none; border-radius:8px; font-weight:bold; cursor:pointer; font-size:12px;">Kataa</button> </div> </div>`;
             });
         } else {
             // [REAL DATA 2026-09] MOCKS zimeondolewa kabisa — onyesha ukweli:
@@ -2201,21 +2226,59 @@ window.loadHubDetailedActiveTasks = async function() {
     area.innerHTML = '<p style="text-align:center; color:gray; padding:20px;"> Inapakia kazi zinazoendelea sasa hivi...</p>';
 
     try {
-        const q = skh.query(skh.collection(skh.db, "orders"), skh.where("sellerId", "==", skh.currentUser.uid), skh.where("status", "==", "held"));
-        const snap = await skh.getDocs(q);
-        let html = '';
-
-        if(!snap.empty) {
-            snap.forEach(docSnap => {
-                const od = docSnap.data();
-                html += `
-                    <div style="background:white; border:1px solid #cbd5e1; padding:20px; border-radius:16px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; text-align:left;"> <div style="flex:1;"> <span style="font-size:12.5px; background:#e0f2fe; color:#03509d; padding:2px 8px; border-radius:10px; font-weight:bold;">Safarini / In Progress</span> <b style="font-size:15px; color:#0f172a; display:block; margin-top:8px;"> Kazi: ${skh.skhEscape(od.itemTitle)}</b> <span style="font-size:12px; display:block; color:gray; margin-top:3px;">Mteja: ${skh.skhEscape(od.buyerName || '')} | Thamani: TZS ${(od.amount != null ? Number(od.amount) : 0).toLocaleString()}</span> <div style="width:100%; height:8px; background:#e2e8f0; border-radius:4px; overflow:hidden; margin-top:8px;"> <div style="width:60%; height:100%; background:var(--primary-blue);"></div> </div> </div> <div style="margin-left:20px; text-align:right;"> <button onclick="window.completeServiceTaskPro('${docSnap.id}', '${od.buyerId}', '${od.itemTitle.replace(/'/g, "\\'")}')" style="padding:10px 18px; background:var(--green); color:white; border:none; border-radius:8px; font-weight:bold; cursor:pointer; font-size:13px;">Kamilisha Kazi</button> </div> </div>`;
-            });
-        } else {
-            // [REAL DATA 2026-09] Mock tasks zimeondolewa — hali ya kweli.
-            html = `<div style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:16px; padding:30px; text-align:center; color:#64748b;"> <p style="margin:0; font-size:14px;">${T('hub_tasks_empty', 'Hakuna kazi inayoendelea kwa sasa.')}</p> </div>`;
-        }
-        area.innerHTML = html;
+        const me = skh.currentUser.uid;
+        const ACTIVE_ORDER_ST = new Set(['awaiting_payment', 'held', 'accepted', 'in_progress', 'provider_completed', 'shipped']);
+        const ACTIVE_REQ_ST = new Set(['accepted', 'in_progress', 'provider_completed']);
+        const [asSellerOrd, asBuyerOrd, asProvReq, asSeekReq] = await Promise.all([
+            skh.getDocs(skh.query(skh.collection(skh.db, "orders"), skh.where("sellerId", "==", me), skh.limit(60))).catch(() => ({ docs: [] })),
+            skh.getDocs(skh.query(skh.collection(skh.db, "orders"), skh.where("buyerId", "==", me), skh.limit(60))).catch(() => ({ docs: [] })),
+            skh.getDocs(skh.query(skh.collection(skh.db, "requests"), skh.where("assignedProviderId", "==", me), skh.limit(60))).catch(() => ({ docs: [] })),
+            skh.getDocs(skh.query(skh.collection(skh.db, "requests"), skh.where("senderId", "==", me), skh.limit(60))).catch(() => ({ docs: [] }))
+        ]);
+        const cards = [];
+        const coveredReqIds = new Set();
+        asProvReq.docs.concat(asSeekReq.docs).forEach(d => {
+            const r = d.data() || {};
+            if (!ACTIVE_REQ_ST.has(String(r.status || ''))) return;
+            if (coveredReqIds.has(d.id)) return;
+            coveredReqIds.add(d.id);
+            const isProv = r.assignedProviderId === me;
+            const st = String(r.status || 'accepted');
+            const title = skh.skhEscape(r.title || r.itemTitle || 'Huduma');
+            const peer = skh.skhEscape(isProv ? (r.senderName || 'Mteja') : (r.assignedProviderName || 'Mtoa Huduma'));
+            const amt = Number(r.agreedPrice || r.budget || r.detail2 || 0) || 0;
+            const actions = isProv
+                ? `${st === 'accepted' ? `<button type="button" onclick="window.skhServiceJobAction('${skh.skhJsEsc(d.id)}','start')" style="padding:8px 14px;background:#0ea5e9;color:#fff;border:none;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;">Anza Kazi</button>` : ''}
+                   ${['accepted', 'in_progress'].includes(st) ? `<button type="button" onclick="window.skhServiceJobAction('${skh.skhJsEsc(d.id)}','mark_done')" style="padding:8px 14px;background:var(--green,#18A982);color:#fff;border:none;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;">Weka Imekamilika</button>` : '<small style="color:#92400e;font-weight:700;">Inasubiri uthibitisho wa mwombaji</small>'}`
+                : `<button type="button" onclick="window.skhServiceJobAction('${skh.skhJsEsc(d.id)}','confirm_complete')" style="padding:8px 14px;background:var(--green,#18A982);color:#fff;border:none;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;">Thibitisha Imekamilika</button>`;
+            cards.push(`<div style="background:#fff;border:1px solid #D5E2DE;padding:16px 18px;border-radius:14px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;text-align:left;">
+                <div style="flex:1;min-width:200px;">
+                    <span style="font-size:11px;background:${isProv ? '#EAF8F2' : '#E0F2FE'};color:${isProv ? '#17604E' : '#075985'};padding:3px 9px;border-radius:999px;font-weight:800;">${isProv ? 'Kama Mtoa Huduma' : 'Kama Mwombaji'} · ${skh.skhEscape(st.toUpperCase())}</span>
+                    <b style="font-size:15px;color:#18352D;display:block;margin-top:6px;">${title}</b>
+                    <small style="color:#526962;display:block;margin-top:2px;">${isProv ? 'Mwombaji' : 'Mtoa Huduma'}: ${peer} · TSh ${amt.toLocaleString()}</small>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">${actions}</div>
+            </div>`);
+        });
+        asSellerOrd.docs.concat(asBuyerOrd.docs).forEach(docSnap => {
+            const od = docSnap.data() || {};
+            if (od.requestId && coveredReqIds.has(od.requestId)) return;
+            if (od.collectionName && od.collectionName !== 'services') return;
+            if (!ACTIVE_ORDER_ST.has(String(od.status || ''))) return;
+            const isSeller = od.sellerId === me;
+            const title = skh.skhEscape(od.itemTitle || 'Huduma');
+            cards.push(`<div style="background:white;border:1px solid #cbd5e1;padding:16px 18px;border-radius:14px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;text-align:left;">
+                <div style="flex:1;min-width:200px;">
+                    <span style="font-size:11px;background:#e0f2fe;color:#03509d;padding:3px 9px;border-radius:999px;font-weight:800;">${isSeller ? 'Kama Mtoa Huduma' : 'Kama Mwombaji'} · ${skh.skhEscape(String(od.status || '').toUpperCase())}</span>
+                    <b style="font-size:15px;color:#18352D;display:block;margin-top:6px;">Kazi: ${title}</b>
+                    <span style="font-size:12px;display:block;color:#526962;margin-top:2px;">${isSeller ? 'Mteja: ' + skh.skhEscape(od.buyerName || '') : 'Mtaalamu: ' + skh.skhEscape(od.sellerName || '')} | TZS ${(od.amount != null ? Number(od.amount) : 0).toLocaleString()}</span>
+                </div>
+                <div>${isSeller && od.status === 'held' ? `<button onclick="window.completeServiceTaskPro('${skh.skhJsEsc(docSnap.id)}', '${skh.skhJsEsc(od.buyerId || '')}', '${skh.skhJsEsc(od.itemTitle || '')}')" style="padding:9px 16px;background:var(--green);color:white;border:none;border-radius:8px;font-weight:bold;cursor:pointer;font-size:12.5px;">Kamilisha Kazi</button>` : ''}</div>
+            </div>`);
+        });
+        area.innerHTML = cards.length
+            ? cards.join('')
+            : `<div style="background:#f8fafc;border:1px dashed #cbd5e1;border-radius:16px;padding:30px;text-align:center;color:#64748b;"><p style="margin:0;font-size:14px;">${T('hub_tasks_empty', 'Hakuna kazi inayoendelea kwa sasa.')}</p></div>`;
     } catch(e) {
         area.innerHTML = `<p style="color:red; text-align:center;">Makosa ya kupakia kazi: ${skh.skhEscape(e.message)}</p>`;
     }

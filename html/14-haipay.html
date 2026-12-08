@@ -258,7 +258,8 @@
                             <label style="font-size: 13px; font-weight: bold; color: gray; display: block; margin-bottom: 4px;">MAELEZO YA MUAMALA (NOTES) *</label>
                             <input type="text" id="spLipaNotes" placeholder="Mf: Malipo ya fundi umeme au shehena ya mchele..." style="width: 100%; padding: 14px; border-radius: 12px; border: 1px solid #cbd5e1; outline: none; margin-bottom: 20px; box-sizing: border-box;">
 
-                            <button onclick="alert(' MALIPO YAMEFANIKIWA! Pesa imetumwa na settlement engine imesajili muamala.')" id="btnSubmitLipaDirect" style="width: 100%; padding: 18px; background: #18A982; color: white; border: none; border-radius: 14px; font-weight: 900; font-size: 14px; cursor: pointer; text-transform: uppercase; box-shadow: 0 4px 15px rgba(0, 80, 157, 0.25);"> TUMA / LIPA PESA SASA (INSTANT SETTLEMENT)</button>
+                            <button type="button" id="btnSubmitLipaDirect" disabled aria-disabled="true" title="Malipo ya moja kwa moja bado hayajawashwa kwenye server; tumia SokoPay Escrow Link." style="width: 100%; padding: 18px; background: #94a3b8; color: white; border: none; border-radius: 14px; font-weight: 900; font-size: 14px; cursor: not-allowed; text-transform: uppercase;"> LIPA MOJA KWA MOJA (INAKUJA HIVI KARIBUNI)</button>
+                            <p style="font-size: 12px; color: #475569; margin: 10px 0 0; text-align: center;">Kwa malipo salama yaliyothibitishwa na server sasa hivi, <button type="button" onclick="if(window.switchSokoPayTab) window.switchSokoPayTab('pay');" style="background:none;border:none;color:#0f766e;font-weight:700;text-decoration:underline;cursor:pointer;padding:0;">tumia Lipa kwa Escrow Link</button>.</p>
                         </div>
                     </div>
 
@@ -267,9 +268,9 @@
                         <div style="background: white; border: 1px solid #cbd5e1; border-radius: 20px; padding: 20px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); text-align: left;">
                             <span class="sp-widget-title" style="font-size: 12px; font-weight: 900; color: #000000; text-transform: uppercase; letter-spacing: 0.5px; border-left: 4px solid #10b981; padding-left: 10px; margin-bottom: 15px; display: block;"> Quick Lipa Actions</span>
                             <div style="display: flex; flex-direction: column; gap: 10px;">
-                                <button onclick="window.spScanQr()" style="padding: 14px; background: #10b981; color: white; border: none; border-radius: 10px; font-size: 12px; font-weight: bold; cursor: pointer; text-align: center; width: 100%;"> Scan QR Lipa Code</button>
-                                <button onclick="prompt('Andika SokoPay ID au namba ya unayemuomba pesa:','07XXXXXXXX')" style="padding: 14px; background: #f59e0b; color: white; border: none; border-radius: 10px; font-size: 12px; font-weight: bold; cursor: pointer; text-align: center; width: 100%;"> Request Money (Tuma Ombi)</button>
-                                <button onclick="window.openSokoPayDeposit()" style="padding: 14px; background: #18A982; color: white; border: none; border-radius: 10px; font-size: 12px; font-weight: bold; cursor: pointer; text-align: center; width: 100%;"> Top Up Wallet</button>
+                                <button type="button" onclick="window.spScanQr()" style="padding: 14px; background: #10b981; color: white; border: none; border-radius: 10px; font-size: 12px; font-weight: bold; cursor: pointer; text-align: center; width: 100%;"> Scan QR Lipa Code</button>
+                                <button type="button" onclick="if(window.switchSokoPayTab) window.switchSokoPayTab('create');" style="padding: 14px; background: #d97706; color: white; border: none; border-radius: 10px; font-size: 12px; font-weight: bold; cursor: pointer; text-align: center; width: 100%;"> Request Money (Unda Escrow Link)</button>
+                                <button type="button" onclick="window.openSokoPayDeposit()" style="padding: 14px; background: #18A982; color: white; border: none; border-radius: 10px; font-size: 12px; font-weight: bold; cursor: pointer; text-align: center; width: 100%;"> Top Up Wallet</button>
                             </div>
                         </div>
 

@@ -6,6 +6,7 @@ import { getSellerSubcategories } from '../../shared/product-taxonomy-bridge.mjs
 import { channelsFromVisibility } from '../../shared/product-listing-core.mjs';
 import '../../shared/quantity-core.js'; // [POS 2026-11-01] sets globalThis.SKHQuantityCore (kg/L/m decimals)
 import '../../shared/delivery-destination-core.js'; // [PART 5B-3] globalThis.SKHDestinationCore (anwani ya kufikishiwa)
+import { retryProfileBootstrap, clearProfileBootstrapRetryState } from '../../shared/profile-bootstrap-retry.mjs';
 
 // Onyesha / ficha kitufe cha "+" (UZA) kwenye bottom nav.
 // Nav tabs hubaki — ni kitufe cha "+" tu kinachobadilika.
@@ -185,37 +186,59 @@ window.doLogin = async function(event) {
         } 
     };
 
-window.doSignup = async function(event) { 
+window.doSignup = async function(event) {
     if(event) event.preventDefault();
     const n = document.getElementById('signupName')?.value.trim();
-    const e = document.getElementById('signupEmail')?.value.trim(); 
-    const ph = document.getElementById('signupPhone')?.value.trim(); 
-    const p = document.getElementById('signupPass')?.value; 
-    const agentCode = document.getElementById('signupAgentCode')?.value.trim() || ""; 
-    
-    if(!n || !e || !ph || !p) { alert(" Jaza sehemu zote."); return; } 
-    
-    try { 
-        const cred = await skh.createUserWithEmailAndPassword(skh.auth, e, p); 
+    const e = document.getElementById('signupEmail')?.value.trim();
+    const ph = document.getElementById('signupPhone')?.value.trim();
+    const p = document.getElementById('signupPass')?.value;
+    const agentCode = document.getElementById('signupAgentCode')?.value.trim() || "";
+
+    if(!n || !e || !ph || !p) { alert(" Jaza sehemu zote."); return; }
+
+    try {
+        const cred = await skh.createUserWithEmailAndPassword(skh.auth, e, p);
         await skh.sendEmailVerification(cred.user);
-        await skh.updateProfile(cred.user, { displayName: n }); 
-        
-        await skh.setDoc(skh.doc(skh.db, "users", cred.user.uid), { 
-            uid: cred.user.uid, 
-            fullName: n, 
-            phone: ph, 
-            email: e, 
-            agentCode: agentCode,
-            createdAt: new Date().toISOString(), 
-            walletBalance: 0,
-            followers:[], 
-            following:[] 
-        }); 
-        
+        await skh.updateProfile(cred.user, { displayName: n });
+
+        // Profile bootstrap with bounded retry for Firestore transaction failures
+        const uid = cred.user.uid;
+        const bootstrapKey = `signup_${uid}`;
+        await retryProfileBootstrap(bootstrapKey, async () => {
+          await skh.setDoc(skh.doc(skh.db, "users", uid), {
+              uid: uid,
+              fullName: n,
+              phone: ph,
+              email: e,
+              agentCode: agentCode,
+              createdAt: new Date().toISOString(),
+              walletBalance: 0,
+              followers:[],
+              following:[]
+          });
+        }, {
+          maxRetries: 5,
+          initialDelay: 1000,
+          maxDelay: 16000,
+          shouldRetry: (err) =>
+            err &&
+            err.code &&
+            (
+              err.code.includes('transaction') ||
+              err.code.includes('aborted') ||
+              err.code.includes('failed-precondition') ||
+              err.code === 'permission-denied' ||
+              err.code === 'unavailable'
+            ),
+          logPrefix: '[SIGNUP-BOOTSTRAP]'
+        });
+        // Clear retry state on success
+        clearProfileBootstrapRetryState(bootstrapKey);
+
         // [OFFLINE 2026-09] Kumbuka email ya usajili kwa kuingia baadaye.
         try { skh.localStorage.setItem('sokohai_last_email', e); } catch (e2) {}
-        closeModals(); 
-        
+        closeModals();
+
         // Onyesha Welcome Alert yenye jina lake halisi mara moja baada ya signup
         setTimeout(function () {
             try {
@@ -224,9 +247,9 @@ window.doSignup = async function(event) {
                 }
             } catch (e3) { /* non-blocking */ }
         }, 300);
-    } catch(err) { 
-        alert(" Kosa: " + err.message); 
-    } 
+    } catch(err) {
+        alert(" Kosa: " + err.message);
+    }
 };
 
 window.getOptimizedImageUrl = skh.getOptimizedImageUrl;
@@ -236,18 +259,40 @@ window.doGoogleLogin = async function() {
     try {
         const result = await skh.signInWithPopup(skh.auth, provider);
         const user = result.user;
-        
+
         // Kagua kama huyu ni user mpya, kama ndio msajili Firestore
         const userDoc = await skh.getDoc(skh.doc(skh.db, "users", user.uid));
         if (!userDoc.exists()) {
-            await skh.setDoc(skh.doc(skh.db, "users", user.uid), {
-                uid: user.uid,
-                fullName: user.displayName,
-                email: user.email,
-                photoURL: user.photoURL,
-                createdAt: new Date().toISOString(),
-                walletBalance: 0
+            // Profile bootstrap with bounded retry for Firestore transaction failures
+            const uid = user.uid;
+            const bootstrapKey = `google_${uid}`;
+            await retryProfileBootstrap(bootstrapKey, async () => {
+              await skh.setDoc(skh.doc(skh.db, "users", uid), {
+                  uid: uid,
+                  fullName: user.displayName,
+                  email: user.email,
+                  photoURL: user.photoURL,
+                  createdAt: new Date().toISOString(),
+                  walletBalance: 0
+              });
+            }, {
+              maxRetries: 5,
+              initialDelay: 1000,
+              maxDelay: 16000,
+              shouldRetry: (err) =>
+                err &&
+                err.code &&
+                (
+                  err.code.includes('transaction') ||
+                  err.code.includes('aborted') ||
+                  err.code.includes('failed-precondition') ||
+                  err.code === 'permission-denied' ||
+                  err.code === 'unavailable'
+                ),
+              logPrefix: '[GOOGLE-BOOTSTRAP]'
             });
+            // Clear retry state on success
+            clearProfileBootstrapRetryState(bootstrapKey);
         }
         closeModals();
         setTimeout(function() {
@@ -1065,7 +1110,7 @@ window.submitService = async function(event) {
 
     try {
         const imageUrl = await skh.uploadImage('servImage');
-        const docId = await skh.saveData('services', {
+        const svcData = {
             role: role,
             title: title,
             section: section,
@@ -1076,7 +1121,11 @@ window.submitService = async function(event) {
             location: loc,
             image: imageUrl || "",
             createdAt: new Date().toISOString()
-        });
+        };
+        if (window.SKHAdminHierarchy && typeof window.SKHAdminHierarchy.buildServiceIndexFields === 'function') {
+            Object.assign(svcData, window.SKHAdminHierarchy.buildServiceIndexFields(svcData));
+        }
+        const docId = await skh.saveData('services', svcData);
 
         if(docId) {
             if (typeof window.skhIsLocalId === 'function' && window.skhIsLocalId(docId)) {
@@ -1161,11 +1210,13 @@ window.submitDelivery = async function(event) {
         // 2. Pandisha picha ya chombo
         const imageUrl = await skh.uploadImage('delImage');
 
-        // 3. Jenga data kamili kwa database ya Sokohai
-        const deliveryData = {
+        // 3. Jenga data kamili kwa database ya Sokohai [HARDENING A1+A3: contact -> private/contact, index fields normalized]
+        const rawDriverPhone = (document.getElementById('delPhone') ? document.getElementById('delPhone').value.trim() : '');
+        const deliveryBase = {
             title: document.getElementById('delTitle').value.trim(),
             accountType: document.getElementById('delAccountType').value,
             supportedServices: selectedServices, // Array ya mambo anayobeba
+            vehicleFeatures: Array.from(document.querySelectorAll('#deliveryForm .del-vehicle-feature:checked')).map(cb => cb.value),
             vehicleType: document.getElementById('delVehicleType').value,
             vehicleReg: document.getElementById('delVehicleReg').value.trim().toUpperCase(),
             maxWeight: document.getElementById('delMaxWeight').value.trim(),
@@ -1175,16 +1226,19 @@ window.submitDelivery = async function(event) {
             destinationRegion: document.getElementById('delToRegion').value.trim(),
             fullRoute: document.getElementById('delFullRoute').value.trim(),
             driverName: document.getElementById('delDriverName').value.trim(),
-            contact: document.getElementById('delPhone').value.trim(),
             description: (document.getElementById('delDesc') ? document.getElementById('delDesc').value.trim() : ""),
             image: imageUrl || '', // [PRIVACY 2026-11-21] no third-party placeholder URL stored; cards draw a local placeholder
             online: true, // Anaonekana live kuanzia sasa
             status: "available",
+            availabilityStatus: "available",
             // [NEGO LOCK §21/§22] Transporter Settings — msafiri anajiamulia.
             // Field hii ndiyo kweli ambayo Backend Gate inaitafuta (34-chat-core).
             negotiationAllowed: (function(){ var el = document.getElementById('delNegoAllowed'); return el ? !!el.checked : true; })(),
             createdAt: new Date().toISOString()
         };
+        const idxFields = (window.SKHAdminHierarchy && typeof window.SKHAdminHierarchy.buildTransportIndexFields === 'function')
+            ? window.SKHAdminHierarchy.buildTransportIndexFields(deliveryBase) : {};
+        const deliveryData = Object.assign({}, deliveryBase, idxFields);
 
         const docId = await skh.saveData('drivers', deliveryData);
 
@@ -1195,6 +1249,19 @@ window.submitDelivery = async function(event) {
                 closeModals(); if (window.skhPublishOutbox) window.skhPublishOutbox.refresh();
                 if (typeof loadAndRenderDashboard === 'function') loadAndRenderDashboard();
                 return;
+            }
+            // Store private phone strictly inside drivers/{docId}/private/contact (never in public listing)
+            if (rawDriverPhone && skh.setDoc && skh.doc && skh.db && skh.currentUser) {
+                try {
+                    await skh.setDoc(skh.doc(skh.db, 'drivers', docId, 'private', 'contact'), {
+                        phone: rawDriverPhone.slice(0, 40),
+                        contactName: deliveryBase.driverName.slice(0, 120),
+                        ownerUid: skh.currentUser.uid,
+                        updatedAt: new Date().toISOString()
+                    }, { merge: true });
+                } catch (cErr) {
+                    console.warn('[drivers/private/contact]', cErr && cErr.message);
+                }
             }
             alert(" HONGERA!\nUsafiri wako umesajiliwa kikamilifu kwenye database ya Sokohai Transport Network.");
             document.getElementById('deliveryForm').reset();

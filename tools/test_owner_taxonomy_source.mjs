@@ -30,7 +30,8 @@ t('no duplicate product-type ids after merge', () => {
 t('no new sub-category invented: every owner branch is a runtime sub-category or base branch', () => {
   const owner = require('../shared/canonical-taxonomy-owner-branches.js');
   for (const [cid, branches] of Object.entries(owner)) for (const b of Object.keys(branches)) {
-    const ok = (data.PRODUCT_SUBCATEGORIES[cid] || []).includes(b);
+    const allowed = data.PRODUCT_SUBCATEGORIES[cid] || data.CATEGORY_CLASSIFICATIONS?.[cid]?.productBranches || [];
+    const ok = allowed.includes(b);
     assert.ok(ok, cid + '/' + b);
   }
 });

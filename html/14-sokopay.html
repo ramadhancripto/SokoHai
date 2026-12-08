@@ -1,68 +1,69 @@
-<!-- 1. LEFT SIDEBAR OF SOKOPAY (Re-engineered for Dynamic SokoPay Navigation) -->
-        <div class="sp-sidebar" id="sokopayLeftSidebar" style="width: 260px; background: #ffffff; color: #18352D; padding: 20px 15px; display: flex; flex-direction: column; justify-content: space-between; flex-shrink: 0; box-sizing: border-box; border-right: 1px solid #E5ECEC; height: 100%;">
-            <div>
+<!-- 1. LEFT SIDEBAR OF SOKOPAY (Fixed Header + Independent Scroll + Crisp Light-Theme Contrast) -->
+        <div class="sp-sidebar" id="sokopayLeftSidebar" style="width: 260px; background: #ffffff; color: #18352D; padding: 16px 14px; display: flex; flex-direction: column; flex-shrink: 0; box-sizing: border-box; border-right: 1px solid #E5ECEC; height: 100%; min-height: 0; overflow: hidden;">
+            <div style="display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden;">
                 <!-- Brand Logo & Name -->
-                <div class="sp-sidebar-brand" style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px; padding-left: 10px;">
-                    <div class="sp-brand-logo" style="width: 32px; height: 32px; background: #18A982; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 900; color: white; font-size: 18px;">S</div>
-                    <span class="sp-brand-name" style="font-size: 18px; font-weight: 900; color: white; letter-spacing: 0.5px;">SokoPay</span>
-                    <span class="sp-wallet-chip" id="spSidebarBalanceTop">TZS 0</span>
+                <div class="sp-sidebar-brand" style="display: flex; align-items: center; gap: 10px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid #E5ECEC; flex-shrink: 0;">
+                    <button type="button" class="skh-dash-back-btn" data-skh-top-back="1" onclick="window.skhBack ? window.skhBack() : (window.closeSokoPay && window.closeSokoPay())" aria-label="Rudi nyuma" style="padding:5px 8px;font-size:12px;">&#8592;</button>
+                    <div class="sp-brand-logo" style="width: 30px; height: 30px; background: #18A982; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 900; color: #ffffff; font-size: 16px; flex-shrink: 0;">S</div>
+                    <span class="sp-brand-name" style="font-size: 16px; font-weight: 900; color: #17604E; letter-spacing: 0.3px;">SokoPay</span>
+                    <span class="sp-wallet-chip" id="spSidebarBalanceTop" style="margin-left:auto;color:#17604E;background:#EAF8F2;border:1px solid #CFE9DF;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:800;">TZS 0</span>
                 </div>
 
-                                <!-- Navigation List -->
-                <div class="sp-sidebar-menu" style="display: flex; flex-direction: column; gap: 4px; flex-grow: 1; overflow-y: auto; text-align: left; padding-right: 5px;">
-                    <span class="sp-menu-heading" style="font-size: 12px; font-weight: 800; color: rgba(255, 255, 255, 0.35); text-transform: uppercase; margin: 15px 0 5px 12px; letter-spacing: 0.8px; display: block;">SOKOPAY MVP</span>
+                <!-- Navigation List (Independent vertical scroll) -->
+                <div class="sp-sidebar-menu" style="display: flex; flex-direction: column; gap: 4px; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; text-align: left; padding-right: 4px;">
+                    <span class="sp-menu-heading" data-skh-sw="SokoPay" data-skh-en="SokoPay" style="font-size: 11px; font-weight: 800; color: #526962; text-transform: uppercase; margin: 10px 0 4px 10px; letter-spacing: 0.8px; display: block;">SokoPay</span>
 
-                    <button class="sp-sidebar-link active" id="spBtn_overview" onclick="window.toggleSokoPayTab('overview')" style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; color: white; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; background: #18A982; border: none; width: 100%; text-align: left; box-sizing: border-box; transition: 0.2s;">
-                        <span></span> Home
+                    <button class="sp-sidebar-link active" id="spBtn_overview" onclick="window.toggleSokoPayTab('overview')" style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; color: #ffffff; border-radius: 9px; font-size: 13px; font-weight: 700; cursor: pointer; background: #18A982; border: none; width: 100%; text-align: left; box-sizing: border-box; transition: 0.15s;">
+                        <span class="skh-ico" data-ico="home" aria-hidden="true"></span> <span data-skh-sw="Muhtasari" data-skh-en="Home">Muhtasari</span>
                     </button>
-                    <button class="sp-sidebar-link" id="spBtn_pay" onclick="window.toggleSokoPayTab('pay')" style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; color: rgba(255, 255, 255, 0.65); border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; background: transparent; border: none; width: 100%; text-align: left; box-sizing: border-box; transition: 0.2s;">
-                        <span></span> Pay
+                    <button class="sp-sidebar-link" id="spBtn_pay" onclick="window.toggleSokoPayTab('pay')" style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; color: #18352D; border-radius: 9px; font-size: 13px; font-weight: 600; cursor: pointer; background: transparent; border: none; width: 100%; text-align: left; box-sizing: border-box; transition: 0.15s;">
+                        <span class="skh-ico" data-ico="wallet" aria-hidden="true"></span> <span data-skh-sw="Lipa" data-skh-en="Pay">Lipa</span>
                     </button>
-                    <button class="sp-sidebar-link" id="spBtn_create" onclick="window.toggleSokoPayTab('create')" style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; color: rgba(255, 255, 255, 0.65); border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; background: transparent; border: none; width: 100%; text-align: left; box-sizing: border-box; transition: 0.2s;">
-                        <span></span> Create Link
+                    <button class="sp-sidebar-link" id="spBtn_create" onclick="window.toggleSokoPayTab('create')" style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; color: #18352D; border-radius: 9px; font-size: 13px; font-weight: 600; cursor: pointer; background: transparent; border: none; width: 100%; text-align: left; box-sizing: border-box; transition: 0.15s;">
+                        <span class="skh-ico" data-ico="plus" aria-hidden="true"></span> <span data-skh-sw="Unda Linki" data-skh-en="Create Link">Unda Linki</span>
                     </button>
-                    <button class="sp-sidebar-link" id="spBtn_track" onclick="window.toggleSokoPayTab('track')" style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; color: rgba(255, 255, 255, 0.65); border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; background: transparent; border: none; width: 100%; text-align: left; box-sizing: border-box; transition: 0.2s;">
-                        <span></span> Track
+                    <button class="sp-sidebar-link" id="spBtn_track" onclick="window.toggleSokoPayTab('track')" style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; color: #18352D; border-radius: 9px; font-size: 13px; font-weight: 600; cursor: pointer; background: transparent; border: none; width: 100%; text-align: left; box-sizing: border-box; transition: 0.15s;">
+                        <span class="skh-ico" data-ico="search" aria-hidden="true"></span> <span data-skh-sw="Fuatilia" data-skh-en="Track">Fuatilia</span>
                     </button>
-                    <button class="sp-sidebar-link" id="spBtn_transactions" onclick="window.toggleSokoPayTab('transactions')" style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; color: rgba(255, 255, 255, 0.65); border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; background: transparent; border: none; width: 100%; text-align: left; box-sizing: border-box; transition: 0.2s;">
-                        <span></span> Transactions
+                    <button class="sp-sidebar-link" id="spBtn_transactions" onclick="window.toggleSokoPayTab('transactions')" style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; color: #18352D; border-radius: 9px; font-size: 13px; font-weight: 600; cursor: pointer; background: transparent; border: none; width: 100%; text-align: left; box-sizing: border-box; transition: 0.15s;">
+                        <span class="skh-ico" data-ico="clipboard" aria-hidden="true"></span> <span data-skh-sw="Miamala" data-skh-en="Transactions">Miamala</span>
                     </button>
-                    <button class="sp-sidebar-link" id="spBtn_help" onclick="window.toggleSokoPayTab('help')" style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; color: rgba(255, 255, 255, 0.65); border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; background: transparent; border: none; width: 100%; text-align: left; box-sizing: border-box; transition: 0.2s;">
-                        <span></span> Help
+                    <button class="sp-sidebar-link" id="spBtn_help" onclick="window.toggleSokoPayTab('help')" style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; color: #18352D; border-radius: 9px; font-size: 13px; font-weight: 600; cursor: pointer; background: transparent; border: none; width: 100%; text-align: left; box-sizing: border-box; transition: 0.15s;">
+                        <span class="skh-ico" data-ico="book" aria-hidden="true"></span> <span data-skh-sw="Msaada" data-skh-en="Help">Msaada</span>
                     </button>
 
-                    <span class="sp-menu-heading" style="font-size: 12px; font-weight: 800; color: rgba(255, 255, 255, 0.35); text-transform: uppercase; margin: 15px 0 5px 12px; letter-spacing: 0.8px; display: block;">TRUST & SECURITY</span>
-                    <button class="sp-sidebar-link" id="spBtn_disputes" onclick="window.toggleSokoPayTab('disputes')" style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; color: rgba(255, 255, 255, 0.65); border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; background: transparent; border: none; width: 100%; text-align: left; box-sizing: border-box; transition: 0.2s;">
-                        <span><span class="skh-ico" data-ico="scales"></span></span> Disputes
+                    <span class="sp-menu-heading" data-skh-sw="Usalama & Uaminifu" data-skh-en="Trust & Security" style="font-size: 11px; font-weight: 800; color: #526962; text-transform: uppercase; margin: 14px 0 4px 10px; letter-spacing: 0.8px; display: block;">Usalama &amp; Uaminifu</span>
+                    <button class="sp-sidebar-link" id="spBtn_disputes" onclick="window.toggleSokoPayTab('disputes')" style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; color: #18352D; border-radius: 9px; font-size: 13px; font-weight: 600; cursor: pointer; background: transparent; border: none; width: 100%; text-align: left; box-sizing: border-box; transition: 0.15s;">
+                        <span class="skh-ico" data-ico="scales" aria-hidden="true"></span> <span data-skh-sw="Migogoro" data-skh-en="Disputes">Migogoro</span>
                     </button>
-                    <button class="sp-sidebar-link" id="spBtn_settings" onclick="window.toggleSokoPayTab('settings')" style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; color: rgba(255, 255, 255, 0.65); border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; background: transparent; border: none; width: 100%; text-align: left; box-sizing: border-box; transition: 0.2s;">
-                        <span><span class="skh-ico" data-ico="settings"></span></span> Settings
+                    <button class="sp-sidebar-link" id="spBtn_settings" onclick="window.toggleSokoPayTab('settings')" style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; color: #18352D; border-radius: 9px; font-size: 13px; font-weight: 600; cursor: pointer; background: transparent; border: none; width: 100%; text-align: left; box-sizing: border-box; transition: 0.15s;">
+                        <span class="skh-ico" data-ico="settings" aria-hidden="true"></span> <span data-skh-sw="Mipangilio" data-skh-en="Settings">Mipangilio</span>
                     </button>
-                    <button class="sp-sidebar-link" id="spBtn_lipa" onclick="window.toggleSokoPayTab('lipa')" style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; color: rgba(255, 255, 255, 0.65); border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; background: transparent; border: none; width: 100%; text-align: left; box-sizing: border-box; transition: 0.2s;">
-                        <span></span> Direct Pay
+                    <button class="sp-sidebar-link" id="spBtn_lipa" onclick="window.toggleSokoPayTab('lipa')" style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; color: #18352D; border-radius: 9px; font-size: 13px; font-weight: 600; cursor: pointer; background: transparent; border: none; width: 100%; text-align: left; box-sizing: border-box; transition: 0.15s;">
+                        <span class="skh-ico" data-ico="send" aria-hidden="true"></span> <span data-skh-sw="Lipa Moja kwa Moja" data-skh-en="Direct Pay">Lipa Moja kwa Moja</span>
                     </button>
                 </div>
             </div>
 
 <!-- Bottom Section -->
-            <div class="sp-bottom-section" style="border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 15px; margin-top: 10px;">
+            <div class="sp-bottom-section" style="border-top: 1px solid #E5ECEC; padding-top: 12px; margin-top: 8px; flex-shrink: 0;">
                 <!-- User Profile Card -->
-                <div class="sp-profile-card" style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 12px; margin-bottom: 12px; text-align: left;">
+                <div class="sp-profile-card" style="background: #F6FBF9; border: 1px solid #D5E2DE; border-radius: 12px; padding: 12px; margin-bottom: 10px; text-align: left;">
                     <div class="sp-profile-info" style="display: flex; align-items: center; gap: 10px; margin-bottom: 5px;">
-                        <img src="img/avatar-user.svg" class="sp-profile-img" id="spSidebarUserPic" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 1.5px solid rgba(255, 255, 255, 0.2);" alt="User">
+                        <img src="img/avatar-user.svg" class="sp-profile-img" id="spSidebarUserPic" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 1.5px solid #18A982;" alt="">
                         <div class="sp-profile-details" style="min-width: 0;">
-                            <span class="sp-profile-name" id="spSidebarUserName" style="font-size: 12px; font-weight: 700; color: white; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Mtumiaji</span>
-                            <span class="sp-profile-verified" style="font-size: 12px; color: #10b981; display: flex; align-items: center; gap: 3px; font-weight: bold;"> Verified Node</span>
+                            <span class="sp-profile-name" id="spSidebarUserName" data-skh-sw="Mtumiaji" data-skh-en="Account" style="font-size: 12.5px; font-weight: 800; color: #18352D; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Mtumiaji</span>
+                            <span class="sp-profile-verified" data-skh-sw="Akaunti Iliyothibitishwa" data-skh-en="Verified Account" style="font-size: 11.5px; color: #17604E; display: flex; align-items: center; gap: 3px; font-weight: 700;">Akaunti Iliyothibitishwa</span>
                         </div>
                     </div>
-                    <div style="font-size: 13px; color: #10b981; font-weight: bold; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 5px; margin-top: 5px;">
-                        Wallet: <span id="spSidebarBalance">TZS 0</span>
+                    <div style="font-size: 12.5px; color: #17604E; font-weight: 800; border-top: 1px solid #E5ECEC; padding-top: 6px; margin-top: 6px;">
+                        <span data-skh-sw="Salio:" data-skh-en="Wallet:">Salio:</span> <span id="spSidebarBalance">TZS 0</span>
                     </div>
                 </div>
 
                 <!-- Help & Support Link -->
-                <a class='sp-support-link' href='index.html#' onclick='window.toggleSokoPayTab(\'help\')' style='display: flex; align-items: center; gap: 10px; font-size: 12px; color: rgba(255, 255, 255, 0.5); text-decoration: none; padding: 5px 10px; font-weight: 600; transition: 0.2s; cursor: pointer;'>
-                    <span></span> Help & Support
+                <a class='sp-support-link' href='index.html#' onclick='window.toggleSokoPayTab(\'help\')' style='display: flex; align-items: center; gap: 8px; font-size: 12px; color: #526962; text-decoration: none; padding: 6px 10px; font-weight: 700; transition: 0.2s; cursor: pointer;'>
+                    <span data-skh-sw="Msaada na Maelekezo" data-skh-en="Help & Support">Msaada na Maelekezo</span>
                 </a>
             </div>
         </div>
@@ -73,34 +74,34 @@
             <!-- HEADER BAR OF SOKOPAY -->
             <div class="sp-header-bar">
                 <div class="sp-header-left">
-                    <h2 class="sp-header-title" id="spWelcomeMsg">Welcome back! </h2>
-                    <p class="sp-header-subtitle">Here's what's happening with your account today.</p>
+                    <h2 class="sp-header-title" id="spWelcomeMsg" data-skh-sw="Karibu tena!" data-skh-en="Welcome back!">Karibu tena!</h2>
+                    <p class="sp-header-subtitle" data-skh-sw="Muhtasari wa akaunti na malipo yako leo." data-skh-en="Here's what's happening with your account today.">Muhtasari wa akaunti na malipo yako leo.</p>
                 </div>
                 
                 <!-- Controls & Search -->
                 <div class="sp-header-controls">
                     <!-- Button ya Rudi (back) — juu-kulia, inayoonekana vizuri -->
-                    <button class="sp-back-btn" onclick="window.closeModals()" title="Rudi Kwenye Soko" aria-label="Rudi Kwenye Soko">
+                    <button class="sp-back-btn" onclick="window.closeModals()" data-skh-title-sw="Rudi Kwenye Soko" data-skh-title-en="Back to Market" data-skh-aria-sw="Rudi Kwenye Soko" data-skh-aria-en="Back to Market" title="Rudi Kwenye Soko" aria-label="Rudi Kwenye Soko">
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
-                        <span class="sp-back-label">Rudi</span>
+                        <span class="sp-back-label" data-skh-sw="Rudi" data-skh-en="Back">Rudi</span>
                     </button>
 
                     <!-- Universal Search Bar (Contract, Token, Payment, Shipment, Invoice) -->
                     <div class="sp-search-box" style="width: 320px;">
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color:#64748B;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                        <input type="text" class="sp-search-input" placeholder="Tafuta mikataba, tokens, ufuatiliaji, ankara...">
+                        <input type="text" class="sp-search-input" placeholder="Tafuta mikataba, tokeni, ufuatiliaji, ankara..." data-skh-ph-sw="Tafuta mikataba, tokeni, ufuatiliaji, ankara..." data-skh-ph-en="Search contracts, tokens, tracking, invoices...">
                         <span class="sp-search-shortcut">Ctrl + K</span>
                     </div>
 
                     <!-- Alerts Bell & Messages zimeondolewa — SokoPay ina UI yake, si mfumo wa kijamii -->
 
                     <!-- Scan QR Code -->
-                    <button class="sp-header-btn sp-hide-mobile" aria-label="Skani QR" onclick="window.spScanQr()">
+                    <button class="sp-header-btn sp-hide-mobile" data-skh-aria-sw="Skani QR" data-skh-aria-en="Scan QR" aria-label="Skani QR" onclick="window.spScanQr()">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/></svg>
                     </button>
 
                     <!-- Fullscreen Toggle -->
-                    <button class="sp-header-btn sp-hide-mobile" aria-label="Skrini nzima" onclick="if(!document.fullscreenElement){document.documentElement.requestFullscreen();}else{document.exitFullscreen();}">
+                    <button class="sp-header-btn sp-hide-mobile" data-skh-aria-sw="Skrini nzima" data-skh-aria-en="Fullscreen" aria-label="Skrini nzima" onclick="if(!document.fullscreenElement){document.documentElement.requestFullscreen();}else{document.exitFullscreen();}">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
                     </button>
 
@@ -115,80 +116,80 @@
                 <!-- KPI CARDS (mobile-first: 2x2) -->
                 <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px;">
                     <div style="background: white; border: 1px solid #E2E8F0; border-top: 4px solid #10b981; border-radius: 14px; padding: 14px;">
-                        <span style="font-size: 12px; font-weight: 800; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; display: block;">Available Balance</span>
+                        <span data-skh-sw="Salio Linalopatikana" data-skh-en="Available Balance" style="font-size: 12px; font-weight: 800; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; display: block;">Salio Linalopatikana</span>
                         <span id="spKpiWallet" style="font-size: 15px; font-weight: 800; color: #0F172A; margin: 4px 0 2px; display: block;">TZS 0</span>
-                        <span style="font-size: 12px; font-weight: 700; color: #10b981; display: block;">Ready to use</span>
+                        <span data-skh-sw="Tayari kutumika" data-skh-en="Ready to use" style="font-size: 12px; font-weight: 700; color: #10b981; display: block;">Tayari kutumika</span>
                     </div>
                     <div style="background: white; border: 1px solid #E2E8F0; border-top: 4px solid #00509d; border-radius: 14px; padding: 14px;">
-                        <span style="font-size: 12px; font-weight: 800; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; display: block;">Escrow Locked</span>
+                        <span data-skh-sw="Escrow Iliyofungwa" data-skh-en="Escrow Locked" style="font-size: 12px; font-weight: 800; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; display: block;">Escrow Iliyofungwa</span>
                         <span id="spKpiEscrow" style="font-size: 15px; font-weight: 800; color: #0F172A; margin: 4px 0 2px; display: block;">TZS 0</span>
-                        <span style="font-size: 12px; font-weight: 700; color: #00509d; display: block;">Protected</span>
+                        <span data-skh-sw="Imelindwa" data-skh-en="Protected" style="font-size: 12px; font-weight: 700; color: #00509d; display: block;">Imelindwa</span>
                     </div>
                     <div style="background: white; border: 1px solid #E2E8F0; border-top: 4px solid #3b82f6; border-radius: 14px; padding: 14px;">
-                        <span style="font-size: 12px; font-weight: 800; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; display: block;">Pending</span>
+                        <span data-skh-sw="Inayosubiri" data-skh-en="Pending" style="font-size: 12px; font-weight: 800; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; display: block;">Inayosubiri</span>
                         <span id="spKpiPending" style="font-size: 15px; font-weight: 800; color: #0F172A; margin: 4px 0 2px; display: block;">TZS 0</span>
-                        <span style="font-size: 12px; font-weight: 700; color: #3b82f6; display: block;">Awaiting confirm</span>
+                        <span data-skh-sw="Inasubiri uthibitisho" data-skh-en="Awaiting confirmation" style="font-size: 12px; font-weight: 700; color: #3b82f6; display: block;">Inasubiri uthibitisho</span>
                     </div>
                     <div style="background: white; border: 1px solid #E2E8F0; border-top: 4px solid #8b5cf6; border-radius: 14px; padding: 14px;">
-                        <span style="font-size: 12px; font-weight: 800; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; display: block;">Completed</span>
+                        <span data-skh-sw="Iliyokamilika" data-skh-en="Completed" style="font-size: 12px; font-weight: 800; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; display: block;">Iliyokamilika</span>
                         <span id="spKpiCompleted" style="font-size: 15px; font-weight: 800; color: #0F172A; margin: 4px 0 2px; display: block;">0</span>
-                        <span style="font-size: 12px; font-weight: 700; color: #8b5cf6; display: block;">Transactions</span>
+                        <span data-skh-sw="Miamala" data-skh-en="Transactions" style="font-size: 12px; font-weight: 700; color: #8b5cf6; display: block;">Miamala</span>
                     </div>
                 </div>
 
                 <!-- PRIMARY ACTIONS: PAY / CREATE LINK / TRACK -->
                 <div style="background: white; border: 1px solid #E2E8F0; border-radius: 18px; padding: 18px; margin-bottom: 20px;">
-                    <span style="font-size: 12px; font-weight: 900; color: #0F172A; text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 14px; border-left: 4px solid #00509d; padding-left: 10px;">FANYA HARAKA</span>
+                    <span data-skh-sw="Hatua za Haraka" data-skh-en="Quick Actions" style="font-size: 12px; font-weight: 900; color: #0F172A; text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 14px; border-left: 4px solid #18A982; padding-left: 10px;">Hatua za Haraka</span>
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px;">
-                        <button onclick="window.toggleSokoPayTab('pay')" style="padding: 20px 10px; background: #18A982; color: white; border: none; border-radius: 14px; font-size: 13px; font-weight: 900; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 8px; text-transform: uppercase;">
+                        <button onclick="window.toggleSokoPayTab('pay')" style="padding: 20px 10px; background: #18A982; color: white; border: none; border-radius: 14px; font-size: 13px; font-weight: 900; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 8px;">
                             <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-                            Pay
+                            <span data-skh-sw="Lipa" data-skh-en="Pay">Lipa</span>
                         </button>
-                        <button onclick="window.toggleSokoPayTab('create')" style="padding: 20px 10px; background: #18A982; color: white; border: none; border-radius: 14px; font-size: 13px; font-weight: 900; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 8px; text-transform: uppercase;">
+                        <button onclick="window.toggleSokoPayTab('create')" style="padding: 20px 10px; background: #18A982; color: white; border: none; border-radius: 14px; font-size: 13px; font-weight: 900; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 8px;">
                             <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-                            Create Link
+                            <span data-skh-sw="Unda Linki" data-skh-en="Create Link">Unda Linki</span>
                         </button>
-                        <button onclick="window.toggleSokoPayTab('track')" style="padding: 20px 10px; background: #D4AF37; color: #0f172a; border: none; border-radius: 14px; font-size: 13px; font-weight: 900; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 8px; text-transform: uppercase;">
+                        <button onclick="window.toggleSokoPayTab('track')" style="padding: 20px 10px; background: #EAF8F2; color: #17604E; border: 1px solid #CFE9DF; border-radius: 14px; font-size: 13px; font-weight: 900; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 8px;">
                             <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-                            Track
+                            <span data-skh-sw="Fuatilia" data-skh-en="Track">Fuatilia</span>
                         </button>
                     </div>
                     <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;">
-                        <button onclick="window.toggleSokoPayTab('lipa')" style="padding: 8px 12px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 999px; font-size: 13px; font-weight: 800; cursor: pointer;">Direct Pay</button>
-                        <button onclick="window.openSokoPayDeposit()" style="padding: 8px 12px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 999px; font-size: 13px; font-weight: 800; cursor: pointer;">Deposit</button>
-                        <button onclick="window.requestWithdrawal()" style="padding: 8px 12px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 999px; font-size: 13px; font-weight: 800; cursor: pointer;">Withdraw</button>
+                        <button onclick="window.toggleSokoPayTab('lipa')" data-skh-sw="Lipa Moja kwa Moja" data-skh-en="Direct Pay" style="padding: 8px 12px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 999px; font-size: 13px; font-weight: 800; cursor: pointer;">Lipa Moja kwa Moja</button>
+                        <button onclick="window.openSokoPayDeposit()" data-skh-sw="Weka Pesa" data-skh-en="Deposit" style="padding: 8px 12px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 999px; font-size: 13px; font-weight: 800; cursor: pointer;">Weka Pesa</button>
+                        <button onclick="window.requestWithdrawal()" data-skh-sw="Toa Pesa" data-skh-en="Withdraw" style="padding: 8px 12px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 999px; font-size: 13px; font-weight: 800; cursor: pointer;">Toa Pesa</button>
                     </div>
                 </div>
 
                 <!-- [SOKOPAY] KADI YA MPOKEAJI: aliyepokea token/linki/QR alipe hapa -->
-                <div style="background: #f0f9ff; border: 1.5px dashed #0284c7; border-radius: 18px; padding: 16px; margin-bottom: 20px;">
-                    <b style="font-size: 13px; color: #0369a1; display: block; margin-bottom: 4px;"><span class="skh-ico" data-ico="key"></span> UMEPOKEA TOKEN / LINKI / QR CODE?</b>
-                    <p style="font-size: 13px; color: #334155; margin: 0 0 12px; line-height: 1.5;">Mtu amekutumia token (SP-XXXXXX), linki au QR code ya SokoPay? Bandika/scan hapa, ona mkataba (bidhaa + kiasi + muuzaji) kisha <b>lipa kwa Escrow</b> — pesa inakaa salama mpaka upokee mzigo.</p>
+                <div style="background: #F4FBF8; border: 1.5px dashed #18A982; border-radius: 18px; padding: 16px; margin-bottom: 20px;">
+                    <b style="font-size: 13px; color: #17604E; display: block; margin-bottom: 4px;"><span class="skh-ico" data-ico="key"></span> <span data-skh-sw="Umepokea Tokeni, Linki au QR?" data-skh-en="Received a Token, Link or QR Code?">Umepokea Tokeni, Linki au QR?</span></b>
+                    <p data-skh-sw="Mtu amekutumia tokeni (SP-XXXXXX), linki au QR ya SokoPay? Bandika au skani hapa, ona mkataba kisha lipa kwa Escrow — pesa inakaa salama mpaka upokee mzigo." data-skh-en="Received a SokoPay token (SP-XXXXXX), link or QR code? Paste or scan here to inspect the contract and pay via Escrow — funds stay protected until delivery." style="font-size: 13px; color: #334155; margin: 0 0 12px; line-height: 1.5;">Mtu amekutumia tokeni (SP-XXXXXX), linki au QR ya SokoPay? Bandika au skani hapa, ona mkataba kisha lipa kwa Escrow — pesa inakaa salama mpaka upokee mzigo.</p>
                     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                        <button onclick="window.toggleSokoPayTab('pay')" style="flex:1; min-width:150px; padding: 13px; background: #0284c7; color: white; border: none; border-radius: 12px; font-weight: 900; font-size: 13px; cursor: pointer;"><span class="skh-ico" data-ico="wallet"></span> LIPA KWA TOKEN / LINKI</button>
-                        <button onclick="window.spScanQr()" style="flex:1; min-width:150px; padding: 13px; background: #10b981; color: white; border: none; border-radius: 12px; font-weight: 900; font-size: 13px; cursor: pointer;"><span class="skh-ico" data-ico="camera"></span> SKANISHA QR</button>
+                        <button onclick="window.toggleSokoPayTab('pay')" style="flex:1; min-width:150px; padding: 13px; background: #18A982; color: white; border: none; border-radius: 12px; font-weight: 900; font-size: 13px; cursor: pointer;"><span class="skh-ico" data-ico="wallet"></span> <span data-skh-sw="Lipa kwa Tokeni / Linki" data-skh-en="Pay by Token / Link">Lipa kwa Tokeni / Linki</span></button>
+                        <button onclick="window.spScanQr()" style="flex:1; min-width:150px; padding: 13px; background: #EAF8F2; color: #17604E; border: 1px solid #CFE9DF; border-radius: 12px; font-weight: 900; font-size: 13px; cursor: pointer;"><span class="skh-ico" data-ico="camera"></span> <span data-skh-sw="Skani QR" data-skh-en="Scan QR">Skani QR</span></button>
                     </div>
                 </div>
 
                 <!-- ACTIVE TRANSACTIONS (ESCROW) -->
                 <div style="background: white; border: 1px solid #cbd5e1; border-radius: 18px; padding: 18px; margin-bottom: 20px;">
-                    <span style="font-size: 12px; font-weight: 900; color: #0F172A; text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 14px; border-left: 4px solid #00509d; padding-left: 10px;">MIAMALA YANGU (ESCROW)</span>
+                    <span data-skh-sw="MIAMALA YANGU YA ESCROW" data-skh-en="MY ESCROW TRANSACTIONS" style="font-size: 12px; font-weight: 900; color: #0F172A; text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 14px; border-left: 4px solid #00509d; padding-left: 10px;">MIAMALA YANGU YA ESCROW</span>
                     <div id="spActiveOverviewList" style="display: flex; flex-direction: column; gap: 12px;">
-                        <p style="text-align: center; color: #64748b; font-size: 12px; padding: 15px;">Inasoma miamala yako...</p>
+                        <p data-skh-sw="Inasoma miamala yako..." data-skh-en="Loading your transactions..." style="text-align: center; color: #64748b; font-size: 12px; padding: 15px;">Inasoma miamala yako...</p>
                     </div>
                 </div>
 
                 <!-- RECENT ACTIVITY -->
                 <div style="background: white; border: 1px solid #cbd5e1; border-radius: 18px; padding: 18px; margin-bottom: 20px;">
-                    <span style="font-size: 12px; font-weight: 900; color: #0F172A; text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 14px; border-left: 4px solid #00509d; padding-left: 10px;">HISTORIA YA HIVI KARIBUNI</span>
+                    <span data-skh-sw="HISTORIA YA HIVI KARIBUNI" data-skh-en="RECENT HISTORY" style="font-size: 12px; font-weight: 900; color: #0F172A; text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 14px; border-left: 4px solid #00509d; padding-left: 10px;">HISTORIA YA HIVI KARIBUNI</span>
                     <div id="spRecentTransactionsList" style="display: flex; flex-direction: column; gap: 10px;">
-                        <p style="text-align: center; color: #64748b; font-size: 12px; padding: 15px;">Inasoma historia...</p>
+                        <p data-skh-sw="Inasoma historia..." data-skh-en="Loading history..." style="text-align: center; color: #64748b; font-size: 12px; padding: 15px;">Inasoma historia...</p>
                     </div>
                 </div>
 
                 <!-- TRUST NOTE -->
                 <div style="background: #ecfdf5; border: 1px solid #bbf7d0; border-radius: 14px; padding: 14px; font-size: 12px; color: #065f46; line-height: 1.6;">
-                    <b><span class="skh-ico" data-ico="lock"></span> SokoPay inalinda pesa yako.</b> Malipo yanashikiliwa kwenye Escrow hadi unapothibitisha kupokea bidhaa/huduma. Ukikumbana na tatizo, fungua <b>Dispute</b> — admin atakagua.
+                    <b><span class="skh-ico" data-ico="lock"></span> <span data-skh-sw="SokoPay inalinda pesa yako." data-skh-en="SokoPay protects your money.">SokoPay inalinda pesa yako.</span></b> <span data-skh-sw="Malipo yanashikiliwa kwenye Escrow hadi unapothibitisha kupokea bidhaa au huduma. Ukikumbana na tatizo, fungua mgogoro ili ukaguliwe." data-skh-en="Payments are held safely in Escrow until you confirm delivery of the product or service. If an issue occurs, open a dispute for review.">Malipo yanashikiliwa kwenye Escrow hadi unapothibitisha kupokea bidhaa au huduma. Ukikumbana na tatizo, fungua mgogoro ili ukaguliwe.</span>
                 </div>
             </div>
 
@@ -196,27 +197,26 @@
             <div id="spLipaArea" style="display: none; animation: fadeIn 0.3s ease-out; text-align: left;">
                 <!-- Smart Status Banner -->
                 <div id="spLipaStatusBanner" style="background: #ecfdf5; border: 1.5px solid #10b981; padding: 15px; border-radius: 12px; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; color: #065f46; font-weight: bold; font-size: 12px;">
-                    <span style="font-size: 16px;"></span> 
-                    <span>DIRECT LIPA SECURED: Mfumo salama wa malipo ya papo hapo uliounganishwa na SokoPay Escrow & Settlement Engine</span>
+                    <span data-skh-sw="Malipo salama ya moja kwa moja yaliyounganishwa na SokoPay Escrow." data-skh-en="Secured direct payments backed by SokoPay Escrow &amp; Settlement.">Malipo salama ya moja kwa moja yaliyounganishwa na SokoPay Escrow.</span>
                 </div>
 
                 <!-- KPI Cards Row -->
                 <div class="sp-kpi-grid-premium">
                     <div style="background: white; border: 1px solid #E2E8F0; padding: 15px; border-radius: 14px;">
-                        <small style="color: gray; font-size: 12px; font-weight: bold; text-transform: uppercase;">Instant Transfers</small>
+                        <small data-skh-sw="Uhamisho wa Haraka" data-skh-en="Instant Transfers" style="color: gray; font-size: 12px; font-weight: bold;">Uhamisho wa Haraka</small>
                         <b style="font-size: 16px; color: #00509d; display: block; margin-top: 4px;">—</b>
                     </div>
                     <div style="background: white; border: 1px solid #E2E8F0; padding: 15px; border-radius: 14px;">
-                        <small style="color: gray; font-size: 12px; font-weight: bold; text-transform: uppercase;">Total Received</small>
+                        <small data-skh-sw="Jumla Iliyopokelewa" data-skh-en="Total Received" style="color: gray; font-size: 12px; font-weight: bold;">Jumla Iliyopokelewa</small>
                         <b style="font-size: 16px; color: #10b981; display: block; margin-top: 4px;">—</b>
                     </div>
                     <div style="background: white; border: 1px solid #E2E8F0; padding: 15px; border-radius: 14px;">
-                        <small style="color: gray; font-size: 12px; font-weight: bold; text-transform: uppercase;">SokoPay Security</small>
-                        <b style="font-size: 16px; color: #8b5cf6; display: block; margin-top: 4px;">100% Active</b>
+                        <small data-skh-sw="Ulinzi wa SokoPay" data-skh-en="SokoPay Security" style="color: gray; font-size: 12px; font-weight: bold;">Ulinzi wa SokoPay</small>
+                        <b data-skh-sw="Hai 100%" data-skh-en="100% Active" style="font-size: 16px; color: #8b5cf6; display: block; margin-top: 4px;">Hai 100%</b>
                     </div>
                     <div style="background: white; border: 1px solid #E2E8F0; padding: 15px; border-radius: 14px;">
-                        <small style="color: gray; font-size: 12px; font-weight: bold; text-transform: uppercase;">Average Payout Time</small>
-                        <b style="font-size: 16px; color: #f59e0b; display: block; margin-top: 4px;">Instant (1s)</b>
+                        <small data-skh-sw="Muda wa Malipo" data-skh-en="Average Payout Time" style="color: gray; font-size: 12px; font-weight: bold;">Muda wa Malipo</small>
+                        <b data-skh-sw="Papo hapo" data-skh-en="Instant" style="font-size: 16px; color: #f59e0b; display: block; margin-top: 4px;">Papo hapo</b>
                     </div>
                 </div>
 
@@ -225,91 +225,92 @@
                     <!-- Left Area: Fomu ya Kulipa -->
                     <div class="sp-main-col">
                         <div style="background: white; border: 1px solid #cbd5e1; border-radius: 20px; padding: 25px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.03);">
-                            <span class="sp-widget-title" style="font-size: 13px; font-weight: 900; color: #0F172A; text-transform: uppercase; letter-spacing: 0.5px; border-left: 4px solid #00509d; padding-left: 10px; margin-bottom: 20px; display: block;"> FOMU YA KULIPA MOJA KWA MOJA (SEND DIRECT MONEY)</span>
+                            <span class="sp-widget-title" data-skh-sw="Fomu ya Kulipa Moja kwa Moja" data-skh-en="Direct Payment Form" style="font-size: 13px; font-weight: 900; color: #0F172A; letter-spacing: 0.2px; border-left: 4px solid #00509d; padding-left: 10px; margin-bottom: 20px; display: block;">Fomu ya Kulipa Moja kwa Moja</span>
                             
-                            <label style="font-size: 13px; font-weight: bold; color: gray; display: block; margin-bottom: 4px;">CHAGUA AINA YA MUAMALA *</label>
+                            <label data-skh-sw="Chagua aina ya muamala *" data-skh-en="Select transaction type *" style="font-size: 13px; font-weight: bold; color: gray; display: block; margin-bottom: 4px;">Chagua aina ya muamala *</label>
                             <select id="spLipaType" style="width: 100%; padding: 14px; border-radius: 12px; border: 1px solid #cbd5e1; background: white; font-weight: bold; margin-bottom: 15px; outline: none;">
-                                <option value="product" selected> Malipo ya Bidhaa Direct (Merchant Pay)</option>
-                                <option value="service"> Malipo ya Huduma Direct (Fundi / Professional)</option>
-                                <option value="logistics"> Malipo ya Usafiri Direct (Boda / Bajaji / Lori)</option>
-                                <option value="company"> Malipo ya Kampuni / Taasisi Direct</option>
+                                <option value="product" selected data-skh-sw="Malipo ya bidhaa" data-skh-en="Merchant product payment">Malipo ya bidhaa</option>
+                                <option value="service" data-skh-sw="Malipo ya huduma" data-skh-en="Service provider payment">Malipo ya huduma</option>
+                                <option value="logistics" data-skh-sw="Malipo ya usafiri" data-skh-en="Transport &amp; delivery payment">Malipo ya usafiri</option>
+                                <option value="company" data-skh-sw="Malipo ya kampuni au taasisi" data-skh-en="Company or institutional payment">Malipo ya kampuni au taasisi</option>
                             </select>
 
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
                                 <div>
-                                    <label style="font-size: 13px; font-weight: bold; color: gray; display: block; margin-bottom: 4px;">SIMU / SOKOPAY CODE YA MPOKEAJI *</label>
-                                    <input type="text" id="spLipaAccount" placeholder="Mf: 07XXXXXXXX au SP-9921" style="width: 100%; padding: 14px; border-radius: 12px; border: 1px solid #cbd5e1; outline: none; font-weight: bold; box-sizing: border-box;">
+                                    <label data-skh-sw="Simu au namba ya SokoPay *" data-skh-en="Recipient phone or SokoPay code *" style="font-size: 13px; font-weight: bold; color: gray; display: block; margin-bottom: 4px;">Simu au namba ya SokoPay *</label>
+                                    <input type="text" id="spLipaAccount" placeholder="Mf: 07XXXXXXXX au SP-9921" data-skh-ph-sw="Mf: 07XXXXXXXX au SP-9921" data-skh-ph-en="e.g. 07XXXXXXXX or SP-9921" style="width: 100%; padding: 14px; border-radius: 12px; border: 1px solid #cbd5e1; outline: none; font-weight: bold; box-sizing: border-box;">
                                 </div>
                                 <div>
-                                    <label style="font-size: 13px; font-weight: bold; color: gray; display: block; margin-bottom: 4px;">KIASI CHA KUTUMA (TZS) *</label>
-                                    <input type="number" id="spLipaAmount" placeholder="Kiasi (Mf: 50000)" style="width: 100%; padding: 14px; border-radius: 12px; border: 1px solid #cbd5e1; outline: none; font-weight: bold; color: #10b981; font-size: 16px; box-sizing: border-box;">
+                                    <label data-skh-sw="Kiasi cha kutuma (TSh) *" data-skh-en="Amount to send (TSh) *" style="font-size: 13px; font-weight: bold; color: gray; display: block; margin-bottom: 4px;">Kiasi cha kutuma (TSh) *</label>
+                                    <input type="number" id="spLipaAmount" placeholder="Mfano: 50000" data-skh-ph-sw="Mfano: 50000" data-skh-ph-en="e.g. 50000" style="width: 100%; padding: 14px; border-radius: 12px; border: 1px solid #cbd5e1; outline: none; font-weight: bold; color: #10b981; font-size: 16px; box-sizing: border-box;">
                                 </div>
                             </div>
 
                             <label style="font-size: 13px; font-weight: bold; color: gray; display: block; margin-bottom: 4px;">NJIA YA KULIPIA *</label>
                             <select id="spLipaSource" style="width: 100%; padding: 14px; border-radius: 12px; border: 1px solid #cbd5e1; background: white; font-weight: bold; margin-bottom: 15px; outline: none;">
-                                <option value="wallet" selected> SokoPay Wallet Balance (Instant & Free)</option>
-                                <option value="mpesa"> Vodacom M-Pesa</option>
-                                <option value="tigo"> Tigo Pesa</option>
-                                <option value="airtel"> Airtel Money</option>
-                                <option value="halopesa"> Halopesa</option>
+                                <option value="wallet" selected data-skh-sw="Salio la SokoPay · Papo hapo na bure" data-skh-en="SokoPay Wallet Balance · Instant &amp; Free">Salio la SokoPay · Papo hapo na bure</option>
+                                <option value="mpesa">Vodacom M-Pesa</option>
+                                <option value="tigo">Tigo Pesa</option>
+                                <option value="airtel">Airtel Money</option>
+                                <option value="halopesa">Halopesa</option>
                             </select>
 
-                            <label style="font-size: 13px; font-weight: bold; color: gray; display: block; margin-bottom: 4px;">MAELEZO YA MUAMALA (NOTES) *</label>
-                            <input type="text" id="spLipaNotes" placeholder="Mf: Malipo ya fundi umeme au shehena ya mchele..." style="width: 100%; padding: 14px; border-radius: 12px; border: 1px solid #cbd5e1; outline: none; margin-bottom: 20px; box-sizing: border-box;">
+                            <label data-skh-sw="Maelezo ya muamala *" data-skh-en="Transaction notes *" style="font-size: 13px; font-weight: bold; color: gray; display: block; margin-bottom: 4px;">Maelezo ya muamala *</label>
+                            <input type="text" id="spLipaNotes" placeholder="Mf: Malipo ya fundi umeme au shehena ya mchele..." data-skh-ph-sw="Mf: Malipo ya fundi umeme au shehena ya mchele..." data-skh-ph-en="e.g. Electrician fee or rice shipment..." style="width: 100%; padding: 14px; border-radius: 12px; border: 1px solid #cbd5e1; outline: none; margin-bottom: 20px; box-sizing: border-box;">
 
-                            <button onclick="alert(' MALIPO YAMEFANIKIWA! Pesa imetumwa na settlement engine imesajili muamala.')" id="btnSubmitLipaDirect" style="width: 100%; padding: 18px; background: #18A982; color: white; border: none; border-radius: 14px; font-weight: 900; font-size: 14px; cursor: pointer; text-transform: uppercase; box-shadow: 0 4px 15px rgba(0, 80, 157, 0.25);"> TUMA / LIPA PESA SASA (INSTANT SETTLEMENT)</button>
+                            <button type="button" id="btnSubmitLipaDirect" disabled aria-disabled="true" data-skh-sw="Lipa Moja kwa Moja · Inakuja Hivi Karibuni" data-skh-en="Send Direct Payment · Coming Soon" title="Malipo ya moja kwa moja bado hayajawashwa; tumia kiungo cha SokoPay Escrow." style="width: 100%; padding: 18px; background: #94a3b8; color: white; border: none; border-radius: 14px; font-weight: 900; font-size: 14px; cursor: not-allowed;">Lipa Moja kwa Moja · Inakuja Hivi Karibuni</button>
+                            <p style="font-size: 12px; color: #475569; margin: 10px 0 0; text-align: center;"><span data-skh-sw="Kwa malipo salama yaliyothibitishwa sasa hivi," data-skh-en="For verified secure payments right now,">Kwa malipo salama yaliyothibitishwa sasa hivi,</span> <button type="button" onclick="if(window.switchSokoPayTab) window.switchSokoPayTab('pay');" data-skh-sw="tumia Kiungo cha Escrow" data-skh-en="use an Escrow Link" style="background:none;border:none;color:#0f766e;font-weight:700;text-decoration:underline;cursor:pointer;padding:0;">tumia Kiungo cha Escrow</button>.</p>
                         </div>
                     </div>
 
                     <!-- Right Area: Njia za Haraka -->
                     <div class="sp-side-col" style="display: flex; flex-direction: column; gap: 20px;">
                         <div style="background: white; border: 1px solid #cbd5e1; border-radius: 20px; padding: 20px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); text-align: left;">
-                            <span class="sp-widget-title" style="font-size: 12px; font-weight: 900; color: #000000; text-transform: uppercase; letter-spacing: 0.5px; border-left: 4px solid #10b981; padding-left: 10px; margin-bottom: 15px; display: block;"> Quick Lipa Actions</span>
+                            <span class="sp-widget-title" data-skh-sw="Hatua za Haraka" data-skh-en="Quick Actions" style="font-size: 12px; font-weight: 900; color: #18352D; letter-spacing: 0.3px; border-left: 4px solid #10b981; padding-left: 10px; margin-bottom: 15px; display: block;">Hatua za Haraka</span>
                             <div style="display: flex; flex-direction: column; gap: 10px;">
-                                <button onclick="window.spScanQr()" style="padding: 14px; background: #10b981; color: white; border: none; border-radius: 10px; font-size: 12px; font-weight: bold; cursor: pointer; text-align: center; width: 100%;"> Scan QR Lipa Code</button>
-                                <button onclick="prompt('Andika SokoPay ID au namba ya unayemuomba pesa:','07XXXXXXXX')" style="padding: 14px; background: #f59e0b; color: white; border: none; border-radius: 10px; font-size: 12px; font-weight: bold; cursor: pointer; text-align: center; width: 100%;"> Request Money (Tuma Ombi)</button>
-                                <button onclick="window.openSokoPayDeposit()" style="padding: 14px; background: #18A982; color: white; border: none; border-radius: 10px; font-size: 12px; font-weight: bold; cursor: pointer; text-align: center; width: 100%;"> Top Up Wallet</button>
+                                <button type="button" onclick="window.spScanQr()" data-skh-sw="Skani Msimbo wa QR" data-skh-en="Scan QR Code" style="padding: 14px; background: #10b981; color: white; border: none; border-radius: 10px; font-size: 12px; font-weight: bold; cursor: pointer; text-align: center; width: 100%;">Skani Msimbo wa QR</button>
+                                <button type="button" onclick="if(window.switchSokoPayTab) window.switchSokoPayTab('create');" data-skh-sw="Omba Malipo · Kiungo cha Escrow" data-skh-en="Request Money · Escrow Link" style="padding: 14px; background: #d97706; color: white; border: none; border-radius: 10px; font-size: 12px; font-weight: bold; cursor: pointer; text-align: center; width: 100%;">Omba Malipo · Kiungo cha Escrow</button>
+                                <button type="button" onclick="window.openSokoPayDeposit()" data-skh-sw="Weka Pesa Kwenye Pochi" data-skh-en="Top Up Wallet" style="padding: 14px; background: #18A982; color: white; border: none; border-radius: 10px; font-size: 12px; font-weight: bold; cursor: pointer; text-align: center; width: 100%;">Weka Pesa Kwenye Pochi</button>
                             </div>
                         </div>
 
                         <!-- Miamala ya Hivi Karibuni -->
                         <div style="background: white; border: 1px solid #cbd5e1; border-radius: 20px; padding: 20px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); text-align: left;">
-                            <span class="sp-widget-title" style="font-size: 12px; font-weight: 900; color: #000000; text-transform: uppercase; letter-spacing: 0.5px; border-left: 4px solid #8b5cf6; padding-left: 10px; margin-bottom: 15px; display: block;"> Recent Lipa Feeds</span>
+                            <span class="sp-widget-title" data-skh-sw="Miamala ya Hivi Karibuni" data-skh-en="Recent Activity" style="font-size: 12px; font-weight: 900; color: #18352D; letter-spacing: 0.3px; border-left: 4px solid #8b5cf6; padding-left: 10px; margin-bottom: 15px; display: block;">Miamala ya Hivi Karibuni</span>
                             <div style="display: flex; flex-direction: column; gap: 10px; font-size: 13px;">
-                                <div style="background:#f8fafc; padding:14px; border-radius:10px; border:1px dashed #cbd5e1; color:#64748b; text-align:center; font-size:12.5px;">Hakuna miamala ya hivi karibuni bado.</div>
+                                <div data-skh-sw="Hakuna miamala ya hivi karibuni bado." data-skh-en="No recent transactions yet." style="background:#f8fafc; padding:14px; border-radius:10px; border:1px dashed #cbd5e1; color:#64748b; text-align:center; font-size:12.5px;">Hakuna miamala ya hivi karibuni bado.</div>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- TAB AREA 1: CREATE CONTRACT -->            <!-- TAB AREA 1: CREATE CONTRACT -->
+            <!-- TAB AREA 1: CREATE CONTRACT -->
             <div id="spCreateArea" style="display: none; text-align: left;">
                 <div style="background: white; border: 1px solid #E2E8F0; border-radius: 18px; padding: 20px; max-width: 480px;">
-                    <b style="font-size: 14px; color: #0F172A; display: block; margin-bottom: 6px;">Unda Payment Link (Escrow)</b>
-                    <p style="font-size: 13px; color: #64748B; margin-top: 0; margin-bottom: 16px; line-height: 1.5;">Weka maelezo ya bidhaa/huduma na kiasi. Utapata namba ya <b>token (SP-XXXXXX)</b> ya kumshirikisha mnunuzi kupitia WhatsApp/SMS.</p>
+                    <b data-skh-sw="Unda Kiungo cha Malipo ya Escrow" data-skh-en="Create Escrow Payment Link" style="font-size: 14px; color: #0F172A; display: block; margin-bottom: 6px;">Unda Kiungo cha Malipo ya Escrow</b>
+                    <p style="font-size: 13px; color: #64748B; margin-top: 0; margin-bottom: 16px; line-height: 1.5;" data-skh-sw="Weka maelezo ya bidhaa au huduma na kiasi. Utapata namba ya tokeni (SP-XXXXXX) ya kumshirikisha mnunuzi." data-skh-en="Enter product or service details and amount. You will receive a token code (SP-XXXXXX) to share with the buyer.">Weka maelezo ya bidhaa au huduma na kiasi. Utapata namba ya tokeni (SP-XXXXXX) ya kumshirikisha mnunuzi.</p>
 
                     <input type="hidden" id="spContractType" value="service">
                     <input type="hidden" id="spSplitSeller">
                     <input type="hidden" id="spSplitCarrier" value="0">
 
-                    <label style="font-size: 13px; font-weight: bold; color: #0f172a; display: block; margin-bottom: 4px;">MAELEZO YA BIDHAA / HUDUMA *</label>
-                    <input type="text" id="spItemName" placeholder="Mf: iPhone 12 64GB nyeusi" style="width: 100%; padding: 12px; margin-bottom: 12px; border-radius: 10px; border: 1px solid #cbd5e1; outline: none; box-sizing: border-box;">
+                    <label data-skh-sw="Maelezo ya Bidhaa au Huduma *" data-skh-en="Item or Service Description *" style="font-size: 13px; font-weight: bold; color: #0f172a; display: block; margin-bottom: 4px;">Maelezo ya Bidhaa au Huduma *</label>
+                    <input type="text" id="spItemName" placeholder="Mfano: iPhone 12 64GB nyeusi" data-skh-ph-sw="Mfano: iPhone 12 64GB nyeusi" data-skh-ph-en="e.g. iPhone 12 64GB black" style="width: 100%; padding: 12px; margin-bottom: 12px; border-radius: 10px; border: 1px solid #cbd5e1; outline: none; box-sizing: border-box;">
 
-                    <label style="font-size: 13px; font-weight: bold; color: #0f172a; display: block; margin-bottom: 4px;">KIASI (TZS) *</label>
-                    <input type="number" id="spAmount" placeholder="Mf: 850000" style="width: 100%; padding: 12px; margin-bottom: 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-weight: bold; color: #065f46; outline: none; box-sizing: border-box;">
+                    <label data-skh-sw="Kiasi (TZS) *" data-skh-en="Amount (TZS) *" style="font-size: 13px; font-weight: bold; color: #0f172a; display: block; margin-bottom: 4px;">Kiasi (TZS) *</label>
+                    <input type="number" id="spAmount" placeholder="Mfano: 850000" data-skh-ph-sw="Mfano: 850000" data-skh-ph-en="e.g. 850000" style="width: 100%; padding: 12px; margin-bottom: 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-weight: bold; color: #065f46; outline: none; box-sizing: border-box;">
 
-                    <label style="font-size: 13px; font-weight: bold; color: #0f172a; display: block; margin-bottom: 4px;">MAELEZO YA ZIADA</label>
-                    <textarea id="spDesc" placeholder="Maelezo mafupi ya makubaliano..." style="width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #cbd5e1; margin-bottom: 12px; height: 70px; resize: none; outline: none; box-sizing: border-box;"></textarea>
+                    <label data-skh-sw="Maelezo ya Ziada" data-skh-en="Additional Notes" style="font-size: 13px; font-weight: bold; color: #0f172a; display: block; margin-bottom: 4px;">Maelezo ya Ziada</label>
+                    <textarea id="spDesc" placeholder="Maelezo mafupi ya makubaliano..." data-skh-ph-sw="Maelezo mafupi ya makubaliano..." data-skh-ph-en="Brief agreement notes..." style="width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #cbd5e1; margin-bottom: 12px; height: 70px; resize: none; outline: none; box-sizing: border-box;"></textarea>
 
-                    <label style="font-size: 13px; font-weight: bold; color: #0f172a; display: block; margin-bottom: 4px;">SIMU / EMAIL YA MNUNUZI (si lazima)</label>
-                    <input type="text" id="spPartnerContact" placeholder="07XXXXXXXX au email" style="width: 100%; padding: 12px; margin-bottom: 12px; border-radius: 10px; border: 1px solid #cbd5e1; outline: none; box-sizing: border-box;">
+                    <label data-skh-sw="Simu au Barua Pepe ya Mnunuzi (hiari)" data-skh-en="Buyer Phone or Email (optional)" style="font-size: 13px; font-weight: bold; color: #0f172a; display: block; margin-bottom: 4px;">Simu au Barua Pepe ya Mnunuzi (hiari)</label>
+                    <input type="text" id="spPartnerContact" placeholder="07XXXXXXXX au barua pepe" data-skh-ph-sw="07XXXXXXXX au barua pepe" data-skh-ph-en="07XXXXXXXX or email" style="width: 100%; padding: 12px; margin-bottom: 12px; border-radius: 10px; border: 1px solid #cbd5e1; outline: none; box-sizing: border-box;">
 
-                    <label style="font-size: 13px; font-weight: bold; color: #0f172a; display: block; margin-bottom: 4px;">PICHA YA USHAHIDI (si lazima)</label>
+                    <label data-skh-sw="Picha ya Ushahidi (hiari)" data-skh-en="Proof Photo (optional)" style="font-size: 13px; font-weight: bold; color: #0f172a; display: block; margin-bottom: 4px;">Picha ya Ushahidi (hiari)</label>
                     <input type="file" id="spImageInput" accept="image/*" style="width: 100%; padding: 10px; background: #F8FAFC; border: 1px solid #cbd5e1; border-radius: 10px; margin-bottom: 16px; box-sizing: border-box;">
 
-                    <button type="button" onclick="window.generateSokoPayCode()" id="btnGenerateSp" style="width: 100%; padding: 16px; background: #D4AF37; color: #0f172a; border: none; border-radius: 14px; font-weight: 900; font-size: 14px; cursor: pointer; text-transform: uppercase;"> TENGENEZA PAYMENT LINK</button>
+                    <button type="button" onclick="window.generateSokoPayCode()" id="btnGenerateSp" data-skh-sw="Tengeneza Linki ya Malipo" data-skh-en="Generate Payment Link" style="width: 100%; padding: 16px; background: #18A982; color: #ffffff; border: none; border-radius: 14px; font-weight: 900; font-size: 14px; cursor: pointer;">Tengeneza Linki ya Malipo</button>
 
                     <!-- [SOKOPAY] Matokeo: Token + Linki + QR Code -->
                     <div id="spGenResult" style="display: none; margin-top: 16px; text-align: left;"></div>
@@ -317,11 +318,11 @@
 
                 <!-- [SOKOPAY] Sehemu ya Kuhifadhi / Kuingiza Token, Linki na QR -->
                 <div style="background: white; border: 1px solid #E2E8F0; border-radius: 18px; padding: 20px; max-width: 480px; margin-top: 14px;">
-                    <b style="font-size: 14px; color: #0F172A; display: block; margin-bottom: 6px;">Hifadhi / Ingiza Token &amp; Linki</b>
-                    <p style="font-size: 13px; color: #64748B; margin-top: 0; margin-bottom: 12px; line-height: 1.5;">Token, linki na QR zinazozalishwa hapo juu zimehifadhiwa kiotomatiki. Unaweza pia kubandika token au linki uliyopokea (kwa WhatsApp/SMS) ili kuirejesha na kuihifadhi hapa.</p>
+                    <b data-skh-sw="Hifadhi / Ingiza Tokeni & Linki" data-skh-en="Save / Import Token & Link" style="font-size: 14px; color: #0F172A; display: block; margin-bottom: 6px;">Hifadhi / Ingiza Tokeni &amp; Linki</b>
+                    <p data-skh-sw="Tokeni, linki na QR zinazozalishwa hapo juu zimehifadhiwa kiotomatiki. Unaweza pia kubandika tokeni au linki uliyopokea ili kuihifadhi hapa." data-skh-en="Tokens, links, and QR codes created above are saved automatically. You can also paste any received token or link to store it here." style="font-size: 13px; color: #64748B; margin-top: 0; margin-bottom: 12px; line-height: 1.5;">Tokeni, linki na QR zinazozalishwa hapo juu zimehifadhiwa kiotomatiki. Unaweza pia kubandika tokeni au linki uliyopokea ili kuihifadhi hapa.</p>
                     <div style="display: flex; gap: 8px;">
-                        <input type="text" id="spImportInput" placeholder="Bandika Token (SP-XXXXXX) au Linki hapa..." style="flex: 1; min-width: 0; padding: 12px; border-radius: 10px; border: 1px solid #cbd5e1; outline: none; font-size: 12px; box-sizing: border-box;">
-                        <button type="button" onclick="window.importSokoPayItem()" style="padding: 12px 16px; background: #18A982; color: #fff; border: none; border-radius: 10px; font-weight: 800; font-size: 12px; cursor: pointer; white-space: nowrap;">REJESHA / HIFADHI</button>
+                        <input type="text" id="spImportInput" placeholder="Bandika Tokeni (SP-XXXXXX) au Linki hapa..." data-skh-ph-sw="Bandika Tokeni (SP-XXXXXX) au Linki hapa..." data-skh-ph-en="Paste Token (SP-XXXXXX) or Link here..." style="flex: 1; min-width: 0; padding: 12px; border-radius: 10px; border: 1px solid #cbd5e1; outline: none; font-size: 12px; box-sizing: border-box;">
+                        <button type="button" onclick="window.importSokoPayItem()" data-skh-sw="Rejesha / Hifadhi" data-skh-en="Import / Save" style="padding: 12px 16px; background: #18A982; color: #fff; border: none; border-radius: 10px; font-weight: 800; font-size: 12px; cursor: pointer; white-space: nowrap;">Rejesha / Hifadhi</button>
                     </div>
                     <div id="spSavedItems" style="margin-top: 16px; text-align: left;"></div>
                 </div>
@@ -330,22 +331,22 @@
             <!-- TAB AREA 2: PAY CODE -->
             <div id="spPayArea" style="display: none; text-align: center;">
                 <div style="background: white; border: 1px solid #E2E8F0; border-radius: 18px; padding: 20px; max-width: 520px; margin: 0 auto;">
-                    <b style="font-size: 14px; color: #0F172A; display: block; margin-bottom: 4px;">Lipa kwa Token, Linki au QR Code</b>
-                    <p style="font-size: 13px; color: #64748B; margin-top: 0; margin-bottom: 14px; line-height: 1.5;">Umepewa token (SP-XXXXXX), linki au QR code na mhusika? Weka hapa chini au bonyeza <b>Skanisha QR</b> — kisha utaona mkataba (bidhaa, kiasi, muuzaji) na kulipa kwa Escrow salama.</p>
+                    <b data-skh-sw="Lipa kwa Tokeni, Linki au QR" data-skh-en="Pay by Token, Link or QR Code" style="font-size: 14px; color: #0F172A; display: block; margin-bottom: 4px;">Lipa kwa Tokeni, Linki au QR</b>
+                    <p data-skh-sw="Umepewa tokeni (SP-XXXXXX), linki au QR na mhusika? Weka hapa chini au skani QR — kisha utaona mkataba na kulipa kwa Escrow salama." data-skh-en="Received a token (SP-XXXXXX), link, or QR code? Paste below or scan QR to inspect the contract and pay securely via Escrow." style="font-size: 13px; color: #64748B; margin-top: 0; margin-bottom: 14px; line-height: 1.5;">Umepewa tokeni (SP-XXXXXX), linki au QR na mhusika? Weka hapa chini au skani QR — kisha utaona mkataba na kulipa kwa Escrow salama.</p>
 
-                    <input type="text" id="spCodeInputPay" placeholder="Bandika Token (SP-XXXXXX) au Linki hapa..." oninput="window.spCodeInputChanged(this.value)" style="width: 100%; padding: 16px; margin-bottom: 10px; border-radius: 12px; border: 2px dashed var(--primary-blue); text-align: center; font-size: 15px; font-weight: 800; text-transform: uppercase; outline: none; box-sizing: border-box;">
+                    <input type="text" id="spCodeInputPay" placeholder="Bandika Tokeni (SP-XXXXXX) au Linki hapa..." data-skh-ph-sw="Bandika Tokeni (SP-XXXXXX) au Linki hapa..." data-skh-ph-en="Paste Token (SP-XXXXXX) or Link here..." oninput="window.spCodeInputChanged(this.value)" style="width: 100%; padding: 16px; margin-bottom: 10px; border-radius: 12px; border: 2px dashed var(--primary-blue); text-align: center; font-size: 15px; font-weight: 800; text-transform: uppercase; outline: none; box-sizing: border-box;">
 
                     <div style="display: flex; gap: 8px; margin-bottom: 15px;">
-                        <button type="button" onclick="window.spScanQr()" id="btnScanQr" style="flex: 1; padding: 13px; background: #10b981; color: white; border: none; border-radius: 12px; font-weight: 900; font-size: 13px; cursor: pointer;"><span class="skh-ico" data-ico="camera"></span> SKANISHA QR CODE</button>
-                        <button type="button" onclick="window.verifyAndPreviewSokoPay()" id="btnVerifySp" style="flex: 1; padding: 13px; background: var(--primary-dark); color: white; border: none; border-radius: 12px; font-weight: 900; font-size: 13px; cursor: pointer;"> HAKIKI &amp; ONA MKATABA</button>
+                        <button type="button" onclick="window.spScanQr()" id="btnScanQr" style="flex: 1; padding: 13px; background: #10b981; color: white; border: none; border-radius: 12px; font-weight: 900; font-size: 13px; cursor: pointer;"><span class="skh-ico" data-ico="camera"></span> <span data-skh-sw="Skani QR" data-skh-en="Scan QR Code">Skani QR</span></button>
+                        <button type="button" onclick="window.verifyAndPreviewSokoPay()" id="btnVerifySp" data-skh-sw="Hakiki & Ona Mkataba" data-skh-en="Verify & Preview Contract" style="flex: 1; padding: 13px; background: var(--primary-dark); color: white; border: none; border-radius: 12px; font-weight: 900; font-size: 13px; cursor: pointer;">Hakiki &amp; Ona Mkataba</button>
                     </div>
 
                     <input type="file" id="spQrFileInput" accept="image/*" style="display:none;" onchange="window.spScanQrFromFile(this.files)">
 
                     <div id="spItemPreview" style="display: none; text-align: left; background: #F8FAFC; padding: 12px; border-radius: 12px; border: 1px solid #E2E8F0; margin-bottom: 15px;"></div>
 
-                    <button type="button" onclick="window.proceedToPaySokoPay()" id="btnProceedPaySp" style="display: none; width: 100%; padding: 15px; background: var(--green); color: white; border: none; border-radius: 12px; font-weight: 900; font-size: 14px; cursor: pointer;"> LIPIA KWA USALAMA (ESCROW)</button>
-                    <p style="font-size: 12.5px; color: #94a3b8; margin: 10px 0 0;">Pesa inakaa kwenye Escrow mpaka ukipokea mzigo/huduma kikamilifu.</p>
+                    <button type="button" onclick="window.proceedToPaySokoPay()" id="btnProceedPaySp" data-skh-sw="Lipia kwa Usalama · Escrow" data-skh-en="Pay Securely · Escrow" style="display: none; width: 100%; padding: 15px; background: var(--green); color: white; border: none; border-radius: 12px; font-weight: 900; font-size: 14px; cursor: pointer;">Lipia kwa Usalama · Escrow</button>
+                    <p data-skh-sw="Pesa inakaa kwenye Escrow mpaka utakapopokea mzigo au huduma kikamilifu." data-skh-en="Funds remain in Escrow until you confirm delivery of the order or service." style="font-size: 12.5px; color: #94a3b8; margin: 10px 0 0;">Pesa inakaa kwenye Escrow mpaka utakapopokea mzigo au huduma kikamilifu.</p>
                 </div>
             </div>
 
@@ -353,108 +354,108 @@
             <div id="spTrackArea" style="display: none; text-align: left;">
                 <!-- Jopo la kutafuta mkataba kwa Code -->
                 <div style="background: #F8FAFC; padding: 15px; border-radius: 15px; border: 1px solid #cbd5e1; margin-bottom: 20px; text-align: center;">
-                    <p style="font-size: 13px; color: #475569; margin-top: 0; margin-bottom: 10px; font-weight: bold;"> Fuatilia Mkataba wa Nje (Code Search)</p>
+                    <p data-skh-sw="Fuatilia Mkataba wa Nje kwa Msimbo" data-skh-en="Track External Contract by Code" style="font-size: 13px; color: #475569; margin-top: 0; margin-bottom: 10px; font-weight: bold;">Fuatilia Mkataba wa Nje kwa Msimbo</p>
                     <div style="display: flex; gap: 8px;">
-                        <input type="text" id="spCodeInputTrack" placeholder="Ingiza Code (Mfano: ORD-7X92KQ)" style="flex: 2; padding: 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-weight: bold; text-transform: uppercase; outline: none; font-size: 13px; text-align: center; box-sizing: border-box;">
-                        <button type="button" onclick="window.trackSokoPayTransaction()" id="btnTrackSp" style="flex: 1; padding: 12px; background: var(--primary-blue); color: white; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; font-size: 12px;">TAFUTA</button>
+                        <input type="text" id="spCodeInputTrack" placeholder="Ingiza msimbo (Mfano: ORD-7X92KQ)" data-skh-ph-sw="Ingiza msimbo (Mfano: ORD-7X92KQ)" data-skh-ph-en="Enter code (e.g. ORD-7X92KQ)" style="flex: 2; padding: 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-weight: bold; text-transform: uppercase; outline: none; font-size: 13px; text-align: center; box-sizing: border-box;">
+                        <button type="button" onclick="window.trackSokoPayTransaction()" id="btnTrackSp" data-skh-sw="Tafuta" data-skh-en="Search" style="flex: 1; padding: 12px; background: var(--primary-blue); color: white; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; font-size: 12px;">Tafuta</button>
                     </div>
                     <div id="spTrackResult" style="text-align: left; margin-top: 15px; display: none;"></div>
                 </div>
 
                 <!-- Jopo Kuu la Active Overview -->
-                <b style="font-size: 12px; color: var(--primary-dark); display: block; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px;"> SokoPay Active Overview</b>
+                <b data-skh-sw="Muhtasari wa Miamala Hai ya SokoPay" data-skh-en="Active SokoPay Overview" style="font-size: 12px; color: var(--primary-dark); display: block; margin-bottom: 12px; letter-spacing: 0.3px;">Muhtasari wa Miamala Hai ya SokoPay</b>
                 
                 <div style="display: flex; flex-direction: column; gap: 12px;" id="spHubActiveOverviewList">
-                    <p style="text-align: center; color: gray; padding: 15px;">Inasoma historia ya miamala yako ya Escrow...</p>
+                    <p data-skh-sw="Inasoma historia ya miamala yako ya Escrow..." data-skh-en="Loading your Escrow transaction history..." style="text-align: center; color: gray; padding: 15px;">Inasoma historia ya miamala yako ya Escrow...</p>
                 </div>
 
                 <div id="spTrackActions" style="display: none; margin-top: 15px; flex-direction: column; gap: 10px;">
-                    <button type="button" id="btnSpConfirmReceived" style="width: 100%; padding: 14px; background: var(--green); color: white; border: none; border-radius: 12px; font-weight: bold; cursor: pointer;"><span class="skh-ico" data-ico="check"></span> THIBITISHA MAPOKEZI / RELEASE FUNDS</button>
-                    <button type="button" id="btnSpRaiseDispute" style="width: 100%; padding: 14px; background: #fee2e2; color: #EF4444; border: none; border-radius: 12px; font-weight: bold; cursor: pointer;"> LAINISHA MGOGORO (DISPUTE)</button>
+                    <button type="button" id="btnSpConfirmReceived" style="width: 100%; padding: 14px; background: var(--green); color: white; border: none; border-radius: 12px; font-weight: bold; cursor: pointer;"><span class="skh-ico" data-ico="check"></span> <span data-skh-sw="Thibitisha Mapokezi na Achia Malipo" data-skh-en="Confirm Receipt &amp; Release Funds">Thibitisha Mapokezi na Achia Malipo</span></button>
+                    <button type="button" id="btnSpRaiseDispute" data-skh-sw="Fungua Mgogoro" data-skh-en="Open Dispute" style="width: 100%; padding: 14px; background: #fee2e2; color: #EF4444; border: none; border-radius: 12px; font-weight: bold; cursor: pointer;">Fungua Mgogoro</button>
                 </div>
             </div>
             <!-- TAB AREA: TRANSACTIONS (MVP) -->
             <div id="spTransactionsArea" style="display: none; text-align: left;">
-                <b style="font-size: 13px; color: #0F172A; text-transform: uppercase; display: block; margin-bottom: 15px; border-left: 4px solid #00509d; padding-left: 10px;"> Transactions Zangu</b>
+                <b data-skh-sw="Miamala Yangu" data-skh-en="My Transactions" style="font-size: 13px; color: #0F172A; display: block; margin-bottom: 15px; border-left: 4px solid #18A982; padding-left: 10px;">Miamala Yangu</b>
                 <div id="spTransactionsList" style="display: flex; flex-direction: column;">
-                    <p style="text-align: center; color: #64748b; font-size: 12px; padding: 15px;">Inapakia miamala yako...</p>
+                    <p data-skh-sw="Inapakia miamala yako..." data-skh-en="Loading your transactions..." style="text-align: center; color: #64748b; font-size: 12px; padding: 15px;">Inapakia miamala yako...</p>
                 </div>
             </div>
 
             <!-- TAB AREA: HELP (MVP) -->
             <div id="spHelpArea" style="display: none; text-align: left;">
                 <div style="background: white; border: 1px solid #E2E8F0; border-radius: 18px; padding: 20px; max-width: 560px;">
-                    <b style="font-size: 14px; color: #0F172A; display: block; margin-bottom: 10px;">SokoPay ni nini?</b>
-                    <p style="font-size: 12px; color: #475569; line-height: 1.7; margin-top: 0;">SokoPay ni mfumo rahisi wa <b>ulinzi wa malipo (escrow)</b>. Pesa ya mnunuzi inashikiliwa salama hadi mnunuzi athibitishe kupokea bidhaa/huduma — ndipo pesa inatumwa kwa muuzaji.</p>
+                    <b data-skh-sw="SokoPay ni nini?" data-skh-en="What is SokoPay?" style="font-size: 14px; color: #0F172A; display: block; margin-bottom: 10px;">SokoPay ni nini?</b>
+                    <p data-skh-sw="SokoPay ni mfumo rahisi wa ulinzi wa malipo (Escrow). Pesa ya mnunuzi inashikiliwa salama hadi mnunuzi athibitishe kupokea bidhaa au huduma — ndipo pesa inatumwa kwa muuzaji." data-skh-en="SokoPay is a protected payment (Escrow) system. The buyer's funds are held safely until delivery of the goods or service is confirmed, then released to the seller." style="font-size: 12px; color: #475569; line-height: 1.7; margin-top: 0;">SokoPay ni mfumo rahisi wa ulinzi wa malipo (Escrow). Pesa ya mnunuzi inashikiliwa salama hadi mnunuzi athibitishe kupokea bidhaa au huduma — ndipo pesa inatumwa kwa muuzaji.</p>
 
-                    <b style="font-size: 13px; color: #0F172A; display: block; margin: 16px 0 8px;">Jinsi inavyofanya kazi (hatua 5)</b>
+                    <b data-skh-sw="Jinsi inavyofanya kazi (hatua 5)" data-skh-en="How it works (5 steps)" style="font-size: 13px; color: #0F172A; display: block; margin: 16px 0 8px;">Jinsi inavyofanya kazi (hatua 5)</b>
                     <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #334155;">
-                        <span><b style="color:#00509d;">1. PAY</b> — mnunuzi analipa kwa M-Pesa/Airtel/Tigo/Kadi.</span>
-                        <span><b style="color:#00509d;">2. SECURE</b> — pesa inafungwa kwenye escrow (haiko kwa muuzaji wala mnunuzi).</span>
-                        <span><b style="color:#00509d;">3. TRACK</b> — fuatilia kwa token yako (mf. SP-82KF91).</span>
-                        <span><b style="color:#00509d;">4. CONFIRM</b> — mnunuzi anathibitisha mapokezi.</span>
-                        <span><b style="color:#00509d;">5. RELEASE / DISPUTE</b> — pesa inatumwa kwa muuzaji, au mgogoro unafunguliwa.</span>
+                        <span data-skh-sw="1. LIPA — mnunuzi analipa kwa M-Pesa, Airtel, Tigo au kadi." data-skh-en="1. PAY — the buyer pays via M-Pesa, Airtel, Tigo, or card.">1. LIPA — mnunuzi analipa kwa M-Pesa, Airtel, Tigo au kadi.</span>
+                        <span data-skh-sw="2. LINDA — pesa inafungwa kwenye Escrow kwa usalama." data-skh-en="2. SECURE — funds are locked safely in Escrow.">2. LINDA — pesa inafungwa kwenye Escrow kwa usalama.</span>
+                        <span data-skh-sw="3. FUATILIA — fuatilia muamala kwa tokeni yako (mf. SP-82KF91)." data-skh-en="3. TRACK — monitor progress with your token (e.g. SP-82KF91).">3. FUATILIA — fuatilia muamala kwa tokeni yako (mf. SP-82KF91).</span>
+                        <span data-skh-sw="4. THIBITISHA — mnunuzi anathibitisha mapokezi." data-skh-en="4. CONFIRM — the buyer confirms delivery.">4. THIBITISHA — mnunuzi anathibitisha mapokezi.</span>
+                        <span data-skh-sw="5. ACHIA / MGOGORO — pesa inatumwa kwa muuzaji, au mgogoro unafunguliwa." data-skh-en="5. RELEASE / DISPUTE — funds release to the seller, or a dispute is opened.">5. ACHIA / MGOGORO — pesa inatumwa kwa muuzaji, au mgogoro unafunguliwa.</span>
                     </div>
 
-                    <b style="font-size: 13px; color: #0F172A; display: block; margin: 16px 0 8px;">Kuhusu Token</b>
-                    <p style="font-size: 12px; color: #475569; line-height: 1.7; margin: 0;">Token (mf. <b>SP-82KF91</b>) ni <b>namba ya utambulisho wa muamala</b> — si pesa yenyewe. Inatumika kufuatilia mchakato mzima.</p>
+                    <b data-skh-sw="Kuhusu Tokeni" data-skh-en="About Tokens" style="font-size: 13px; color: #0F172A; display: block; margin: 16px 0 8px;">Kuhusu Tokeni</b>
+                    <p data-skh-sw="Tokeni (mf. SP-82KF91) ni namba ya utambulisho wa muamala — si pesa yenyewe. Inatumika kufuatilia mchakato mzima." data-skh-en="A token (e.g. SP-82KF91) is a transaction reference ID — not money itself. Use it to track every stage." style="font-size: 12px; color: #475569; line-height: 1.7; margin: 0;">Tokeni (mf. SP-82KF91) ni namba ya utambulisho wa muamala — si pesa yenyewe. Inatumika kufuatilia mchakato mzima.</p>
 
-                    <b style="font-size: 13px; color: #0F172A; display: block; margin: 16px 0 8px;">Usalama</b>
-                    <p style="font-size: 12px; color: #475569; line-height: 1.7; margin: 0;">Browser haithibitishi malipo — <b>server ndiyo mamlaka</b> ya kila mabadiliko ya fedha (paid, released, refunded). Ukiona jambo lisilo la kawaida, fungua <b>Dispute</b>.</p>
+                    <b data-skh-sw="Usalama" data-skh-en="Security" style="font-size: 13px; color: #0F172A; display: block; margin: 16px 0 8px;">Usalama</b>
+                    <p data-skh-sw="Kila mabadiliko ya malipo yanathibitishwa na mfumo mkuu wa SokoPay. Ukiona tatizo lolote, fungua mgogoro haraka." data-skh-en="Every payment state change is verified by the SokoPay server. If anything looks wrong, open a dispute right away." style="font-size: 12px; color: #475569; line-height: 1.7; margin: 0;">Kila mabadiliko ya malipo yanathibitishwa na mfumo mkuu wa SokoPay. Ukiona tatizo lolote, fungua mgogoro haraka.</p>
                 </div>
             </div>
 
         <!-- TAB AREA 4: INTERNAL SOKOPAY SETTINGS (WALLETS, BANKS & CARDS) -->
             <div id="spSettingsArea" style="display: none; text-align: left; animation: fadeIn 0.3s ease-out;">
                 <div style="background: white; border: 1px solid #E2E8F0; padding: 25px; border-radius: 18px;">
-                    <b style="font-size: 13px; color: #0F172A; text-transform: uppercase; margin-bottom: 10px; display: block;"> Akaunti ya Kupokelea Fedha (Payout Account)</b>
+                    <b data-skh-sw="Akaunti ya Kupokelea Fedha" data-skh-en="Payout Account" style="font-size: 13px; color: #0F172A; margin-bottom: 10px; display: block;">Akaunti ya Kupokelea Fedha</b>
                     <p data-i18n="pay_hint2" style="font-size: 13px; color: #64748B; margin-bottom: 15px; line-height: 1.4;">Weka taarifa sahihi za benki, kadi, au mitandao ya simu ili SokoPay iweze kukutumia malipo yako ya Escrow moja kwa moja ukikamilisha kazi.</p>
 
-                    <label style="font-size: 13px; font-weight: bold; color: gray;">Chagua Njia ya Malipo *</label>
+                    <label data-skh-sw="Chagua Njia ya Malipo *" data-skh-en="Select Payment Method *" style="font-size: 13px; font-weight: bold; color: gray;">Chagua Njia ya Malipo *</label>
                     <select id="spSettingsPayType" onchange="window.toggleSokoPayInternalSetupFields()" style="width:100%; padding:12px; margin-bottom:15px; border-radius:10px; border:1px solid #cbd5e1; background:white; font-weight:bold;">
-                        <option value="">-- Chagua Njia --</option>
-                        <option value="Mobile"> Mtandao wa Simu (M-Pesa, Tigo-Pesa, n.k)</option>
-                        <option value="Bank"> Akaunti ya Benki (CRDB, NMB, NBC, n.k)</option>
-                        <option value="Card"> Kadi ya Benki (Visa / Mastercard)</option>
+                        <option value="" data-skh-sw="-- Chagua Njia --" data-skh-en="-- Select Method --">-- Chagua Njia --</option>
+                        <option value="Mobile" data-skh-sw="Mtandao wa Simu (M-Pesa, Tigo Pesa, Airtel)" data-skh-en="Mobile Money (M-Pesa, Tigo Pesa, Airtel)">Mtandao wa Simu (M-Pesa, Tigo Pesa, Airtel)</option>
+                        <option value="Bank" data-skh-sw="Akaunti ya Benki (CRDB, NMB, NBC)" data-skh-en="Bank Account (CRDB, NMB, NBC)">Akaunti ya Benki (CRDB, NMB, NBC)</option>
+                        <option value="Card" data-skh-sw="Kadi ya Benki (Visa / Mastercard)" data-skh-en="Bank Card (Visa / Mastercard)">Kadi ya Benki (Visa / Mastercard)</option>
                     </select>
 
                     <!-- SEHEMU YA MTANDAO WA SIMU -->
                     <div id="spSetMobileFields" style="display:none; background:#F0FDF4; padding:15px; border-radius:12px; border:1px solid #BBF7D0; margin-bottom:15px;">
-                        <label style="font-size: 12.5px; font-weight:bold; color:gray;">MTANDAO WA SIMU *</label>
+                        <label data-skh-sw="Mtandao wa simu *" data-skh-en="Mobile network *" style="font-size: 12.5px; font-weight:bold; color:gray;">Mtandao wa simu *</label>
                         <select id="spSetMobileProvider" style="width:100%; padding:10px; border-radius:8px; border:1px solid #cbd5e1; background:white; margin-bottom:10px;">
                             <option value="Mpesa">Vodacom M-Pesa</option>
                             <option value="Tigo">Tigo Pesa</option>
                             <option value="Airtel">Airtel Money</option>
                             <option value="Halopesa">Halopesa</option>
                         </select>
-                        <label style="font-size: 12.5px; font-weight:bold; color:gray;">NAMBA YA SIMU *</label>
-                        <input type="tel" id="spSetMobileNumber" placeholder="Mfano: 07XXXXXXXX" style="width:100%; padding:10px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px; box-sizing: border-box;">
-                        <label style="font-size: 12.5px; font-weight:bold; color:gray;">JINA KAMILI LILILOSAJILIWA *</label>
-                        <input type="text" id="spSetMobileName" placeholder="JINA LAKO KAMILI..." style="width:100%; padding:10px; border-radius:8px; border:1px solid #cbd5e1; text-transform:uppercase; box-sizing: border-box;">
+                        <label data-skh-sw="Namba ya simu *" data-skh-en="Phone number *" style="font-size: 12.5px; font-weight:bold; color:gray;">Namba ya simu *</label>
+                        <input type="tel" id="spSetMobileNumber" placeholder="Mfano: 07XXXXXXXX" data-skh-ph-sw="Mfano: 07XXXXXXXX" data-skh-ph-en="e.g. 07XXXXXXXX" style="width:100%; padding:10px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px; box-sizing: border-box;">
+                        <label data-skh-sw="Jina kamili lililosajiliwa *" data-skh-en="Registered full name *" style="font-size: 12.5px; font-weight:bold; color:gray;">Jina kamili lililosajiliwa *</label>
+                        <input type="text" id="spSetMobileName" placeholder="Jina lako kamili..." data-skh-ph-sw="Jina lako kamili..." data-skh-ph-en="Your full name..." style="width:100%; padding:10px; border-radius:8px; border:1px solid #cbd5e1; text-transform:uppercase; box-sizing: border-box;">
                     </div>
 
                     <!-- SEHEMU YA BENKI -->
                     <div id="spSetBankFields" style="display:none; background:#EFF6FF; padding:15px; border-radius:12px; border:1px solid #BFDBFE; margin-bottom:15px;">
-                        <label style="font-size: 12.5px; font-weight:bold; color:gray;">CHAGUA BENKI *</label>
+                        <label data-skh-sw="Chagua benki *" data-skh-en="Select bank *" style="font-size: 12.5px; font-weight:bold; color:gray;">Chagua benki *</label>
                         <select id="spSetBankProvider" style="width:100%; padding:10px; border-radius:8px; border:1px solid #cbd5e1; background:white; margin-bottom:10px;">
                             <option value="CRDB">CRDB Bank</option>
                             <option value="NMB">NMB Bank</option>
                             <option value="NBC">NBC Bank</option>
                             <option value="PBZ">PBZ Bank</option>
                         </select>
-                        <label style="font-size: 12.5px; font-weight:bold; color:gray;">NAMBA YA AKAUNTI (ACCOUNT NUMBER) *</label>
-                        <input type="number" id="spSetBankNumber" placeholder="Namba ya akaunti..." style="width:100%; padding:10px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px; box-sizing: border-box;">
-                        <label style="font-size: 12.5px; font-weight:bold; color:gray;">JINA LA AKAUNTI (ACCOUNT NAME) *</label>
-                        <input type="text" id="spSetBankName" placeholder="JINA LA AKAUNTI..." style="width:100%; padding:10px; border-radius:8px; border:1px solid #cbd5e1; text-transform:uppercase; box-sizing: border-box;">
+                        <label data-skh-sw="Namba ya akaunti *" data-skh-en="Account number *" style="font-size: 12.5px; font-weight:bold; color:gray;">Namba ya akaunti *</label>
+                        <input type="number" id="spSetBankNumber" placeholder="Namba ya akaunti..." data-skh-ph-sw="Namba ya akaunti..." data-skh-ph-en="Account number..." style="width:100%; padding:10px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px; box-sizing: border-box;">
+                        <label data-skh-sw="Jina la akaunti *" data-skh-en="Account name *" style="font-size: 12.5px; font-weight:bold; color:gray;">Jina la akaunti *</label>
+                        <input type="text" id="spSetBankName" placeholder="Jina la akaunti..." data-skh-ph-sw="Jina la akaunti..." data-skh-ph-en="Account holder name..." style="width:100%; padding:10px; border-radius:8px; border:1px solid #cbd5e1; text-transform:uppercase; box-sizing: border-box;">
                     </div>
 
                     <!-- SEHEMU YA KADI -->
                     <div id="spSetCardFields" style="display:none; background:#FEF2F2; padding:15px; border-radius:12px; border:1px solid #FECACA; margin-bottom:15px;">
-                        <label style="font-size: 12.5px; font-weight:bold; color:gray;">NAMBA YA KADI *</label>
+                        <label data-skh-sw="Namba ya kadi *" data-skh-en="Card number *" style="font-size: 12.5px; font-weight:bold; color:gray;">Namba ya kadi *</label>
                         <input type="tel" id="spSetCardNumber" placeholder="XXXX XXXX XXXX XXXX" maxlength="19" style="width:100%; padding:10px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px; box-sizing: border-box;">
                         <div style="display:flex; gap:10px; margin-bottom:10px;">
                             <div style="flex:1;">
-                                <label style="font-size: 12.5px; font-weight:bold; color:gray;">EXPIRY (MM/YY) *</label>
+                                <label data-skh-sw="Tarehe ya kuisha (MM/YY) *" data-skh-en="Expiry (MM/YY) *" style="font-size: 12.5px; font-weight:bold; color:gray;">Tarehe ya kuisha (MM/YY) *</label>
                                 <input type="text" id="spSetCardExpiry" placeholder="12/26" maxlength="5" style="width:100%; padding:10px; border-radius:8px; border:1px solid #cbd5e1; box-sizing: border-box;">
                             </div>
                             <div style="flex:1;">
@@ -462,70 +463,66 @@
                                 <input type="password" id="spSetCardCvv" placeholder="123" maxlength="3" style="width:100%; padding:10px; border-radius:8px; border:1px solid #cbd5e1; box-sizing: border-box;">
                             </div>
                         </div>
-                        <label style="font-size: 12.5px; font-weight:bold; color:gray;">JINA LILILOPO KWENYE KADI *</label>
-                        <input type="text" id="spSetCardName" placeholder="JINA LAKO..." style="width:100%; padding:10px; border-radius:8px; border:1px solid #cbd5e1; text-transform:uppercase; box-sizing: border-box;">
+                        <label data-skh-sw="Jina Lililopo Kwenye Kadi *" data-skh-en="Cardholder Name *" style="font-size: 12.5px; font-weight:bold; color:gray;">Jina Lililopo Kwenye Kadi *</label>
+                        <input type="text" id="spSetCardName" placeholder="Jina lako kamili..." data-skh-ph-sw="Jina lako kamili..." data-skh-ph-en="Full name on card..." style="width:100%; padding:10px; border-radius:8px; border:1px solid #cbd5e1; text-transform:uppercase; box-sizing: border-box;">
                     </div>
 
-                    <button type="button" id="btnSpSavePayment" onclick="window.saveSokoPayInternalPaymentInfo()" style="width: 100%; padding: 15px; background: var(--primary-blue); color: white; border: none; border-radius: 12px; font-weight: 900; cursor: pointer; text-transform: uppercase;"> HIFADHI AKAUNTI YA MALIPO</button>
-                    <button type="button" id="btnSpEditPayment" onclick="window.enableSokoPayInternalPaymentEdit()" style="display: none; width: 100%; padding: 15px; background: #eab308; color: white; border: none; border-radius: 12px; font-weight: 900; cursor: pointer; text-transform: uppercase;"><span class="skh-ico" data-ico="edit"></span> BADILI TAARIFA (EDIT)</button>
-                    
-                    
+                    <button type="button" id="btnSpSavePayment" onclick="window.saveSokoPayInternalPaymentInfo()" data-skh-sw="Hifadhi Akaunti ya Malipo" data-skh-en="Save Payout Account" style="width: 100%; padding: 15px; background: var(--primary-blue); color: white; border: none; border-radius: 12px; font-weight: 900; cursor: pointer;">Hifadhi Akaunti ya Malipo</button>
+                    <button type="button" id="btnSpEditPayment" onclick="window.enableSokoPayInternalPaymentEdit()" style="display: none; width: 100%; padding: 15px; background: #eab308; color: white; border: none; border-radius: 12px; font-weight: 900; cursor: pointer;"><span class="skh-ico" data-ico="edit"></span> <span data-skh-sw="Hariri Taarifa" data-skh-en="Edit Details">Hariri Taarifa</span></button>
 
-                    <!--  SOKOPAY UNIFIED REGISTRATION & IDENTITY SYSTEM (URIS) & ROLE PROTECTION LAYER -->
+                    <!-- ULINZI WA AKAUNTI NA MAJUKUMU YA SOKOPAY -->
                     <hr style="border:0; border-top:1px solid #cbd5e1; margin:25px 0;">
-                    <b style="font-size: 14px; color: #00509d; display: block; margin-bottom: 12px; text-transform: uppercase;"> SokoPay Unified Registration & Identity System (URIS) & Role Protection Layer</b>
-                    <p style="font-size: 13px; color: #64748B; margin-bottom: 15px; line-height: 1.4;">Hakuna mtu anajisajili kama 'mtu binafsi tu'. Kila user anasajiliwa kama Node ndani ya hierarchy ya serikali, taasisi au kampuni (Parent Node ID mandatory).</p>
-                    
-                    <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; font-size: 12px; text-align: left; margin-bottom: 20px;">
+                    <b data-skh-sw="Mfumo wa Utambulisho na Ulinzi wa Majukumu (URIS)" data-skh-en="Identity & Role Protection System (URIS)" style="font-size: 14px; color: #17604E; display: block; margin-bottom: 10px;">Mfumo wa Utambulisho na Ulinzi wa Majukumu (URIS)</b>
+                    <p data-skh-sw="Kila akaunti ya taasisi au kampuni husajiliwa chini ya muundo rasmi wa idhini na mipaka ya matumizi kwa usalama wa fedha." data-skh-en="Every organization or company account operates under structured approval permissions and spending limits to protect funds." style="font-size: 13px; color: #64748B; margin-bottom: 15px; line-height: 1.4;">Kila akaunti ya taasisi au kampuni husajiliwa chini ya muundo rasmi wa idhini na mipaka ya matumizi kwa usalama wa fedha.</p>
+
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px; font-size: 12px; text-align: left; margin-bottom: 20px;">
                         <div style="background:#f8fafc; border:1px solid #cbd5e1; padding:18px; border-radius:14px;">
-                            <b style="color:#00509d; display:block; margin-bottom:8px;"> SokoPay Node ID: SP-ID-0001-REG-ENG-77291</b>
+                            <b data-skh-sw="Utambulisho wa Akaunti" data-skh-en="Account Identity Hierarchy" style="color:#17604E; display:block; margin-bottom:8px;">Utambulisho wa Akaunti</b>
                             <div style="display:flex; flex-direction:column; gap:6px; color:#334155;">
-                                <div><b>Aina za Users (4 Types):</b> Treasury Node (Root) | Authority Nodes | Execution Nodes | Field Nodes.</div>
-                                <div><b>Access Rules:</b> View Rights | Allocation Rights (downward only) | Approval Rights | Payment Rights (None - SokoPay only).</div>
-                                <div><b>Connection Principle:</b> No node exists alone. Every node MUST have Parent, Role, Allocation Limit, Downstream connections.</div>
+                                <div data-skh-sw="Ngazi 4: Hazina Kuu, Mamlaka, Utekelezaji, na Nyanjani." data-skh-en="4 levels: Treasury, Authority, Execution, and Field nodes.">Ngazi 4: Hazina Kuu, Mamlaka, Utekelezaji, na Nyanjani.</div>
+                                <div data-skh-sw="Ruhusa: Kuona, kugawa bajeti, kuidhinisha, na ulinzi wa malipo." data-skh-en="Permissions: View, allocate budgets, approve, and escrow controls.">Ruhusa: Kuona, kugawa bajeti, kuidhinisha, na ulinzi wa malipo.</div>
                             </div>
                         </div>
                         <div style="background:#f8fafc; border:1px solid #cbd5e1; padding:18px; border-radius:14px;">
-                            <b style="color:#ef4444; display:block; margin-bottom:8px;"> Role Protection Engine (Ulinzi wa Roles)</b>
+                            <b data-skh-sw="Ulinzi wa Majukumu" data-skh-en="Role Protection Engine" style="color:#17604E; display:block; margin-bottom:8px;">Ulinzi wa Majukumu</b>
                             <div style="display:flex; flex-direction:column; gap:6px; color:#334155;">
-                                <div><b>Aina za Roles:</b> Governance Roles (Fixed) | Custom Roles (Approved) | Project Roles (Temporary) | Task Roles (Ephemeral).</div>
-                                <div><b>Ulinzi wa Roles:</b> Role Creation Control | Role Limitation Rules | Role Inheritance Control | Role Locking System | Role Approval Chain.</div>
-                                <div><b>Key Breakthrough:</b> SokoPay is a Hierarchical Identity + Financial Control Network!</div>
+                                <div data-skh-sw="Aina za majukumu: Ya kudumu, yaliyoidhinishwa, ya mradi, na ya muda." data-skh-en="Role types: Governance, approved custom, project, and temporary.">Aina za majukumu: Ya kudumu, yaliyoidhinishwa, ya mradi, na ya muda.</div>
+                                <div data-skh-sw="Udhibiti: Mlolongo wa idhini na ufungaji wa majukumu kiusalama." data-skh-en="Controls: Approval chains and locked role assignment policies.">Udhibiti: Mlolongo wa idhini na ufungaji wa majukumu kiusalama.</div>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-                        <!-- TAB AREA 5: INTERNAL SOKOPAY DISPUTES HUB (MAHAKAMA YA SOKOPAY) -->
+            <!-- TAB AREA 5: INTERNAL SOKOPAY DISPUTES HUB (MAHAKAMA YA SOKOPAY) -->
             <div id="spDisputesArea" style="display: none; text-align: left; animation: fadeIn 0.3s ease-out;">
 
                 <!-- Header ya Mahakama -->
                 <div style="background:#ffffff; border:1px solid #e2e8f0; border-left:6px solid #ef4444; border-radius:16px; padding:20px; margin-bottom:18px; box-shadow:0 4px 14px rgba(15,23,42,0.05);">
                     <div style="display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:flex-start;">
                         <div style="min-width:0; flex:1;">
-                            <h2 style="margin:0; font-size:18px; color:#0f172a; font-weight:900; line-height:1.3;"><span class="skh-ico" data-ico="scales"></span> SokoPay Disputes Center</h2>
-                            <p style="margin:6px 0 0; font-size:12px; color:#64748b; line-height:1.6;">Mahakama ya SokoPay — ushahidi unachambuliwa na mgogoro kusuluhishwa kabla pesa haijatolewa.</p>
+                            <h2 style="margin:0; font-size:18px; color:#0f172a; font-weight:900; line-height:1.3;"><span class="skh-ico" data-ico="scales"></span> <span data-skh-sw="Kituo cha Migogoro cha SokoPay" data-skh-en="SokoPay Disputes Center">Kituo cha Migogoro cha SokoPay</span></h2>
+                            <p data-skh-sw="Ushahidi unachambuliwa na mgogoro kusuluhishwa kabla pesa haijaachiwa." data-skh-en="Evidence is reviewed and disputes are resolved before any funds are released." style="margin:6px 0 0; font-size:12px; color:#64748b; line-height:1.6;">Ushahidi unachambuliwa na mgogoro kusuluhishwa kabla pesa haijaachiwa.</p>
                         </div>
-                        <span style="flex-shrink:0; background:#fef2f2; color:#dc2626; border:1px solid #fecaca; padding:6px 14px; border-radius:999px; font-size: 13px; font-weight:900;">ESCROW: FROZEN</span>
+                        <span data-skh-sw="Escrow: Imegandishwa" data-skh-en="Escrow: Frozen" style="flex-shrink:0; background:#fef2f2; color:#dc2626; border:1px solid #fecaca; padding:6px 14px; border-radius:999px; font-size: 13px; font-weight:900;">Escrow: Imegandishwa</span>
                     </div>
 
                     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:12px; margin-top:16px;">
                         <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px; text-align:left;">
                             <span style="color:#ef4444; font-size:22px; font-weight:900; display:block; line-height:1.1;">—</span>
-                            <small style="color:#64748b; font-weight:700;">Active Disputes</small>
+                            <small data-skh-sw="Migogoro Hai" data-skh-en="Active Disputes" style="color:#64748b; font-weight:700;">Migogoro Hai</small>
                         </div>
                         <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px; text-align:left;">
                             <span style="color:#f59e0b; font-size:22px; font-weight:900; display:block; line-height:1.1;">—</span>
-                            <small style="color:#64748b; font-weight:700;">Pending Review</small>
+                            <small data-skh-sw="Inasubiri Ukaguzi" data-skh-en="Pending Review" style="color:#64748b; font-weight:700;">Inasubiri Ukaguzi</small>
                         </div>
                         <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px; text-align:left;">
                             <span style="color:#10b981; font-size:22px; font-weight:900; display:block; line-height:1.1;">—</span>
-                            <small style="color:#64748b; font-weight:700;"><span class="skh-ico" data-ico="check"></span> Resolved</small>
+                            <small style="color:#64748b; font-weight:700;"><span class="skh-ico" data-ico="check"></span> <span data-skh-sw="Imesuluhishwa" data-skh-en="Resolved">Imesuluhishwa</span></small>
                         </div>
                         <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px; text-align:left;">
                             <span style="color:#f43f5e; font-size:22px; font-weight:900; display:block; line-height:1.1;">—</span>
-                            <small style="color:#64748b; font-weight:700;">Rejected Claims</small>
+                            <small data-skh-sw="Madai Yaliyokataliwa" data-skh-en="Rejected Claims" style="color:#64748b; font-weight:700;">Madai Yaliyokataliwa</small>
                         </div>
                     </div>
                 </div>
@@ -533,8 +530,8 @@
                 <!-- Search Bar -->
                 <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:14px; padding:14px; margin-bottom:18px;">
                     <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                        <input type="text" placeholder=" Search Dispute ID / Token ID..." style="flex:1; min-width:200px; padding:13px 15px; border-radius:10px; border:1px solid #cbd5e1; outline:none; font-size:13px; font-weight:600; background:#f8fafc; box-sizing:border-box; color:#0f172a;">
-                        <button type="button" onclick="window.sokohaiToast && window.sokohaiToast('Utafutaji wa kesi unashughulikiwa...', 'info')" style="padding:13px 24px; background:#18A982; color:#ffffff; border:none; border-radius:10px; font-weight:900; font-size:13px; cursor:pointer;"> SEARCH</button>
+                        <input type="text" placeholder="Tafuta namba ya mgogoro au tokeni..." data-skh-ph-sw="Tafuta namba ya mgogoro au tokeni..." data-skh-ph-en="Search Dispute ID or Token ID..." style="flex:1; min-width:200px; padding:13px 15px; border-radius:10px; border:1px solid #cbd5e1; outline:none; font-size:13px; font-weight:600; background:#f8fafc; box-sizing:border-box; color:#0f172a;">
+                        <button type="button" onclick="window.sokohaiToast && window.sokohaiToast(window.skhL ? window.skhL('Utafutaji wa kesi unashughulikiwa...', 'Searching dispute cases...') : 'Utafutaji wa kesi unashughulikiwa...', 'info')" data-skh-sw="Tafuta" data-skh-en="Search" style="padding:13px 24px; background:#18A982; color:#ffffff; border:none; border-radius:10px; font-weight:900; font-size:13px; cursor:pointer;">Tafuta</button>
                     </div>
                 </div>
 
@@ -544,44 +541,41 @@
                     <!-- Left: Kesi halisi + Lifecycle + Mifano -->
                     <div class="sp-main-col">
                         <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:16px; padding:20px; box-shadow:0 4px 14px rgba(15,23,42,0.04);">
-                            <b style="font-size:13px; color:#ef4444; display:block; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.5px;"> SokoPay Dynamic Disputes List (Kesi Zako Halisi)</b>
-                            <p style="font-size: 13px; color:#64748b; margin:0 0 14px; line-height:1.5;">Kagua, fuatilia na dhibiti migogoro yako yote ya mikataba iliyo hai. Ushahidi unaweza kuwasilishwa hapa.</p>
+                            <b data-skh-sw="Orodha ya Migogoro Yako" data-skh-en="Your Active Disputes" style="font-size:13px; color:#ef4444; display:block; margin-bottom:6px; letter-spacing:0.3px;">Orodha ya Migogoro Yako</b>
+                            <p data-skh-sw="Kagua, fuatilia na dhibiti migogoro yako yote ya mikataba iliyo hai. Ushahidi unaweza kuwasilishwa hapa." data-skh-en="Review, track, and manage all active contract disputes. Supporting evidence can be submitted here." style="font-size: 13px; color:#64748b; margin:0 0 14px; line-height:1.5;">Kagua, fuatilia na dhibiti migogoro yako yote ya mikataba iliyo hai. Ushahidi unaweza kuwasilishwa hapa.</p>
 
                             <div id="spDisputesList" style="display:flex; flex-direction:column; gap:12px; max-height:380px; overflow-y:auto;">
-                                <p style="text-align:center; color:#94a3b8; font-size: 13px;">Inasoma migogoro yako yote ya mikataba...</p>
+                                <p data-skh-sw="Inasoma migogoro yako yote ya mikataba..." data-skh-en="Loading your contract disputes..." style="text-align:center; color:#94a3b8; font-size: 13px;">Inasoma migogoro yako yote ya mikataba...</p>
                             </div>
                         </div>
 
                         <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:16px; padding:20px; margin-top:18px;">
-                            <b style="font-size:13px; color:#0f172a; text-transform:uppercase; letter-spacing:0.5px; display:block; margin-bottom:16px;"> Dispute Lifecycle (Mlolongo wa Mahakama)</b>
+                            <b data-skh-sw="Hatua za Usuluhishi" data-skh-en="Dispute Resolution Lifecycle" style="font-size:13px; color:#0f172a; letter-spacing:0.3px; display:block; margin-bottom:16px;">Hatua za Usuluhishi</b>
                             <div class="sp-timeline">
-                                <div class="sp-timeline-item active"><span class="sp-timeline-title">1. Issue Occurs</span><p class="sp-timeline-desc">Tatizo linatokea kwenye muamala.</p></div>
-                                <div class="sp-timeline-item active"><span class="sp-timeline-title">2. User Raises Dispute</span><p class="sp-timeline-desc">Mteja anafungua kesi SokoPay.</p></div>
-                                <div class="sp-timeline-item active"><span class="sp-timeline-title">3. Token Evidence Locked</span><p class="sp-timeline-desc">Ushahidi unalockiwa na malipo kugandishwa (ESCROW FROZEN).</p></div>
-                                <div class="sp-timeline-item active"><span class="sp-timeline-title">4. Auto AI Review</span><p class="sp-timeline-desc">Dispute Intelligence Engine inafanya uchambuzi.</p></div>
-                                <div class="sp-timeline-item active"><span class="sp-timeline-title">5. Human / Authority Review</span><p class="sp-timeline-desc">Ikiwa inahitajika, inapanda ngazi za mamlaka.</p></div>
-                                <div class="sp-timeline-item active"><span class="sp-timeline-title">6. Decision</span><p class="sp-timeline-desc">Uamuzi unatolewa (Refund / Release / Reject).</p></div>
-                                <div class="sp-timeline-item active"><span class="sp-timeline-title">7. Ledger Updated</span><p class="sp-timeline-desc">Vitabu vya hesabu vinasasishwa.</p></div>
+                                <div class="sp-timeline-item active"><span class="sp-timeline-title" data-skh-sw="1. Tatizo Linatokea" data-skh-en="1. Issue Occurs">1. Tatizo Linatokea</span><p class="sp-timeline-desc" data-skh-sw="Tatizo linatokea kwenye muamala." data-skh-en="A problem occurs in the transaction.">Tatizo linatokea kwenye muamala.</p></div>
+                                <div class="sp-timeline-item active"><span class="sp-timeline-title" data-skh-sw="2. Kufungua Mgogoro" data-skh-en="2. Dispute Opened">2. Kufungua Mgogoro</span><p class="sp-timeline-desc" data-skh-sw="Mteja anafungua kesi SokoPay." data-skh-en="The customer opens a case on SokoPay.">Mteja anafungua kesi SokoPay.</p></div>
+                                <div class="sp-timeline-item active"><span class="sp-timeline-title" data-skh-sw="3. Kufunga Ushahidi & Escrow" data-skh-en="3. Evidence & Escrow Locked">3. Kufunga Ushahidi &amp; Escrow</span><p class="sp-timeline-desc" data-skh-sw="Ushahidi unahifadhiwa na malipo kugandishwa." data-skh-en="Evidence is locked and funds are frozen in Escrow.">Ushahidi unahifadhiwa na malipo kugandishwa.</p></div>
+                                <div class="sp-timeline-item active"><span class="sp-timeline-title" data-skh-sw="4. Uchambuzi wa Awali" data-skh-en="4. Automated Review">4. Uchambuzi wa Awali</span><p class="sp-timeline-desc" data-skh-sw="Mfumo unakagua ushahidi na muda wa muamala." data-skh-en="Automated checks verify proofs and timestamps.">Mfumo unakagua ushahidi na muda wa muamala.</p></div>
+                                <div class="sp-timeline-item active"><span class="sp-timeline-title" data-skh-sw="5. Ukaguzi wa Msimamizi" data-skh-en="5. Specialist Review">5. Ukaguzi wa Msimamizi</span><p class="sp-timeline-desc" data-skh-sw="Ikiwa inahitajika, inapanda ngazi za ukaguzi." data-skh-en="If needed, escalated to a human reviewer.">Ikiwa inahitajika, inapanda ngazi za ukaguzi.</p></div>
+                                <div class="sp-timeline-item active"><span class="sp-timeline-title" data-skh-sw="6. Uamuzi" data-skh-en="6. Decision">6. Uamuzi</span><p class="sp-timeline-desc" data-skh-sw="Kurejesha, kuachia malipo au kukataa dai." data-skh-en="Refund, release funds, or reject claim.">Kurejesha, kuachia malipo au kukataa dai.</p></div>
+                                <div class="sp-timeline-item active"><span class="sp-timeline-title" data-skh-sw="7. Kusasisha Leja" data-skh-en="7. Ledger Updated">7. Kusasisha Leja</span><p class="sp-timeline-desc" data-skh-sw="Vitabu vya hesabu vinasasishwa." data-skh-en="Account ledger records are updated.">Vitabu vya hesabu vinasasishwa.</p></div>
                             </div>
                         </div>
 
                         <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:16px; padding:20px; margin-top:18px;">
-                            <b style="font-size:13px; color:#0f172a; text-transform:uppercase; letter-spacing:0.5px; display:block; margin-bottom:16px;"> Dispute Case Examples (Mfano wa Kesi)</b>
+                            <b data-skh-sw="Mifano ya Kesi za Migogoro" data-skh-en="Sample Dispute Cases" style="font-size:13px; color:#0f172a; letter-spacing:0.3px; display:block; margin-bottom:16px;">Mifano ya Kesi za Migogoro</b>
                             <div style="display:flex; flex-direction:column; gap:12px;">
                                 <div style="background:#fff5f5; border:1px solid #fecaca; border-left:5px solid #ef4444; padding:16px; border-radius:12px;">
-                                    <b style="color:#0f172a; font-size:13px;">Mfano 1: Product Dispute (Cement Bag)</b><br>
-                                    <small style="color:#64748b; line-height:1.5;">Problem: Product tofauti na picha · Reason: Mismatch between product &amp; listing</small><br>
-                                    <small style="color:#64748b; line-height:1.5;">Evidence: Buyer photos &amp; Seller photos · Status: <b style="color:#ef4444;">LOCKED</b> · Decision: <b style="color:#10b981;">Full / Partial Refund / Reject Claim</b></small>
+                                    <b data-skh-sw="Mfano 1: Mgogoro wa Bidhaa" data-skh-en="Example 1: Product Dispute" style="color:#0f172a; font-size:13px; display:block;">Mfano 1: Mgogoro wa Bidhaa</b>
+                                    <small data-skh-sw="Bidhaa tofauti na tangazo. Ushahidi: picha za mnunuzi na muuzaji. Uamuzi: marejesho kamili, sehemu au kukataa." data-skh-en="Item differs from listing. Evidence: buyer and seller photos. Outcome: full/partial refund or rejected claim." style="color:#64748b; line-height:1.5; display:block; margin-top:4px;">Bidhaa tofauti na tangazo. Ushahidi: picha za mnunuzi na muuzaji. Uamuzi: marejesho kamili, sehemu au kukataa.</small>
                                 </div>
                                 <div style="background:#fffbeb; border:1px solid #fde68a; border-left:5px solid #f59e0b; padding:16px; border-radius:12px;">
-                                    <b style="color:#0f172a; font-size:13px;">Mfano 2: Job Dispute (Construction Work)</b><br>
-                                    <small style="color:#64748b; line-height:1.5;">Dispute: Worker claims unpaid · Employer claims work incomplete</small><br>
-                                    <small style="color:#64748b; line-height:1.5;">Evidence: Attendance logs, supervisor verification, GPS proof · Decision: <b style="color:#10b981;">Pay worker / Reject claim / Split payment</b></small>
+                                    <b data-skh-sw="Mfano 2: Mgogoro wa Kazi" data-skh-en="Example 2: Job Dispute" style="color:#0f172a; font-size:13px; display:block;">Mfano 2: Mgogoro wa Kazi</b>
+                                    <small data-skh-sw="Madai ya malipo au kazi isiyokamilika. Ushahidi: rekodi za kazi na uthibitisho wa eneo." data-skh-en="Unpaid work or incomplete delivery. Evidence: work logs, supervisor checks, and location proof." style="color:#64748b; line-height:1.5; display:block; margin-top:4px;">Madai ya malipo au kazi isiyokamilika. Ushahidi: rekodi za kazi na uthibitisho wa eneo.</small>
                                 </div>
                                 <div style="background:#eff6ff; border:1px solid #bfdbfe; border-left:5px solid #3b82f6; padding:16px; border-radius:12px;">
-                                    <b style="color:#0f172a; font-size:13px;">Mfano 3: Contract Dispute (Service Agreement)</b><br>
-                                    <small style="color:#64748b; line-height:1.5;">Issue: Missed milestones · Delayed delivery</small><br>
-                                    <small style="color:#64748b; line-height:1.5;">Resolution: <b style="color:#10b981;">Penalty deduction / Contract extension / Termination</b></small>
+                                    <b data-skh-sw="Mfano 3: Mgogoro wa Mkataba" data-skh-en="Example 3: Contract Dispute" style="color:#0f172a; font-size:13px; display:block;">Mfano 3: Mgogoro wa Mkataba</b>
+                                    <small data-skh-sw="Kuchelewa au kutokidhi hatua za makubaliano. Suluhisho: makato, kuongeza muda au kusitisha." data-skh-en="Missed milestones or late delivery. Outcome: fee adjustment, timeline extension, or cancellation." style="color:#64748b; line-height:1.5; display:block; margin-top:4px;">Kuchelewa au kutokidhi hatua za makubaliano. Suluhisho: makato, kuongeza muda au kusitisha.</small>
                                 </div>
                             </div>
                         </div>
@@ -590,29 +584,25 @@
                     <!-- Right: Categories + AI Engine -->
                     <div class="sp-side-col" style="display:flex; flex-direction:column; gap:18px;">
                         <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:16px; padding:18px; box-shadow:0 4px 14px rgba(15,23,42,0.04);">
-                            <span style="font-size:12px; font-weight:900; color:#0f172a; text-transform:uppercase; letter-spacing:0.5px; border-left:4px solid #00509d; padding-left:10px; margin-bottom:14px; display:block;"> Dispute Categories</span>
+                            <span data-skh-sw="Makundi ya Migogoro" data-skh-en="Dispute Categories" style="font-size:12px; font-weight:900; color:#0f172a; border-left:4px solid #18A982; padding-left:10px; margin-bottom:14px; display:block;">Makundi ya Migogoro</span>
                             <div style="display:flex; flex-direction:column; gap:8px; font-size:12px; font-weight:700; color:#334155;">
-                                <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:11px 12px; border-radius:10px;"> Product Disputes</div>
-                                <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:11px 12px; border-radius:10px;"> Service Disputes</div>
-                                <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:11px 12px; border-radius:10px;"> Job Disputes</div>
-                                <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:11px 12px; border-radius:10px;"> Contract Disputes</div>
-                                <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:11px 12px; border-radius:10px;"> Government Project Disputes</div>
+                                <div data-skh-sw="Migogoro ya Bidhaa" data-skh-en="Product Disputes" style="background:#f8fafc; border:1px solid #e2e8f0; padding:11px 12px; border-radius:10px;">Migogoro ya Bidhaa</div>
+                                <div data-skh-sw="Migogoro ya Huduma" data-skh-en="Service Disputes" style="background:#f8fafc; border:1px solid #e2e8f0; padding:11px 12px; border-radius:10px;">Migogoro ya Huduma</div>
+                                <div data-skh-sw="Migogoro ya Kazi" data-skh-en="Job Disputes" style="background:#f8fafc; border:1px solid #e2e8f0; padding:11px 12px; border-radius:10px;">Migogoro ya Kazi</div>
+                                <div data-skh-sw="Migogoro ya Mikataba" data-skh-en="Contract Disputes" style="background:#f8fafc; border:1px solid #e2e8f0; padding:11px 12px; border-radius:10px;">Migogoro ya Mikataba</div>
+                                <div data-skh-sw="Migogoro ya Miradi" data-skh-en="Project Disputes" style="background:#f8fafc; border:1px solid #e2e8f0; padding:11px 12px; border-radius:10px;">Migogoro ya Miradi</div>
                             </div>
 
                             <hr style="border:0; border-top:1px solid #e2e8f0; margin:14px 0;">
-                            <span style="font-size:12px; font-weight:900; color:#ef4444; text-transform:uppercase; letter-spacing:0.5px; border-left:4px solid #ef4444; padding-left:10px; margin-bottom:10px; display:block;"> High Risk Cases</span>
-                            <small style="color:#ef4444; font-weight:800; display:block;">Escalated to Upper Level Review</small>
+                            <span data-skh-sw="Kesi za Hatari ya Juu" data-skh-en="High Risk Cases" style="font-size:12px; font-weight:900; color:#ef4444; border-left:4px solid #ef4444; padding-left:10px; margin-bottom:10px; display:block;">Kesi za Hatari ya Juu</span>
+                            <small data-skh-sw="Hupandishwa moja kwa moja kwa ukaguzi wa ngazi ya juu." data-skh-en="Automatically escalated to upper-level review." style="color:#ef4444; font-weight:800; display:block;">Hupandishwa moja kwa moja kwa ukaguzi wa ngazi ya juu.</small>
                         </div>
 
                         <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:16px; padding:18px; box-shadow:0 4px 14px rgba(15,23,42,0.04);">
-                            <span style="font-size:12px; font-weight:900; color:#0f172a; text-transform:uppercase; letter-spacing:0.5px; border-left:4px solid #8b5cf6; padding-left:10px; margin-bottom:14px; display:block;"> Dispute Intelligence Engine</span>
-                            <div style="display:flex; flex-direction:column; gap:12px; font-size: 13px; color:#334155; line-height:1.5;">
-                                <div><b><span class="skh-ico" data-ico="settings"></span> Auto Analysis:</b> Check proof mismatch · Compare contract rules · Validate timestamps · Detect fraud patterns.</div>
-                                <div><b> Auto Classification:</b> Low risk &rarr; auto resolve · Medium &rarr; review · High &rarr; escalate authority chain.</div>
-                                <hr style="border:0; border-top:1px solid #e2e8f0; margin:2px 0;">
-                                <div><b> Escalation Chain:</b> Worker/Buyer &rarr; Supervisor &rarr; Engineer/Seller &rarr; Company/Department &rarr; Regional Authority &rarr; Central System (SokoPay Rule Engine).</div>
-                                <hr style="border:0; border-top:1px solid #e2e8f0; margin:2px 0;">
-                                <div><b> Dispute Analytics:</b> Fraud detection rate · Common dispute causes · High-risk sellers · System leakage points.</div>
+                            <span data-skh-sw="Uchambuzi wa Migogoro" data-skh-en="Dispute Intelligence" style="font-size:12px; font-weight:900; color:#0f172a; border-left:4px solid #8b5cf6; padding-left:10px; margin-bottom:14px; display:block;">Uchambuzi wa Migogoro</span>
+                            <div style="display:flex; flex-direction:column; gap:10px; font-size: 12.5px; color:#334155; line-height:1.5;">
+                                <div data-skh-sw="Ukaguzi wa ushahidi, masharti ya mkataba, na nyakati za muamala." data-skh-en="Checks proof alignment, contract terms, and transaction timestamps.">Ukaguzi wa ushahidi, masharti ya mkataba, na nyakati za muamala.</div>
+                                <div data-skh-sw="Upangaji wa kiwango cha hatari kwa usuluhishi wa haraka." data-skh-en="Risk classification to prioritize fast and fair resolution.">Upangaji wa kiwango cha hatari kwa usuluhishi wa haraka.</div>
                             </div>
                         </div>
                     </div>
@@ -625,35 +615,35 @@
             <!-- A. Live Tracking Feed -->
             <div>
                 <div class="sp-section-header">
-                    <span class="sp-section-title-tag">Live Tracking Feed</span>
-                    <a class='sp-section-action-link' href='index.html#' onclick='window.toggleSokoPayTab(\'track\')'>View all</a>
+                    <span class="sp-section-title-tag" data-skh-sw="Ufuatiliaji wa Moja kwa Moja" data-skh-en="Live Tracking Feed">Ufuatiliaji wa Moja kwa Moja</span>
+                    <a class='sp-section-action-link' href='index.html#' onclick='window.toggleSokoPayTab(\'track\')' data-skh-sw="Ona zote" data-skh-en="View all">Ona zote</a>
                 </div>
                 
                 <div class="sp-tracking-timeline">
-                    <div style="padding:16px; text-align:center; color:#64748b; font-size:12.5px; border:1px dashed #cbd5e1; border-radius:12px;">Hakuna mizigo au kazi zinazofuatiliwa kwa sasa.</div>
+                    <div data-skh-sw="Hakuna mizigo au kazi zinazofuatiliwa kwa sasa." data-skh-en="No shipments or jobs currently being tracked." style="padding:16px; text-align:center; color:#64748b; font-size:12.5px; border:1px dashed #cbd5e1; border-radius:12px;">Hakuna mizigo au kazi zinazofuatiliwa kwa sasa.</div>
                 </div>
             </div>
 
             <!-- B. Quick Actions Grid -->
             <div>
                 <div class="sp-section-header">
-                    <span class="sp-section-title-tag">Quick Actions</span>
+                    <span class="sp-section-title-tag" data-skh-sw="Hatua za Haraka" data-skh-en="Quick Actions">Hatua za Haraka</span>
                 </div>
                 <div class="sp-quick-actions-grid">
-                    <button class="sp-quick-action-btn" style="background:#eff6ff; color:#3b82f6;" onclick="window.openCheckout('direct')">
-                        Send Payment
+                    <button class="sp-quick-action-btn" data-skh-sw="Tuma Malipo" data-skh-en="Send Payment" style="background:#eff6ff; color:#3b82f6;" onclick="window.openCheckout('direct')">
+                        Tuma Malipo
                     </button>
-                    <button class="sp-quick-action-btn" style="background:#f5f3ff; color:#8b5cf6;" onclick="window.toggleSokoPayTab('create')">
-                        Create Contract
+                    <button class="sp-quick-action-btn" data-skh-sw="Unda Mkataba" data-skh-en="Create Contract" style="background:#f5f3ff; color:#8b5cf6;" onclick="window.toggleSokoPayTab('create')">
+                        Unda Mkataba
                     </button>
-                    <button class="sp-quick-action-btn" style="background:#f0fdf4; color:#10b981;" onclick="window.openLogisticsTokenModal()">
-                        Generate Token
+                    <button class="sp-quick-action-btn" data-skh-sw="Zalisha Tokeni" data-skh-en="Generate Token" style="background:#f0fdf4; color:#10b981;" onclick="window.openLogisticsTokenModal()">
+                        Zalisha Tokeni
                     </button>
-                    <button class="sp-quick-action-btn" style="background:#fffbeb; color:#f59e0b;" onclick="window.toggleSokoPayTab('track')">
-                        Track Package
+                    <button class="sp-quick-action-btn" data-skh-sw="Fuatilia Mzigo" data-skh-en="Track Package" style="background:#fffbeb; color:#f59e0b;" onclick="window.toggleSokoPayTab('track')">
+                        Fuatilia Mzigo
                     </button>
-                    <button class="sp-quick-action-btn" style="background:#fdf2f8; color:#ec4899;" onclick="window.updateApp('services')">
-                        Request Service
+                    <button class="sp-quick-action-btn" data-skh-sw="Omba Huduma" data-skh-en="Request Service" style="background:#fdf2f8; color:#ec4899;" onclick="window.updateApp('services')">
+                        Omba Huduma
                     </button>
                 </div>
             </div>
@@ -661,14 +651,14 @@
             <!-- C. Wallet Summary Section -->
             <div>
                 <div class="sp-section-header">
-                    <span class="sp-section-title-tag">Wallet Summary</span>
+                    <span class="sp-section-title-tag" data-skh-sw="Muhtasari wa Pochi" data-skh-en="Wallet Summary">Muhtasari wa Pochi</span>
                 </div>
                 <!-- Radial Doughnut Chart Container -->
                 <div style="background: #ffffff; border-radius: 16px; padding: 10px 0; text-align: center;">
                     <div style="height: 155px; position: relative; display: flex; align-items: center; justify-content: center;">
                         <canvas id="spDashboardWalletChart"></canvas>
                         <div style="position: absolute; text-align: center; pointer-events: none;">
-                            <small style="color: #64748B; font-size: 12.5px; font-weight: bold; text-transform: uppercase; display:block;">Total Assets</small>
+                            <small data-skh-sw="Jumla ya Mali" data-skh-en="Total Assets" style="color: #64748B; font-size: 12px; font-weight: bold; display:block;">Jumla ya Mali</small>
                             <b style="font-size: 16px; color: #0F172A;" id="lblSpTotalAssetsVal">TZS 0</b>
                         </div>
                     </div>
@@ -678,28 +668,28 @@
                     <div class="sp-legend-row">
                         <div class="sp-legend-tag">
                             <span class="sp-legend-indicator-dot" style="background:#10b981;"></span>
-                            <span>Available</span>
+                            <span data-skh-sw="Inayopatikana" data-skh-en="Available">Inayopatikana</span>
                         </div>
                         <span class="sp-legend-amount-bold" id="spLegendAvailable">TZS 0</span>
                     </div>
                     <div class="sp-legend-row">
                         <div class="sp-legend-tag">
                             <span class="sp-legend-indicator-dot" style="background:#18A982;"></span>
-                            <span>Escrow / Locked</span>
+                            <span data-skh-sw="Escrow / Imefungwa" data-skh-en="Escrow / Locked">Escrow / Imefungwa</span>
                         </div>
                         <span class="sp-legend-amount-bold" id="spLegendEscrow">TZS 0</span>
                     </div>
                     <div class="sp-legend-row">
                         <div class="sp-legend-tag">
                             <span class="sp-legend-indicator-dot" style="background:#3b82f6;"></span>
-                            <span>Pending</span>
+                            <span data-skh-sw="Inayosubiri" data-skh-en="Pending">Inayosubiri</span>
                         </div>
                         <span class="sp-legend-amount-bold" id="spLegendPending">TZS 0</span>
                     </div>
                 </div>
                 <!-- Wallet CTA Button -->
-                <button onclick="window.openUserPaymentModal()" style="width:100%; margin-top:16px; padding:12px; background:#18A982; color:white; border:none; border-radius:10px; font-size:12px; font-weight:900; text-transform:uppercase; cursor:pointer;">
-                    Go to Wallet
+                <button onclick="window.openUserPaymentModal()" data-skh-sw="Fungua Pochi" data-skh-en="Go to Wallet" style="width:100%; margin-top:16px; padding:12px; background:#18A982; color:white; border:none; border-radius:10px; font-size:12px; font-weight:900; cursor:pointer;">
+                    Fungua Pochi
                 </button>
             </div>
         </div>

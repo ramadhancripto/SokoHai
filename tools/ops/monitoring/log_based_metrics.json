@@ -1,0 +1,38 @@
+{
+  "schema": "sokohai.monitoring.log_metrics.v1",
+  "projectPlaceholder": "PROJECT_ID_PLACEHOLDER",
+  "region": "europe-west1",
+  "notes": "Apply via `gcloud logging metrics create <name> --config-from-file=...` ONLY after explicit production approval. Never modifies runtime data.",
+  "metrics": [
+    {
+      "name": "sokohai_callable_errors",
+      "description": "Structured server callable errors (5xx / internal / unhandled)",
+      "filter": "resource.type=\"cloud_run_revision\" AND severity>=ERROR AND jsonPayload.fn!=\"\""
+    },
+    {
+      "name": "sokohai_rate_limit_hits",
+      "description": "Rate-limit denials emitted by functions/audit-trail.js guardCallable()",
+      "filter": "resource.type=\"cloud_run_revision\" AND jsonPayload.metric=\"rate_limit_hit\""
+    },
+    {
+      "name": "sokohai_client_errors",
+      "description": "Deduplicated browser runtime error reports from clientErrorReport callable",
+      "filter": "resource.type=\"cloud_run_revision\" AND jsonPayload.metric=\"client_error\""
+    },
+    {
+      "name": "sokohai_finance_reconcile_discrepancy",
+      "description": "CRITICAL: Daily read-only financial reconciliation found >=1 mismatch (R1-R8)",
+      "filter": "resource.type=\"cloud_run_revision\" AND jsonPayload.metric=\"finance_reconcile_discrepancy\""
+    },
+    {
+      "name": "sokohai_finance_reconcile_clean",
+      "description": "Heartbeat: Daily read-only financial reconciliation completed cleanly (0 findings)",
+      "filter": "resource.type=\"cloud_run_revision\" AND jsonPayload.metric=\"finance_reconcile_clean\""
+    },
+    {
+      "name": "sokohai_pesapal_ipn_errors",
+      "description": "PesaPal IPN webhook errors or non-200 responses",
+      "filter": "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"pesapalipn\" AND (severity>=ERROR OR httpRequest.status>=500)"
+    }
+  ]
+}

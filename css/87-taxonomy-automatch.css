@@ -1,0 +1,297 @@
+/* ============================================================================
+ * 87-taxonomy-automatch.css — [2026-12-07]
+ * Live SW/EN taxonomy auto-match banners, inline quick-specs & feature pills.
+ * Strict single-language responsive UI; zero horizontal overflow at 360px+.
+ * ========================================================================== */
+
+.skh-am-bar {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 10px;
+  padding: 8px 10px;
+  margin: 4px 0 8px 0;
+  font-size: 12px;
+  color: #064e3b;
+  line-height: 1.4;
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.skh-am-bar[hidden] { display: none !important; }
+.skh-am-bar.is-suggest {
+  background: #f0f9ff;
+  border-color: #bae6fd;
+  color: #0c4a6e;
+}
+.skh-am-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.skh-am-match {
+  font-weight: 700;
+  color: #065f46;
+  font-size: 12.5px;
+}
+.skh-am-bar.is-suggest .skh-am-match { color: #0369a1; }
+.skh-am-badge {
+  display: inline-block;
+  background: #0f6e55;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+  margin-right: 5px;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+.skh-am-bar.is-suggest .skh-am-badge { background: #0284c7; }
+.skh-am-path {
+  display: inline;
+  font-weight: 700;
+}
+.skh-am-alts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+  align-items: center;
+}
+.skh-am-alt-label {
+  font-size: 11px;
+  color: #475569;
+  font-weight: 600;
+}
+.skh-am-pill {
+  appearance: none;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.25;
+  max-width: 100%;
+  text-align: left;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+.skh-am-pill:hover {
+  background: #e6f6f0;
+  border-color: #0f6e55;
+  color: #064e3b;
+}
+.skh-am-pill.is-primary {
+  background: #0f6e55;
+  border-color: #0f6e55;
+  color: #ffffff;
+}
+.skh-am-extracted {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px dashed #a7f3d0;
+  align-items: center;
+}
+.skh-am-ext-tag {
+  background: #ffffff;
+  border: 1px solid #6ee7b7;
+  color: #065f46;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+/* Inline Quick-Specs & Features Panel (#skhQuickSpecsPanel) */
+.skh-qs-panel {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  box-sizing: border-box;
+  max-width: 100%;
+  text-align: left;
+}
+.skh-qs-panel[hidden] { display: none !important; }
+.skh-qs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+.skh-qs-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0;
+}
+.skh-qs-count {
+  font-size: 11px;
+  font-weight: 700;
+  color: #0f6e55;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.skh-qs-group {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid #f1f5f9;
+}
+.skh-qs-group:first-of-type {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+.skh-qs-label {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #475569;
+  display: block;
+  margin-bottom: 5px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.skh-qs-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.skh-qs-chip {
+  appearance: none;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.25;
+  transition: all 0.12s ease;
+}
+.skh-qs-chip:hover {
+  border-color: #0f6e55;
+  background: #f0fdf4;
+}
+.skh-qs-chip.is-on {
+  background: #0f6e55;
+  border-color: #0f6e55;
+  color: #ffffff;
+  font-weight: 700;
+}
+.skh-qs-attr-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 480px) {
+  .skh-qs-attr-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.skh-qs-attr label {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #334155;
+  margin-bottom: 3px;
+}
+.skh-qs-attr input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 12.5px;
+  background: #f8fafc;
+  color: #0f172a;
+  box-sizing: border-box;
+  outline: none;
+  margin: 0;
+}
+.skh-qs-attr input:focus {
+  border-color: #0f6e55;
+  background: #ffffff;
+}
+.skh-qs-more-btn {
+  appearance: none;
+  background: transparent;
+  border: 1px dashed #94a3b8;
+  color: #334155;
+  font-size: 11.5px;
+  font-weight: 700;
+  border-radius: 8px;
+  padding: 5px 10px;
+  margin-top: 7px;
+  cursor: pointer;
+}
+.skh-qs-more-btn:hover {
+  border-color: #0f6e55;
+  color: #0f6e55;
+}
+
+/* Transport extra feature pills */
+.skh-del-feat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #1e293b;
+  cursor: pointer;
+}
+.skh-del-feat input {
+  width: 14px !important;
+  min-width: 14px;
+  height: 14px;
+  margin: 0 !important;
+  flex: 0 0 auto;
+  accent-color: #0f6e55;
+}
+#deliveryForm input[type="checkbox"].del-supported-service {
+  width: 16px !important;
+  min-width: 16px;
+  height: 16px;
+  margin: 0 !important;
+  flex: 0 0 auto;
+  accent-color: #0f6e55;
+}
+#deliveryForm label:has(> .del-supported-service) {
+  display: flex !important;
+  align-items: center;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+  margin: 0 !important;
+}
+#deliveryForm label:has(> .del-supported-service:checked) {
+  border-color: #6ee7b7;
+  background: #ecfdf5;
+  color: #065f46;
+}
+.skh-ride-feats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

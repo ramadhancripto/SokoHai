@@ -97,13 +97,37 @@ service cloud.firestore {
         && !(d.get('saleMode', '') == 'price_drop' && launchOff('priceDrop'))
         && !(d.get('saleMode', '') == 'group_buy' && launchOff('groupBuy'));
     }
-    // Private contact data never goes into a PUBLIC listing document (use chat / userCards instead).
+    // Private contact data never goes into a PUBLIC listing document (use chat / userCards / private/contact instead).
     function productPrivateKeys() {
       return ['userEmail','sellerEmail','ownerEmail','email','ownerPhone','sellerPhone','phone','phoneNumber','whatsapp'];
+    }
+    // Extended contact keys forbidden on public services & transport provider profiles [HARDENING A1 2026-12-07].
+    function listingContactKeys() {
+      return ['userEmail','sellerEmail','ownerEmail','email','ownerPhone','sellerPhone','phone','phoneNumber','whatsapp','contact','contactPhone','contactEmail','driverPhone','providerPhone'];
     }
     function noNewPrivateKeys() {
       return !request.resource.data.keys().hasAny(productPrivateKeys())
         || (resource != null && request.resource.data.diff(resource.data).affectedKeys().hasAny(productPrivateKeys()) == false);
+    }
+    function noNewContactKeys() {
+      return !request.resource.data.keys().hasAny(listingContactKeys())
+        || (resource != null && request.resource.data.diff(resource.data).affectedKeys().hasAny(listingContactKeys()) == false);
+    }
+    // Shared optional field type/length helpers [HARDENING A2 2026-12-07].
+    function optStr(d, k, maxLen) {
+      return !(k in d) || (d[k] is string && d[k].size() <= maxLen);
+    }
+    function optListMax(d, k, maxLen) {
+      return !(k in d) || (d[k] is list && d[k].size() <= maxLen);
+    }
+    function validPrivateContactDoc(d) {
+      return d.keys().size() <= 12
+        && d.keys().hasOnly(['phone','phoneNumber','whatsapp','email','contactName','note','ownerUid','userId','updatedAt','createdAt'])
+        && optStr(d, 'phone', 40) && optStr(d, 'phoneNumber', 40)
+        && optStr(d, 'whatsapp', 40) && optStr(d, 'email', 160)
+        && optStr(d, 'contactName', 120) && optStr(d, 'note', 300)
+        && optStr(d, 'ownerUid', 128) && optStr(d, 'userId', 128)
+        && optStr(d, 'updatedAt', 64) && optStr(d, 'createdAt', 64);
     }
     // A boost on a listing must be backed by an ACTIVE promotion request for this listing, activated in the
     // same write (manual payment verification by an admin; see promotion_requests below).
@@ -367,16 +391,24 @@ service cloud.firestore {
       );
     }
     function validService(data) {
-      return data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+      return data.keys().size() <= 75
+        && data.title is string && data.title.trim().size() >= 2 && data.title.size() <= 140
         && data.price is number && data.price > 0
-        && data.userId is string && data.userId.size() > 0
+        && data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128
+        && optStr(data, 'description', 4000) && optStr(data, 'location', 240)
+        && optStr(data, 'category', 120) && optStr(data, 'subCategory', 120)
+        && optStr(data, 'section', 80) && optStr(data, 'groupType', 80)
+        && optStr(data, 'serviceKey', 80) && optStr(data, 'region', 80)
+        && optStr(data, 'district', 80) && optStr(data, 'ward', 120)
+        && optStr(data, 'image', 2000) && optListMax(data, 'activeRegions', 35)
         && (!('pricingModel' in data) || data.pricingModel in ['fixed','starting','range','hourly','per_job','per_day','per_unit','negotiable','quotation_required'])
-        && (!('availabilityStatus' in data) || data.availabilityStatus in ['','available','available_today','available_soon','appointment_required','busy','unavailable'])
+        && (!('availabilityStatus' in data) || data.availabilityStatus in ['','available','available_today','available_soon','appointment_required','busy','unavailable','offline'])
         && (!('travelAvailable' in data) || data.travelAvailable is bool);
     }
     match /services/{id} {
       allow read: if true;
       allow create: if signedIn() && validService(request.resource.data)
+        && !request.resource.data.keys().hasAny(listingContactKeys())
         && !('searchTokens' in request.resource.data)
         && !request.resource.data.keys().hasAny(['providerVerified','moderationStatus','adminHidden','isBoosted','boostExpiresAt','boostPaidRef'])
         && (isAdmin() || !request.resource.data.keys().hasAny(listingTrustKeys()))
@@ -385,12 +417,18 @@ service cloud.firestore {
           || (('managedByAgentUid' in request.resource.data) && request.resource.data.managedByAgentUid == request.auth.uid && isApprovedAgent())
           || isAdmin());
       allow update: if ownsService(resource.data) && validService(request.resource.data)
+        && noNewContactKeys()
         && request.resource.data.userId == resource.data.userId
         && searchTokensUntouched()
         && (isAdmin() || unchanged(['providerVerified','moderationStatus','adminHidden','isBoosted','boostTargetViews','boostedViewsCount','boostDays','boostedAt','boostExpiresAt','boostPaidRef','boostPrice']))
         && (isAdmin() || unchanged(listingTrustKeys()))
         && unchanged(['trust']);
       allow delete: if false;
+      match /private/{doc} {
+        allow read, delete: if signedIn() && doc == 'contact' && (isAdmin() || ownsService(get(/databases/$(database)/documents/services/$(id)).data));
+        allow create, update: if signedIn() && doc == 'contact' && validPrivateContactDoc(request.resource.data)
+          && (isAdmin() || ownsService(get(/databases/$(database)/documents/services/$(id)).data));
+      }
     }
 
     // ---------------------------------------------------------------
@@ -941,8 +979,9 @@ service cloud.firestore {
     function sokoCategoryOk(gid, d) {
       let sk = groupRec(gid).get('soko', {});
       let allowed = sk.get('allowedCategories', []);
+      let sellerUid = d.get('sellerUid', '');
       return (allowed.size() == 0 || d.get('kind', '') == 'ad' || d.get('category', '') in allowed)
-        && (sk.get('membersOnly', false) != true || isGroupMemberDoc(gid, d.get('sellerUid', '')));
+        && (sk.get('membersOnly', false) != true || (sellerUid is string && sellerUid != '' && isGroupMemberDoc(gid, sellerUid)));
     }
     function groupPath(gid) { return /databases/$(database)/documents/chatGroups/$(gid); }
     function groupExists(gid) { return signedIn() && exists(groupPath(gid)); }
@@ -1449,6 +1488,7 @@ service cloud.firestore {
               'acceptedAt','sellerConfirmedAt','transporterConfirmedAt','completedAt','dispatchedAt',
               'routingStatus','routingRound','routingMatchedAt','offersCount','activeOfferId',
               'assignmentStatus','assignedAgentId','routingMatchedAgentIds',
+              'matchedProviderIds','selectedOfferId','notificationDelivery','quotesCount','notifiedCount',
               'agreedFare','sellerConfirmedBy','deliveredAt','deliveryProofAt'];
     }
     // Custody keys a browser may never write at creation (see rideCustodyKeys);
@@ -1463,6 +1503,7 @@ service cloud.firestore {
               'finalPayout','payoutStatus','verifiedPickupCount','verifiedArrivalCount',
               'acceptedAt','sellerConfirmedAt','transporterConfirmedAt','completedAt','dispatchedAt',
               'routingMatchedAt','assignedAgentId','routingMatchedAgentIds',
+              'matchedProviderIds','selectedOfferId','notificationDelivery','quotesCount','notifiedCount',
               'agreedFare','sellerConfirmedBy','deliveredAt','deliveryProofAt'];
     }
     function rideParty() {
@@ -1494,7 +1535,10 @@ service cloud.firestore {
     }
     match /ride_requests/{id} {
       allow get: if signedIn() && (isAdmin() || rideAssigned()
-        || (resource.data.get('status', '') in rideOpenStates() && isActiveAgent()));
+        || (resource.data.get('status', '') in rideOpenStates()
+            && (isActiveAgent()
+                || (resource.data.get('matchedProviderIds', []) is list
+                    && resource.data.matchedProviderIds.hasAny([request.auth.uid])))));
       // Every branch is provable from the query's own filters.
       allow list: if signedIn() && (isAdmin()
         || resource.data.get('customerId', '') == request.auth.uid
@@ -1503,6 +1547,10 @@ service cloud.firestore {
         || resource.data.get('sellerId', '') == request.auth.uid
         || resource.data.get('assignedAgentId', '') == request.auth.uid
         || resource.data.get('nextTransporterId', '') == request.auth.uid
+        || (resource.data.get('status', '') in rideOpenStates()
+            && resource.data.get('matchedProviderIds', []) is list
+            && resource.data.matchedProviderIds.hasAny([request.auth.uid])
+            && smallQuery(100))
         || (resource.data.get('status', '') in rideOpenStates() && isActiveAgent() && smallQuery(100)));
       match /private/{pid} {
         function rideDoc() { return get(/databases/$(database)/documents/ride_requests/$(id)).data; }
@@ -1639,33 +1687,69 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
-    // Transport provider profiles: public read, owner write, verification = admin.
+    // Transport provider profiles: public read (NO private contact PII), owner write, verification = admin. [HARDENING A1+A2]
     function providerAdminKeys() {
       return ['verified','isVerified','approved','approvalStatus','verificationStatus','verifiedAt','verifiedBy','rating','ratingCount','suspended'];
     }
+    function validTransportProvider(d) {
+      return d.keys().size() <= 75
+        && optStr(d, 'title', 160) && optStr(d, 'name', 140)
+        && optStr(d, 'driverName', 120) && optStr(d, 'company', 140) && optStr(d, 'companyName', 140)
+        && optStr(d, 'description', 3000) && optStr(d, 'vehicleType', 80) && optStr(d, 'vehicleFamily', 40)
+        && optStr(d, 'vehicleReg', 40) && optStr(d, 'maxWeight', 60)
+        && optStr(d, 'pickupRegion', 80) && optStr(d, 'destinationRegion', 80)
+        && optStr(d, 'fromRegion', 80) && optStr(d, 'toRegion', 80) && optStr(d, 'region', 80)
+        && optStr(d, 'district', 80) && optStr(d, 'ward', 120) && optStr(d, 'fullRoute', 600)
+        && optStr(d, 'location', 240) && optStr(d, 'image', 2000)
+        && optListMax(d, 'supportedServices', 20) && optListMax(d, 'activeRegions', 35)
+        && (!('price' in d) || (d.price is number && d.price >= 0))
+        && (!('maxWeightKg' in d) || d.maxWeightKg == null || (d.maxWeightKg is number && d.maxWeightKg >= 0 && d.maxWeightKg <= 200000))
+        && (!('online' in d) || d.online is bool)
+        && (!('available' in d) || d.available is bool)
+        && (!('availabilityStatus' in d) || d.availabilityStatus in ['','available','busy','offline','unavailable']);
+    }
+    function canCreateProvider() {
+      return signedIn() && validTransportProvider(request.resource.data)
+        && !request.resource.data.keys().hasAny(listingContactKeys())
+        && (isAdmin() || (ownsByField(request.resource.data) && !request.resource.data.keys().hasAny(providerAdminKeys())));
+    }
+    function canUpdateProvider() {
+      return signedIn() && validTransportProvider(request.resource.data)
+        && noNewContactKeys()
+        && (isAdmin() || (ownsByField(resource.data) && unchanged(['userId','ownerId','uid']) && unchanged(providerAdminKeys())));
+    }
     match /drivers/{id} {
       allow read: if true;
-      allow create: if signedIn() && (isAdmin() || (ownsByField(request.resource.data)
-        && !request.resource.data.keys().hasAny(providerAdminKeys())));
-      allow update: if signedIn() && (isAdmin() || (ownsByField(resource.data)
-        && unchanged(['userId','ownerId','uid']) && unchanged(providerAdminKeys())));
+      allow create: if canCreateProvider();
+      allow update: if canUpdateProvider();
       allow delete: if isAdmin() || ownsByField(resource.data);
+      match /private/{doc} {
+        allow read, delete: if signedIn() && doc == 'contact' && (isAdmin() || ownsByField(get(/databases/$(database)/documents/drivers/$(id)).data));
+        allow create, update: if signedIn() && doc == 'contact' && validPrivateContactDoc(request.resource.data)
+          && (isAdmin() || ownsByField(get(/databases/$(database)/documents/drivers/$(id)).data));
+      }
     }
     match /transport_profiles/{id} {
       allow read: if true;
-      allow create: if signedIn() && (isAdmin() || (ownsByField(request.resource.data)
-        && !request.resource.data.keys().hasAny(providerAdminKeys())));
-      allow update: if signedIn() && (isAdmin() || (ownsByField(resource.data)
-        && unchanged(['userId','ownerId','uid']) && unchanged(providerAdminKeys())));
+      allow create: if canCreateProvider();
+      allow update: if canUpdateProvider();
       allow delete: if isAdmin() || ownsByField(resource.data);
+      match /private/{doc} {
+        allow read, delete: if signedIn() && doc == 'contact' && (isAdmin() || ownsByField(get(/databases/$(database)/documents/transport_profiles/$(id)).data));
+        allow create, update: if signedIn() && doc == 'contact' && validPrivateContactDoc(request.resource.data)
+          && (isAdmin() || ownsByField(get(/databases/$(database)/documents/transport_profiles/$(id)).data));
+      }
     }
     match /logistics_companies/{id} {
       allow read: if true;
-      allow create: if signedIn() && (isAdmin() || (ownsByField(request.resource.data)
-        && !request.resource.data.keys().hasAny(providerAdminKeys())));
-      allow update: if signedIn() && (isAdmin() || (ownsByField(resource.data)
-        && unchanged(['userId','ownerId','uid']) && unchanged(providerAdminKeys())));
+      allow create: if canCreateProvider();
+      allow update: if canUpdateProvider();
       allow delete: if isAdmin();
+      match /private/{doc} {
+        allow read, delete: if signedIn() && doc == 'contact' && (isAdmin() || ownsByField(get(/databases/$(database)/documents/logistics_companies/$(id)).data));
+        allow create, update: if signedIn() && doc == 'contact' && validPrivateContactDoc(request.resource.data)
+          && (isAdmin() || ownsByField(get(/databases/$(database)/documents/logistics_companies/$(id)).data));
+      }
     }
     match /driver_expenses/{id} {
       allow read: if signedIn() && (isAdmin() || resource.data.get('driverId', '') == request.auth.uid);
@@ -1976,11 +2060,18 @@ service cloud.firestore {
     match /requests/{id} {
       allow read: if signedIn() && (isAdmin()
         || resource.data.senderId == request.auth.uid
-        || resource.data.receiverId == request.auth.uid);
-      allow create: if signedIn() && request.resource.data.senderId == request.auth.uid;
+        || resource.data.receiverId == request.auth.uid
+        || resource.data.get('assignedProviderId', '') == request.auth.uid
+        || (resource.data.get('status', '') in ['pending', 'quoted']
+            && resource.data.get('matchedProviderIds', []) is list
+            && resource.data.matchedProviderIds.hasAny([request.auth.uid])));
+      allow create: if signedIn() && request.resource.data.senderId == request.auth.uid
+        && !request.resource.data.keys().hasAny(['matchedProviderIds','assignedProviderId','selectedOfferId','agreedPrice','notificationDelivery']);
       allow update: if signedIn()
-        && (resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid)
-        && unchanged(['senderId','receiverId']);
+        && (resource.data.senderId == request.auth.uid
+            || resource.data.receiverId == request.auth.uid
+            || resource.data.get('assignedProviderId', '') == request.auth.uid)
+        && unchanged(['senderId','receiverId','matchedProviderIds','assignedProviderId','selectedOfferId','agreedPrice','notificationDelivery']);
       allow delete: if false;
     }
     match /activity_logs/{id} {
@@ -2121,9 +2212,12 @@ service cloud.firestore {
         || isAdmin() || isGroupMember(id) || isGroupOwner(id)
         || hasPendingInvite(id, request.auth.uid)
         || (signedIn() && resource.data.get('createdBy', '') == request.auth.uid);
-      allow create: if signedIn() && request.resource.data.createdBy == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.createdBy == request.auth.uid
+        // [PART 7 BOUNDARY] Social/business chat groups may never forge financial, verification, or excluded Hub fields.
+        && !request.resource.data.keys().hasAny(['walletBalance', 'escrowBalance', 'escrowTotal', 'treasury', 'verified', 'official', 'sponsored', 'hubEnabled', 'hubId']);
       allow update: if signedIn() && (isAdmin() || isGroupOwner(id) || isGroupAdminOrOwner(id))
         && request.resource.data.createdBy == resource.data.createdBy
+        && (isAdmin() || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['walletBalance', 'escrowBalance', 'escrowTotal', 'treasury', 'verified', 'official', 'sponsored', 'hubEnabled', 'hubId']))
         // Umiliki unaweza kuhamia kwa mwanachama active pekee.
         && (request.resource.data.get('ownerId', null) == null
             || request.resource.data.get('ownerId', '') == resource.data.get('ownerId', '')
@@ -2623,6 +2717,8 @@ service cloud.firestore {
 
     // [OD-5 2026-11-28] unified audit trail: written ONLY by Cloud Functions (append-only), read by admins only.
     match /audit_events/{id} { allow read: if isAdmin(); allow write: if false; }
+    // [HARDENING D1 2026-12-07] daily read-only financial reconciliation reports: admin read, server write only.
+    match /finance_reconcile_reports/{id} { allow read: if isAdmin(); allow write: if false; }
     // [OD-11 2026-11-28] rate-limit counters: server only.
     match /rate_limits/{id} { allow read, write: if false; }
 

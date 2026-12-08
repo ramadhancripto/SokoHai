@@ -90,6 +90,9 @@ jobs:
       - name: Build + minify + uthibitisho wa usawa
         run: node tools/build_dist.mjs --minify --check
 
+      - name: Build + bundle (SKH_BUNDLE=1) + minify + SW cache hash
+        run: SKH_BUNDLE=1 node tools/build_dist.mjs --minify --check
+
       - name: Ripoti ukubwa
         if: always()
         run: |
@@ -163,7 +166,7 @@ jobs:
             (cd functions && FIRESTORE_EMULATOR_HOST=127.0.0.1:8085 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 \
               GCLOUD_PROJECT=demo-sokohai SUPER_ADMIN_EMAILS=owner@sokohai.test PORT=5055 node local-server.js > ../local-server.log 2>&1 &) ;
             for i in $(seq 1 30); do curl -sf http://localhost:5055/ >/dev/null && break; sleep 2; done ;
-            bash tools/e2e-emulator/run.sh'
+            bash tools/e2e-emulator/run.sh && node tools/test_ux_nav_back_browser.mjs'
       - name: Hifadhi picha na matokeo
         if: always()
         uses: actions/upload-artifact@v4

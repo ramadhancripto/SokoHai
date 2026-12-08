@@ -25,9 +25,28 @@ const data = require('../shared/canonical-taxonomy-data.js');
 
 // Owner wording that differs from the runtime sub-category label (same branch).
 const ALIASES = {
-  'CAT-01': { 'Sweets, Snacks & Confectionery': 'Snacks & Sweets', 'Traditional / Local Foods': 'Local & Traditional Foods',
-    'Mizizi, Viazi & Tubers': 'Mizizi & Viazi', 'Mboga & Mazao Fresh': 'Mboga & Fresh Produce' }
+  'CAT-01': {
+    'Sweets, Snacks & Confectionery': 'Snacks & Sweets',
+    'Traditional / Local Foods': 'Local & Traditional Foods',
+    'Mizizi, Viazi & Tubers': 'Mizizi & Viazi',
+    'Mboga & Mazao Fresh': 'Mboga & Fresh Produce'
+  },
+  'CAT-11': { 'REFRIGERATORS & FREEZERS': 'Refrigerators & Freezers' },
+  'CAT-13': { 'POWER SUPPLY': 'Power Supplies', 'DATA CENTER EQUIPMENT': 'Servers & Data Center Equipment' },
+  'CAT-14': { 'TRAILER': 'Trailers & Semi-Trailers', 'BUS': 'Buses', 'WATERCRAFT': 'Boats & Watercraft' },
+  'CAT-15': {
+    'DRIVETRAIN': 'Transmission & Drivetrain',
+    'IGNITION': 'Electrical & Ignition',
+    'HVAC': 'HVAC / Air Conditioning',
+    'EV / HYBRID PARTS': 'EV & Hybrid Parts',
+    'MARINE PARTS': 'Marine/Boat Parts',
+    'ACCESSORIES': 'Vehicle Accessories',
+    'WORKSHOP TOOLS': 'Tools & Workshop Equipment'
+  },
+  'CAT-42': { 'COMMERCIAL PROPERTY': 'Commercial Buildings' },
+  'CAT-43': { 'ORE': 'Ores', 'REFINED METALS': 'Refined Minerals & Metals' }
 };
+const enrichment = require('../shared/canonical-taxonomy-enrichment.js');
 // Whole-word prefix match ("Viungo" ~ "Viungo & Seasonings", "STORAGE" ~ "Storage Devices").
 function resolve(cid, name, subs, byNorm) {
   if (ALIASES[cid] && ALIASES[cid][name]) return ALIASES[cid][name];
@@ -42,7 +61,10 @@ const out = {};
 let sections = 0, types = 0;
 for (const [num, cat] of Object.entries(src).sort()) {
   const cid = 'CAT-' + num;
-  const subs = data.PRODUCT_SUBCATEGORIES[cid] || [];
+  const subs = [
+    ...(data.PRODUCT_SUBCATEGORIES[cid] || data.CATEGORY_CLASSIFICATIONS[cid]?.productBranches || []),
+    ...((enrichment.EXTRA_SUBCATEGORIES && enrichment.EXTRA_SUBCATEGORIES[cid]) || [])
+  ];
   const byNorm = new Map(subs.map(s => [norm(s), s]));
   for (const sec of Object.values(cat.sections)) {
     const runtimeName = resolve(cid, sec.name, subs, byNorm);

@@ -343,13 +343,17 @@ import './128-personal-recycle.js';
     window.skhEngagementState = state;
     window.skhCardIndex = {};
 
-    window.skhCardToggle = function (kind, id) {
+    window.skhCardToggle = function (kind, id, triggerEl) {
         var p = window.skhCardIndex[id];
         if (!p) p = { id: id, collectionName: 'products' };
-        var btn = null;
-        if (kind === 'like') { btn = document.getElementById('cardLike_' + id); window.skhToggleLike(p, btn); }
-        else if (kind === 'save') { btn = document.getElementById('cardSave_' + id); window.skhToggleSave(p, btn); }
-        else if (kind === 'watch') { btn = document.getElementById('cardWatch_' + id); window.skhToggleWatch(p, btn); }
+        var safeSel = function (attr) {
+            try { return document.querySelector('[' + attr + '="' + CSS.escape(String(id)) + '"]'); }
+            catch (_) { return document.querySelector('[' + attr + '="' + String(id).replace(/"/g, '\\"') + '"]'); }
+        };
+        var btn = triggerEl || null;
+        if (kind === 'like') { btn = btn || safeSel('data-card-like') || document.getElementById('cardLike_' + id); window.skhToggleLike(p, btn); }
+        else if (kind === 'save') { btn = btn || safeSel('data-card-save') || document.getElementById('cardSave_' + id); window.skhToggleSave(p, btn); }
+        else if (kind === 'watch') { btn = btn || safeSel('data-card-watch') || document.getElementById('cardWatch_' + id); window.skhToggleWatch(p, btn); }
         if (btn) btn.classList.add('skh-eng-touched');
     };
 
@@ -980,7 +984,22 @@ import './128-personal-recycle.js';
         box.innerHTML='<div class="byd-wrap"><div class="byd-loading">Inapakia data zako...</div></div>';
         if(tab==='overview')return renderOverview(box);
         if(tab==='orders')return renderOrders(box);
-        if(tab==='requests'||tab==='negotiations'||tab==='deliveries')return renderSimpleOwned(box,tab);
+        if(tab==='requests'){
+            box.innerHTML='<div class="byd-wrap"><div class="skh-ts-bar" style="margin-bottom:12px;"><div><h3 style="margin:0;color:#17604E;">Maombi Yangu ya Huduma &amp; Ofa</h3><small style="color:#526962;">Tuma ombi jipya la huduma au linganisha ofa zilizopokelewa.</small></div><button type="button" class="skh-ts-btn primary" onclick="window.skhOpenServiceRequestModal&&window.skhOpenServiceRequestModal()">+ Omba Huduma</button></div><div id="bydSvcOffersHost" class="skh-ts-empty">Inapakia maombi yako ya huduma...</div></div>';
+            if(typeof window.skhRenderBuyerTwoWayServices==='function')return window.skhRenderBuyerTwoWayServices('bydSvcOffersHost');
+            return renderSimpleOwned(box,tab);
+        }
+        if(tab==='deliveries'){
+            await renderSimpleOwned(box,'deliveries');
+            var wrap=box.querySelector('.byd-wrap')||box;
+            var bar=document.createElement('div');
+            bar.className='skh-ts-bar';
+            bar.style.marginBottom='12px';
+            bar.innerHTML='<div><b style="color:#17604E;">Usafiri &amp; Kulinganisha Ofa</b><small style="display:block;color:#526962;">Tuma ombi la usafiri kwa Mkoa → Wilaya → Kata na linganisha ofa za madereva.</small></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="skh-ts-btn primary" onclick="window.skhOpenTransportRequestModal&&window.skhOpenTransportRequestModal(\'new\')">+ Omba Usafiri</button><button type="button" class="skh-ts-btn" onclick="window.skhOpenTransportRequestModal&&window.skhOpenTransportRequestModal(\'my_requests\')">Linganisha Ofa</button></div>';
+            wrap.insertBefore(bar,wrap.firstChild);
+            return;
+        }
+        if(tab==='negotiations')return renderSimpleOwned(box,tab);
         if(tab==='saved'||tab==='liked')return renderEngagement(box,tab);
         if(tab==='following')return renderFollowing(box);
         if(tab==='recent')return renderRecent(box);

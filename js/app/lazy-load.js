@@ -43,6 +43,7 @@ window.skhLazyLoad = async function skhLazyLoad(modulePath, options = {}) {
             if (cache) {
                 skhLazyCache.set(cacheKey, module);
             }
+            skhLazyLoading.delete(cacheKey);
 
             if (onProgress) onProgress('loaded');
             return module;

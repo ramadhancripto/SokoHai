@@ -794,7 +794,7 @@ import {
                 ? window.skhModesCompute(p).drop.ended : false;
             if (!pdEnded) {
                 actionArea.innerHTML = chatBtn
-                    + '<button type="button" class="pm-bar-btn pm-bar-buy" onclick="window.skhPsScrollToBid()"><span class="pm-bar-ic">' + pico('tag', 16) + '</span><span class="pm-bar-lbl">Nunua kwa Bei ya Sasa</span></button>';
+                    + '<button type="button" class="pm-bar-btn pm-bar-buy" onclick="window.skhPsScrollToBid()"><span class="pm-bar-ic">' + pico('tag', 16) + '</span><span class="pm-bar-lbl">' + ((window.SokoHaiLMS && window.SokoHaiLMS.lang === 'en') ? 'Buy at Current Price' : 'Nunua kwa Bei ya Sasa') + '</span></button>';
             } else {
                 actionArea.innerHTML = chatBtn
                     + '<button type="button" class="pm-bar-btn pm-bar-btn-dis" disabled aria-disabled="true">Deal Imekwisha</button>';

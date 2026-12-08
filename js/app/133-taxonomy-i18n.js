@@ -16,9 +16,9 @@
 (function () {
     'use strict';
     if (window.__skhTaxI18n) return; window.__skhTaxI18n = true;
-    const SCOPES = '#sellerForm, #serviceForm, #editModal, #businessOSForm, #categoryModal, #categoryStrip, #dynamicFiltersContainer, '
+    const SCOPES = '#sellerForm, #serviceForm, #deliveryForm, #rideRequestModal, #serviceRequestModal, #editModal, #businessOSForm, #categoryModal, #categoryStrip, #dynamicFiltersContainer, '
         + '#filtersInputsArea, #hubServiceFiltersBox, #hubServiceFiltersArea, #filterRow, #bosPosBody, #skhPkrFilters, #lgxFilters, #spbFilters, '
-        + '#prodTaxonomyResults, #pmCustomDetails, [data-tax-scope]';   // #pmCustomDetails: product page spec rows (category, type, attributes)
+        + '#prodTaxonomyResults, #prodTaxonomyTypeSelect, #skhQuickSpecsPanel, #prodAutoMatchBar, #servAutoMatchBar, #pmCustomDetails, [data-tax-scope]';   // #pmCustomDetails: product page spec rows (category, type, attributes)
     const SKIP = 'input, textarea, script, style, [contenteditable="true"], [data-no-i18n], [data-user-content], #skhPsLive, #prodImagePreviews';   // + live previews of the seller's own listing
     let MAP = null, loading = null;
     const srcOfNode = new WeakMap();          // text node -> canonical string

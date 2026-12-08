@@ -43,34 +43,38 @@
 
 <!--  FOMU MPYA YA SOKOHAI HUDUMA HUB -->
 <form id="serviceForm" class="form-box" onsubmit="window.submitSokohaiService(event)">
-    <h3 style="color:var(--primary-dark); font-weight:900; text-align:center; margin-top:0;"> Sajili Huduma Mpya</h3>
-    
-<label style="font-size:12px; font-weight:bold;">Aina ya Kundi la Huduma *</label>
+    <h3 style="color:var(--primary-dark); font-weight:900; text-align:center; margin-top:0;" data-skh-sw="Sajili Huduma Mpya" data-skh-en="Register a New Service"> Sajili Huduma Mpya</h3>
+
+<label for="servTaxonomySearch" style="font-size:12px; font-weight:bold; display:block; margin-bottom:4px;" data-skh-sw="Tafuta huduma (inajaza kiotomatiki)" data-skh-en="Quick search service (auto-match)">Tafuta huduma (inajaza kiotomatiki)</label>
+<input type="search" id="servTaxonomySearch" autocomplete="off" placeholder="Andika: fundi umeme, bomba, website, keki, usafi, daktari, safari..." data-skh-ph-sw="Andika: fundi umeme, bomba, website, keki, usafi, daktari, safari..." data-skh-ph-en="Type: electrician, plumber, website, cake, cleaning, doctor, safari..." style="width:100%; padding:11px 12px; border-radius:10px; border:1px solid #cbd5e1; margin-bottom:6px; box-sizing:border-box;">
+<div id="servAutoMatchBar" class="skh-am-bar" aria-live="polite" hidden></div>
+
+<label for="servGroupType" style="font-size:12px; font-weight:bold; display:block; margin-top:6px;" data-skh-sw="Aina ya Kundi la Huduma *" data-skh-en="Service Group *">Aina ya Kundi la Huduma *</label>
 <select id="servGroupType" onchange="window.updateHubCategories()" required style="width:100%; padding:12px; border-radius:10px; border:1px solid #cbd5e1; background:white; margin-bottom:12px;">
-    <option value="">-- Chagua Kundi --</option>
-    <option value="physical"> Physical Services (Mitaani / Nyumbani)</option>
-    <option value="online"> Online Services (Mtandaoni / Remote)</option>
-    <option value="food"> Food Services (Vyakula & Migahawa)</option>
-    <option value="rental"> Rental Services (Ukodishaji)</option>
+    <option value="" data-skh-sw="-- Chagua Kundi --" data-skh-en="-- Choose Group --">-- Chagua Kundi --</option>
+    <option value="physical" data-skh-sw="Huduma za Mahali (Mitaani / Nyumbani)" data-skh-en="Physical Services (On-Site / Home)">Huduma za Mahali (Mitaani / Nyumbani)</option>
+    <option value="online" data-skh-sw="Huduma za Mtandaoni (Remote)" data-skh-en="Online Services (Remote)">Huduma za Mtandaoni (Remote)</option>
+    <option value="food" data-skh-sw="Huduma za Chakula, Bakery na Vinywaji" data-skh-en="Food, Bakery &amp; Beverage Services">Huduma za Chakula, Bakery na Vinywaji</option>
+    <option value="rental" data-skh-sw="Huduma za Ukodishaji" data-skh-en="Rental Services">Huduma za Ukodishaji</option>
 </select>
 
-<label style="font-size:12px; font-weight:bold;">Kategoria ya Huduma *</label>
+<label for="servHubCategory" style="font-size:12px; font-weight:bold;" data-skh-sw="Kategoria ya Huduma *" data-skh-en="Service Category *">Kategoria ya Huduma *</label>
 <select id="servHubCategory" onchange="window.updateHubSubcategories()" required style="width:100%; padding:12px; border-radius:10px; border:1px solid #cbd5e1; background:white; margin-bottom:12px;">
-    <option value="">-- Chagua Kategoria --</option>
+    <option value="" data-skh-sw="-- Chagua Kategoria --" data-skh-en="-- Choose Category --">-- Chagua Kategoria --</option>
 </select>
 
-<label style="font-size:12px; font-weight:bold;">Aina Ndogo (Subcategory) *</label>
+<label for="servHubSubCategory" style="font-size:12px; font-weight:bold;" data-skh-sw="Aina Ndogo ya Huduma *" data-skh-en="Service Subcategory *">Aina Ndogo ya Huduma *</label>
 <select id="servHubSubCategory" onchange="window.generateHubServiceFilters()" required style="width:100%; padding:12px; border-radius:10px; border:1px solid #cbd5e1; background:white; margin-bottom:12px;">
-    <option value="">-- Chagua Aina Ndogo --</option>
+    <option value="" data-skh-sw="-- Chagua Aina Ndogo --" data-skh-en="-- Choose Subcategory --">-- Chagua Aina Ndogo --</option>
 </select>
 
-    <div id="hubServiceFiltersBox" style="background:#f8fafc; padding:10px; border-radius:10px; margin-bottom:12px; display:none; border:1px solid #e2e8f0;">
-        <b style="font-size: 13px; color:var(--primary-dark);">Jaza Vigezo vya Huduma</b>
+    <div id="hubServiceFiltersBox" style="background:#f8fafc; padding:12px; border-radius:12px; margin-bottom:12px; display:none; border:1px solid #cbd5e1;">
+        <b style="font-size: 13px; color:var(--primary-dark);" data-skh-sw="Jaza Vigezo &amp; Vipengele vya Huduma" data-skh-en="Fill Service Specifications &amp; Features">Jaza Vigezo &amp; Vipengele vya Huduma</b>
         <div id="hubServiceFiltersArea"></div>
     </div>
 
-    <label style="font-size:12px; font-weight:bold;">Kichwa cha Huduma yako *</label>
-    <input type="text" id="servHubTitle" placeholder="Mfano: House Wiring / Kioo cha iPhone Repair" required style="width:100%; padding:12px; border-radius:10px; border:1px solid #cbd5e1; margin-bottom:12px;">
+    <label for="servHubTitle" style="font-size:12px; font-weight:bold;" data-skh-sw="Kichwa cha Huduma yako *" data-skh-en="Service Title *">Kichwa cha Huduma yako *</label>
+    <input type="text" id="servHubTitle" placeholder="Mfano: Fundi Umeme wa Nyumba / Kutengeneza Kioo cha Simu" data-skh-ph-sw="Mfano: Fundi Umeme wa Nyumba / Kutengeneza Kioo cha Simu" data-skh-ph-en="e.g. Home Electrical Wiring / iPhone Screen Repair" required style="width:100%; padding:12px; border-radius:10px; border:1px solid #cbd5e1; margin-bottom:12px;">
 
     <label style="font-size:12px; font-weight:bold;">Gharama ya Huduma / Bajeti (TSh) *</label>
     <input type="number" id="servHubPrice" placeholder="Mfano: 80,000 (acha wazi kwa kadirio)" min="0" style="width:100%; padding:12px; border-radius:10px; border:1px solid #cbd5e1; margin-bottom:12px;">

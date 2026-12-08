@@ -44,3 +44,59 @@ pii-backup-*.json
 
 # [RTC-NAT 2026-12-03] generated TURN credentials — never commit
 js/app/104-ice.env.js
+
+# [CLEANUP 2026-12-09] Local snapshots, handover packages and generated artifacts
+# (kept on disk for recovery; never part of source control)
+_sokohai-local/
+_old_fonts_project/
+Claude outputs/
+twa-project/
+probe-scripts/
+audit-shots/
+battery-results/
+git-patch/
+img/metadata/
+firebase-auth-public/patches/
+
+# Patches / bundles / backups are regeneration or recovery artifacts
+*.patch
+*.bundle
+*.bak
+firestore.rules.backup-*
+functions/README.txt
+
+# Root-level build/audit screenshots
+/bango-*.png
+/poster-*.png
+/promo3-*.png
+/studio-*.png
+/fomu-*.png
+/welcome-*.png
+/short-live-*.png
+
+# Local verification scripts and their dated backups
+/RUN_WINDOWS_VERIFICATION*.ps1
+/run-tests-verified-*.ps1
+
+# One-off handover packages from previous work cycles
+/APPLY.md
+/COMMIT.txt
+/MANIFEST.md
+/STATUS.md
+/README-INSTALL.md
+/MAELEZO-YA-ZIP.txt
+/SOMA_KWANZA_*.txt
+/MABADILIKO_*.md
+/MAREKEBISHO_*.md
+*.backup.*
+/SOKOHAI-*.md
+/UCHUNGUZI_*.md
+/UKAGUZI_*.md
+/critical-backend-review.txt
+/stash0-functions-review.txt
+/battery-static.json
+/perf-measure.cjs
+/admin/DELETED_FILES.txt
+/admin/MANIFEST_NA_MAELEKEZO_GITHUB.md
+/admin/SHA256SUMS.txt
+/admin/sokohai-all-changes-from-c331cdd.patch

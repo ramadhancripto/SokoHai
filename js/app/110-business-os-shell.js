@@ -4,24 +4,34 @@
    ---------------------------------------------------------------------------
    HUU SI mfumo mpya: ni SHELL ya kuonyesha modules zilizopo. Kila kitufe
    kinaita functions zilezile zilizokuwepo:
-     • switchDashTab('<tab>')            — 10-dashboard-tabs.js (haijabadilishwa)
+     • switchDashTab('<tab>')            — 10-dashboard-tabs.js
      • openStockTransferModal()          — 18-cockpit.js
-     • skhOpenAdminControlCenter()       — 98-admin-control-center.js
-     • skhOpenKamusi()                   — 71-visual-dictionary.js
-     • showForm('businessOSForm')        — POS (05-forms.js)
+     • showForm('sellerForm')            — Add Product (top header + Products submenu)
+     • showForm('businessOSForm')        — POS (top header primary action only)
      • switchMode('buyer')               — Rudi Soko Kuu
-     • openNotifications() / openChatList()
-   Hakuna tab, action, wala data iliyoondolewa. Model ya urambazaji iko
-   shared/business-os-nav-model.mjs (chanzo kimoja, inatumika na tests pia).
+   Dictionary & Notifications live in global app navigation (not Seller sidebar).
+   Model ya urambazaji iko shared/business-os-nav-model.mjs.
    ========================================================================== */
 import { skh } from './00-bootstrap.js';
-import { BUSINESS_OS_NAV, BUSINESS_OS_ACTIONS, BUSINESS_OS_EXIT, BUSINESS_OS_DEFAULT_TAB, allTabs, groupOfTab, findItem, itemsOfGroup, findAction } from '../../shared/business-os-nav-model.mjs?v=20261103b';
+import { BUSINESS_OS_NAV, BUSINESS_OS_ACTIONS, BUSINESS_OS_EXIT, BUSINESS_OS_DEFAULT_TAB, SELLER_TOP_ACTIONS, allTabs, groupOfTab, findItem, itemsOfGroup, findAction } from '../../shared/business-os-nav-model.mjs?v=20261207a';
 
-function T(key, en, vars) {
+function isEn() {
+    try {
+        if (typeof window.skhIsEn === 'function') return window.skhIsEn();
+        if (window.SokoHaiLMS && window.SokoHaiLMS.lang) return String(window.SokoHaiLMS.lang).toLowerCase() === 'en';
+        return (document.documentElement.getAttribute('lang') || '').toLowerCase() === 'en';
+    } catch (e) { return false; }
+}
+function L(sw, en) {
+    return isEn() ? String(en == null ? sw : en) : String(sw == null ? en : sw);
+}
+const CHEVRON_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>';
+
+function T(key, fallback, vars) {
     var s = null;
     try { if (window.t) s = window.t(key, vars); } catch (e) { }
     if (!s || s === key) {
-        s = en;
+        s = fallback;
         if (vars) Object.keys(vars).forEach(function (k) { s = String(s).split('{' + k + '}').join(vars[k]); });
     }
     return s;
@@ -97,12 +107,21 @@ function viewerInfo() {
             level = explicitLevel || '';
         }
     } catch (e) { }
-    const modeLabel = { ONLINE: 'Online', OFFLINE: 'Dukani', HYBRID: 'Mseto', MANAGE_ONLY: 'Usimamizi' }[mode] || '';
-    const levelLabel = { BASIC: 'Msingi', PARTIAL: 'Kiasi', FULL: 'Kamili' }[level] || '';
+    const modeLabel = {
+        ONLINE: L('Mtandaoni', 'Online'),
+        OFFLINE: L('Dukani', 'In-store'),
+        HYBRID: L('Mseto', 'Hybrid'),
+        MANAGE_ONLY: L('Usimamizi', 'Management')
+    }[mode] || '';
+    const levelLabel = {
+        BASIC: L('Msingi', 'Basic'),
+        PARTIAL: L('Kiasi', 'Partial'),
+        FULL: L('Kamili', 'Full')
+    }[level] || '';
     return {
-        name: data.shopName || data.businessName || user.displayName || data.name || (user.email ? String(user.email).split('@')[0] : 'Mmiliki'),
+        name: data.shopName || data.businessName || user.displayName || data.name || (user.email ? String(user.email).split('@')[0] : L('Mmiliki', 'Owner')),
         email: user.email || '',
-        roleLabel: isOwner ? T('bos_role_owner', 'Mmiliki') : T('bos_role_staff', 'Mfanyakazi'),
+        roleLabel: isOwner ? T('bos_role_owner', L('Mmiliki', 'Owner')) : T('bos_role_staff', L('Mfanyakazi', 'Staff')),
         modeLabel,
         levelLabel,
         photoURL: data.photoURL || user.photoURL || ''
@@ -112,11 +131,9 @@ function viewerInfo() {
 /* ---------- markup ---------- */
 function navItemHtml(item, groupId) {
     const key = item.action ? ('act_' + item.action + (item.arg ? '_' + item.arg : '')) : String(item.tab || '');
-    const label = T('bos_nav_' + key, item.label);
-    // Jina la Kiingereza linakuwa tooltip (title) — si mstari wa pili unaorudia
-    // jina lilelile baada ya tafsiri ya wakati wa kuonyesha.
-    const title = item.labelEn && item.labelEn !== label ? label + ' — ' + item.labelEn : label;
-    const search = (label + ' ' + (item.labelEn || '')).toLowerCase();
+    const label = T('bos_nav_' + key, L(item.label, item.labelEn || item.label));
+    const title = label;
+    const search = (label + ' ' + (item.label || '') + ' ' + (item.labelEn || '')).toLowerCase();
     const icoHtml = '<span class="bos-nav-ico">' + ico(item.icon, 17) + '</span>'
         + '<span class="bos-nav-text"><b>' + esc(label) + '</b></span>';
     if (item.tab) {
@@ -138,82 +155,105 @@ function navItemHtml(item, groupId) {
 }
 
 function groupHtml(group, openGroupId) {
+    /* Direct single-destination Seller sections navigate on click with zero redundant accordion wrapper */
+    if (group.directTab && !group.expandable) {
+        const label = T('bos_group_' + group.id, L(group.label, group.labelEn || group.label));
+        const title = L(group.label, group.labelEn || group.label);
+        const search = (label + ' ' + (group.label || '') + ' ' + (group.labelEn || '')).toLowerCase();
+        return '<section class="bos-nav-group bos-nav-group--direct" data-bos-group="' + esc(group.id) + '">'
+            + '<button type="button" id="btnTab_' + esc(group.directTab) + '" class="ct-sidebar-menu-btn side-menu-link bos-nav-item bos-nav-direct-btn"'
+            + ' title="' + esc(title) + '" aria-label="' + esc(title) + '"'
+            + ' data-bos-tab="' + esc(group.directTab) + '" data-bos-group="' + esc(group.id) + '" data-bos-search="' + esc(search) + '"'
+            + ' onclick="window.switchDashTab(\'' + esc(group.directTab) + '\')">'
+            + '<span class="bos-nav-group-num" aria-hidden="true">' + esc(String(group.num || '')) + '</span>'
+            + '<span class="bos-nav-ico">' + ico(group.icon, 16) + '</span>'
+            + '<span class="bos-nav-text"><b>' + esc(label) + '</b></span>'
+            + '</button>'
+            + '</section>';
+    }
+
     const collapsed = group.id !== openGroupId;   // ACCORDION: kimoja tu wazi
+    const gLabel = T('bos_group_' + group.id, L(group.label, group.labelEn || group.label));
     let itemsHtml;
     if (Array.isArray(group.subgroups) && group.subgroups.length) {
-        // Sub-moduli zina lebo zao (A/B/C) — zinaonekana MODULI KUU vs SUBMODULI.
         itemsHtml = group.subgroups.map(sg =>
             '<div class="bos-nav-subgroup" data-bos-subgroup="' + esc(sg.id) + '">'
-            + '<div class="bos-nav-sub-title">' + esc(T('bos_sub_' + sg.id, sg.label)) + '</div>'
+            + '<div class="bos-nav-sub-title">' + esc(T('bos_sub_' + sg.id, L(sg.label, sg.labelEn || sg.label))) + '</div>'
             + sg.items.map(i => navItemHtml(i, group.id)).join('')
             + '</div>').join('');
     } else {
         itemsHtml = itemsOfGroup(group).map(i => navItemHtml(i, group.id)).join('');
     }
-    return '<section class="bos-nav-group' + (collapsed ? ' is-collapsed' : '') + '" data-bos-group="' + group.id + '">'
-        + '<button type="button" class="bos-nav-group-btn" data-bos-group-toggle="' + group.id + '"'
-        + ' aria-expanded="' + (collapsed ? 'false' : 'true') + '" aria-controls="bosGroup_' + group.id + '"'
-        + ' onclick="window.skhBOSToggleGroup(\'' + group.id + '\', event)">'
+    return '<section class="bos-nav-group' + (collapsed ? ' is-collapsed' : '') + '" data-bos-group="' + esc(group.id) + '">'
+        + '<button type="button" class="bos-nav-group-btn" data-bos-group-toggle="' + esc(group.id) + '"'
+        + ' aria-expanded="' + (collapsed ? 'false' : 'true') + '" aria-controls="bosGroup_' + esc(group.id) + '"'
+        + ' onclick="window.skhBOSToggleGroup(\'' + esc(group.id) + '\', event)">'
         + '<span class="bos-nav-group-num" aria-hidden="true">' + esc(String(group.num || '')) + '</span>'
         + '<span class="bos-nav-group-ico">' + ico(group.icon, 15) + '</span>'
-        + '<span class="bos-nav-group-title-text">' + esc(T('bos_group_' + group.id, group.label)) + '</span>'
-        + '<span class="bos-nav-chevron" aria-hidden="true">' + ico('arrow-right', 14) + '</span>'
+        + '<span class="bos-nav-group-title-text">' + esc(gLabel) + '</span>'
+        + '<span class="bos-nav-chevron" aria-hidden="true">' + CHEVRON_SVG + '</span>'
         + '</button>'
-        + '<div class="bos-nav-group-items" id="bosGroup_' + group.id + '" role="group" aria-label="' + esc(group.label) + '">' + itemsHtml + '</div>'
+        + '<div class="bos-nav-group-items" id="bosGroup_' + esc(group.id) + '" role="group" aria-label="' + esc(gLabel) + '">' + itemsHtml + '</div>'
         + '</section>';
 }
 
 /**
  * Shell kamili: sidebar + header + workspace (#dashWorkspace).
- * Inarudisha HTML; `initShell()` huitwa baada ya kuwekwa kwenye DOM.
+ * Focused Seller Dashboard:
+ *   - Fixed sidebar header + role switcher + independently scrollable 8-section seller-only menu + Exit footer
+ *   - NO Dictionary, NO Notifications, NO unrelated general nav, NO duplicate POS in sidebar
+ *   - Top header exposes ONLY TWO primary actions: POS & Add Product
  */
 function renderShell() {
     const openGroupId = resolveOpenGroup();
     const v = viewerInfo();
-    const modeChips = [v.modeLabel, v.levelLabel].filter(Boolean)
-        .map(l => '<span class="bos-chip">' + esc(l) + '</span>').join('');
 
-    const actions = BUSINESS_OS_ACTIONS.map(a =>
+    const actions = (BUSINESS_OS_ACTIONS || []).map(a =>
         '<button type="button" class="ct-sidebar-menu-btn bos-nav-item bos-nav-action' + (a.primary ? ' is-primary' : '') + '"'
         + ' data-bos-action="' + esc(a.action) + '" data-bos-search="' + esc((a.label + ' ' + (a.labelEn || '')).toLowerCase()) + '"'
         + ' onclick="window.skhBOSRunAction(\'' + a.action + '\')">'
         + '<span class="bos-nav-ico">' + ico(a.icon, 17) + '</span>'
-        + '<span class="bos-nav-text"><b>' + esc(T('bos_action_' + a.action, a.label)) + '</b></span>'
+        + '<span class="bos-nav-text"><b>' + esc(T('bos_action_' + a.action, L(a.label, a.labelEn || a.label))) + '</b></span>'
         + '</button>').join('');
+
+    const topBtns = SELLER_TOP_ACTIONS.map(a => {
+        const cls = a.variant === 'primary'
+            ? 'ct-pos-btn bos-pos-btn bos-top-primary-action'
+            : 'bos-add-prod-btn bos-top-primary-action';
+        const lbl = a.id === 'pos' ? 'POS' : T('bos_top_' + a.id, L(a.label, a.labelEn || a.label));
+        return '<button type="button" id="bosTopAction_' + esc(a.id) + '" class="' + cls + '" data-bos-top-action="' + esc(a.action) + '" onclick="window.skhBOSRunAction(\'' + esc(a.action) + '\')">'
+            + ico(a.icon, 15) + '<span>' + esc(lbl) + '</span></button>';
+    }).join('');
+
+    const roleSwitcher = typeof window.skhRoleSwitcherHtml === 'function' ? window.skhRoleSwitcherHtml('seller') : '';
 
     return ''
         + '<div class="control-tower-wrapper bos-shell">'
-        /* ---------------- SIDEBAR ---------------- */
-        + '  <aside class="ct-sidebar bos-nav" id="bosSidebar" aria-label="' + esc(T('bos_nav_label', 'Business OS navigation')) + '">'
+        /* ---------------- SIDEBAR (Seller-only, 8 focused workflows) ---------------- */
+        + '  <aside class="ct-sidebar bos-nav" id="bosSidebar" aria-label="' + esc(T('bos_nav_label', L('Urambazaji wa Dashibodi ya Muuzaji', 'Seller Dashboard navigation'))) + '">'
         + '    <div class="ct-sidebar-brand bos-nav-brand">'
         + '      <div class="bos-brand-mark">S</div>'
         + '      <div class="ct-sidebar-brand-text">'
         + '        <h3>SOKOHAI</h3>'
-        + '        <span>' + esc(T('bos_brand_sub', 'Business OS')) + '</span>'
+        + '        <span>' + esc(T('bos_brand_sub', L('Dashibodi ya Muuzaji', 'Seller Dashboard'))) + '</span>'
         + '      </div>'
-        + '      <button type="button" class="bos-nav-close" onclick="window.skhCloseDashboardSidebar()" aria-label="' + esc(T('bos_close', 'Funga menyu')) + '">' + ico('x', 18) + '</button>'
+        + '      <button type="button" class="bos-nav-close" onclick="window.skhCloseDashboardSidebar()" aria-label="' + esc(T('bos_close', L('Funga menyu', 'Close menu'))) + '">' + ico('x', 18) + '</button>'
         + '    </div>'
+        + roleSwitcher
         + '    <div class="bos-nav-scroll-wrap">'
-        + '      <div class="bos-nav-scroll" id="bosNavScroll">'
+        + '      <div class="bos-nav-scroll" id="bosNavScroll" role="navigation" aria-label="' + esc(T('bos_nav_sections', L('Sehemu za duka', 'Store sections'))) + '">'
         + BUSINESS_OS_NAV.map(g => { try { return groupHtml(g, openGroupId); } catch (e) { console.warn('[BOS] kikundi kimeshindikana:', g && g.id, e && e.message); return ''; } }).join('')
+        + '        <div id="bosNavEmpty" class="bos-nav-empty" style="display:none;padding:12px;font-size:12px;color:#65757A;text-align:center;">' + esc(T('bos_nav_empty', L('Hakuna sehemu inayolingana.', 'No matching section.'))) + '</div>'
         + '      </div>'
-        + '      <button type="button" class="bos-nav-scroll-hint" id="bosNavScrollHint" aria-label="' + esc(T('bos_more_below', 'Kuna moduli zaidi chini — skroli')) + '" title="' + esc(T('bos_more_below', 'Kuna moduli zaidi chini — skroli')) + '" onclick="window.skhBOSScrollNav(1, event)">'
-        + '        <span>' + esc(T('bos_more_below_short', 'Zaidi')) + '</span>' + ico('arrow-right', 13)
+        + '      <button type="button" class="bos-nav-scroll-hint" id="bosNavScrollHint" aria-label="' + esc(T('bos_more_below', L('Kuna sehemu zaidi chini — sogeza', 'More sections below — scroll'))) + '" title="' + esc(T('bos_more_below', L('Kuna sehemu zaidi chini — sogeza', 'More sections below — scroll'))) + '" onclick="window.skhBOSScrollNav(1, event)">'
+        + '        <span>' + esc(T('bos_more_below_short', L('Zaidi', 'More'))) + '</span>' + CHEVRON_SVG
         + '      </button>'
         + '    </div>'
         + '    <div class="bos-nav-footer">'
         + actions
-        /* [REMEDIATION 2026-11-20] Taarifa na Gumzo: kitufe cha Recycle Bin kilichukua nafasi yao kwenye header
-           (uamuzi wa mmiliki 2026-11-18), lakini hawakuwa na njia nyingine ndani ya Business OS. Sasa wako hapa. */
-        + '      <button type="button" class="ct-sidebar-menu-btn bos-nav-item bos-nav-action" data-bos-search="taarifa notifications" onclick="if(window.openNotifications)window.openNotifications()">'
-        + '<span class="bos-nav-ico">' + ico('bell', 17) + '<span class="bos-notif-badge" id="ctHeaderNotifBadge"></span></span>'
-        + '<span class="bos-nav-text"><b>' + esc(T('bos_notifications', 'Taarifa')) + '</b></span></button>'
-        + '      <button type="button" class="ct-sidebar-menu-btn bos-nav-item bos-nav-action" data-bos-search="gumzo chat" onclick="if(window.openChatList)window.openChatList()">'
-        + '<span class="bos-nav-ico">' + ico('chat', 17) + '</span>'
-        + '<span class="bos-nav-text"><b>' + esc(T('bos_chat', 'Gumzo')) + '</b></span></button>'
         + '      <button type="button" class="ct-sidebar-menu-btn bos-nav-item bos-nav-exit" data-bos-action="' + BUSINESS_OS_EXIT.action + '" onclick="window.skhBOSRunAction(\'' + BUSINESS_OS_EXIT.action + '\')">'
         + '        <span class="bos-nav-ico">' + ico(BUSINESS_OS_EXIT.icon, 17) + '</span>'
-        + '        <span class="bos-nav-text"><b>' + esc(T('bos_exit', BUSINESS_OS_EXIT.label)) + '</b></span>'
+        + '        <span class="bos-nav-text"><b>' + esc(T('bos_exit', L(BUSINESS_OS_EXIT.label, BUSINESS_OS_EXIT.labelEn || 'Back to Market'))) + '</b></span>'
         + '      </button>'
         + '    </div>'
         + '  </aside>'
@@ -221,72 +261,65 @@ function renderShell() {
         + '  <div class="ct-main-content bos-main">'
         + '    <header class="ct-header-bar bos-header">'
         + '      <div class="bos-header-left">'
-        + '        <button type="button" class="ct-menu-toggle-btn bos-menu-btn" onclick="window.toggleDashboardSidebar()" aria-label="' + esc(T('bos_menu', 'Fungua menyu')) + '">' + ico('menu', 22) + '</button>'
+        + '        <button type="button" class="ct-menu-toggle-btn bos-menu-btn" onclick="window.toggleDashboardSidebar()" aria-label="' + esc(T('bos_menu', L('Fungua menyu', 'Open menu'))) + '">' + ico('menu', 22) + '</button>'
+        + '        <button type="button" class="skh-dash-back-btn" data-skh-top-back="1" onclick="window.skhDashBack(\'seller\')" aria-label="' + esc(T('btn_back', L('Rudi nyuma', 'Go back'))) + '" title="' + esc(T('btn_back', L('Rudi nyuma', 'Go back'))) + '">' + ico('arrow-left', 16) + '<span>' + esc(T('btn_back_short', L('Rudi', 'Back'))) + '</span></button>'
         + '        <div class="bos-header-title">'
-        + '          <b id="bosHeaderTitle">' + esc(T('bos_home_title', 'Dashibodi Kuu')) + '</b>'
-        + '          <small id="bosHeaderSub">' + esc(T('bos_home_sub', 'Muhtasari wa biashara kwa muda halisi')) + '</small>'
+        + '          <b id="bosHeaderTitle">' + esc(T('bos_head_overview', L('Muhtasari', 'Overview'))) + '</b>'
+        + '          <small id="bosHeaderSub">' + esc(v.name + ' · ' + L('Muhtasari wa duka', 'Store overview')) + '</small>'
         + '        </div>'
         + '        <div class="ct-header-search bos-header-search">'
         + '          ' + ico('search', 15)
-        + '          <input type="search" id="bosNavSearch" autocomplete="off" placeholder="' + esc(T('bos_search', 'Tafuta moduli...')) + '" aria-label="' + esc(T('bos_search', 'Tafuta moduli...')) + '" oninput="window.skhBOSFilterNav(this.value)">'
+        + '          <input type="search" id="bosNavSearch" data-skh-ignore-dirty="1" autocomplete="off" placeholder="' + esc(T('bos_search', L('Tafuta sehemu...', 'Search sections...'))) + '" aria-label="' + esc(T('bos_search', L('Tafuta sehemu...', 'Search sections...'))) + '" oninput="window.skhBOSFilterNav(this.value)">'
         + '        </div>'
         + '      </div>'
-        + '      <div class="ct-header-actions bos-header-actions">'
-        + '        <button type="button" class="ct-pos-btn bos-pos-btn" onclick="window.skhBOSRunAction(\'openPos\')">' + ico('calculator', 15) + '<span>POS</span></button>'
-        + '        <button type="button" id="bosRecycleBin" class="bos-icon-btn bos-recycle-btn" onclick="if(window.skh && window.skh.currentMode===\'driver\'){if(window.skhOpenPersonalRecycle)window.skhOpenPersonalRecycle()}else if(window.skhOpenProductRecycleBin)window.skhOpenProductRecycleBin()" aria-label="Recycle Bin" title="Recycle Bin">'
-        + '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6M14 10v6"/></svg></button>'
-        + '        <div class="bos-user">'
-        + '          <div class="bos-user-meta">'
-        + '            <b data-user-content>' + esc(v.name) + '</b>'
-        + '            <small>' + esc(v.roleLabel) + '</small>'
-        + '          </div>'
-        + (v.photoURL
-            ? '<img src="' + esc(v.photoURL) + '" alt="" class="bos-user-avatar">'
-            : '<div class="bos-user-avatar bos-user-avatar--text">' + esc(String(v.name).slice(0, 1).toUpperCase()) + '</div>')
-        + '        </div>'
-        + (modeChips ? '<div class="bos-chips">' + modeChips + '</div>' : '')
+        + '      <div class="ct-header-actions bos-header-actions" id="bosTopPrimaryActions">'
+        + topBtns
         + '      </div>'
         + '    </header>'
         /* data-skh-ad-protected: badges za matangazo za mfumo wa soko hazimounti
            ndani ya Business OS (mechanism iliyopo kwenye 103-ad-badges.js). */
         + '    <main class="ct-workspace bos-workspace" id="dashWorkspace" data-skh-ad-protected="true" tabindex="-1">'
-        + '      <div class="bos-loading">' + esc(T('bos_loading', 'Inapakia dashibodi...')) + '</div>'
+        + '      <div class="bos-loading">' + esc(T('bos_loading', L('Inapakia dashibodi...', 'Loading dashboard...'))) + '</div>'
         + '    </main>'
         + '  </div>'
         + '</div>';
 }
 
-/* ---------- tab measures ---------- */
+/* ---------- tab measures (pure single-language sw / en) ---------- */
 const TAB_META = {
-    overview: { title: 'Dashibodi Kuu', sub: 'Muhtasari wa biashara kwa muda halisi' },
-    my_products: { title: 'Bidhaa Zangu', sub: 'Orodha na udhibiti wa bidhaa zako' },
-    product_recycle_bin: { title: 'Recycle Bin', sub: 'Bidhaa zilizohamishwa kwa muda' },
-    product_analytics: { title: 'Uchambuzi wa Bidhaa', sub: 'Namba za bidhaa zako' },
-    product_performance: { title: 'Utendaji wa Bidhaa', sub: 'Bidhaa zinazouzwa zaidi' },
-    sales_insights: { title: 'Maarifa ya Mauzo', sub: 'Mwenendo wa mauzo' },
-    demand_insights: { title: 'Mahitaji ya Soko', sub: 'Kile soko linahitaji' },
-    product_compare: { title: 'Linganisha Bidhaa', sub: 'Fananisha bidhaa kwa namba' },
-    inventory: { title: 'Stoo & Hifadhi', sub: 'Hali ya stoo na uhamishaji' },
-    expenses: { title: 'Matumizi & Gharama', sub: 'Mapato, matumizi na madeni (General Ledger: haijajengwa)' },
-    staff: { title: 'Wafanyakazi & Mishahara', sub: 'Timu, mahudhurio na mishahara' },
-    settings: { title: 'Mipangilio ya Mfumo', sub: 'Usanidi wa duka na biashara' },
-    bookings: { title: 'Maombi ya Usafirishaji', sub: 'Maombi mapya ya usafirishaji' },
-    trips: { title: 'Safari Zinazoendelea', sub: 'Safari zilizo hai' },
-    tracking: { title: 'Ufuatiliaji', sub: 'Ramani ya moja kwa moja' },
-    drivers: { title: 'Madereva / Mawakala', sub: 'Orodha ya wasafirishaji' },
-    fleet: { title: 'Vyombo', sub: 'Hali ya magari na vyombo' },
-    cargo: { title: 'Kituo cha Tokeni', sub: 'Tokeni za mizigo (SokoPay)' },
-    finance: { title: 'Matumizi ya Safari', sub: 'Mafuta, ukarabati na gharama' },
-    analytics: { title: 'Takwimu za Usafirishaji', sub: 'Utendaji wa safari' },
-    pos_page: { title: 'POS — Mauzo ya Dukani', sub: 'Kituo cha miamala cha duka' }
+    overview: { title: 'Muhtasari', titleEn: 'Overview', sub: 'Muhtasari wa biashara kwa muda halisi', subEn: 'Real-time business summary' },
+    my_products: { title: 'Bidhaa Zote', titleEn: 'All Products', sub: 'Orodha na udhibiti wa bidhaa zako', subEn: 'List and manage your products' },
+    product_categories: { title: 'Kategoria za Bidhaa', titleEn: 'Product Categories', sub: 'Panga na chuja bidhaa zako kwa kategoria', subEn: 'Organize and filter products by category' },
+    product_recycle_bin: { title: 'Kikapu cha Muda', titleEn: 'Recycle Bin', sub: 'Bidhaa zilizohamishwa kwa muda', subEn: 'Temporarily removed products' },
+    seller_orders: { title: 'Oda za Duka', titleEn: 'Store Orders', sub: 'Fuatilia na shughulikia oda za wateja wako', subEn: 'Track and fulfill customer orders' },
+    delivery_fulfillment: { title: 'Usafirishaji na Uwasilishaji', titleEn: 'Delivery & Fulfillment', sub: 'Mizigo, uhamisho wa stoo na tokeni za makabidhiano', subEn: 'Shipments, stock transfers, and handover tokens' },
+    promotions: { title: 'Matangazo na Ofa', titleEn: 'Promotions', sub: 'Kuza bidhaa zako na dhibiti kampeni', subEn: 'Promote products and manage campaigns' },
+    product_analytics: { title: 'Uchambuzi wa Bidhaa', titleEn: 'Product Analytics', sub: 'Takwimu za kina za bidhaa zako', subEn: 'Detailed product metrics' },
+    product_performance: { title: 'Utendaji wa Bidhaa', titleEn: 'Product Performance', sub: 'Bidhaa zinazouzwa zaidi', subEn: 'Top-selling products' },
+    sales_insights: { title: 'Maarifa ya Mauzo', titleEn: 'Sales Insights', sub: 'Mwenendo wa mauzo', subEn: 'Sales trends' },
+    demand_insights: { title: 'Mahitaji ya Soko', titleEn: 'Demand Insights', sub: 'Kile soko linahitaji', subEn: 'What customers are looking for' },
+    product_compare: { title: 'Linganisha Bidhaa', titleEn: 'Compare Products', sub: 'Fananisha bidhaa kwa takwimu', subEn: 'Compare products side by side' },
+    inventory: { title: 'Stoo na Hifadhi', titleEn: 'Inventory & Stock', sub: 'Hali ya stoo na uhamishaji', subEn: 'Stock levels and transfers' },
+    expenses: { title: 'Mapato na Malipo', titleEn: 'Earnings & Payments', sub: 'Mapato, matumizi, madeni na SokoPay', subEn: 'Revenue, expenses, debts, and SokoPay' },
+    staff: { title: 'Wafanyakazi na Ruhusa', titleEn: 'Staff & Permissions', sub: 'Timu, mahudhurio na mishahara', subEn: 'Team, attendance, and payroll' },
+    settings: { title: 'Mipangilio ya Duka', titleEn: 'Store Settings', sub: 'Usanidi wa duka, sheria za stoo na timu', subEn: 'Store setup, stock rules, and team' },
+    bookings: { title: 'Maombi ya Usafirishaji', titleEn: 'Transport Requests', sub: 'Maombi mapya ya usafirishaji', subEn: 'New transport requests' },
+    trips: { title: 'Safari Zinazoendelea', titleEn: 'Active Shipments', sub: 'Safari zilizo hai', subEn: 'Live shipments' },
+    tracking: { title: 'Ufuatiliaji', titleEn: 'Live Tracking', sub: 'Ramani ya moja kwa moja', subEn: 'Live map tracking' },
+    drivers: { title: 'Orodha ya Madereva', titleEn: 'Drivers Directory', sub: 'Orodha ya wasafirishaji', subEn: 'Drivers and dispatch agents' },
+    fleet: { title: 'Hali ya Vyombo', titleEn: 'Fleet Status', sub: 'Hali ya magari na vyombo', subEn: 'Vehicles and fleet status' },
+    cargo: { title: 'Kituo cha Tokeni', titleEn: 'Token Center', sub: 'Tokeni za mizigo za SokoPay', subEn: 'SokoPay cargo tokens' },
+    finance: { title: 'Mapato na Gharama', titleEn: 'Revenue & Costs', sub: 'Mafuta, ukarabati na gharama', subEn: 'Fuel, maintenance, and costs' },
+    analytics: { title: 'Takwimu za Utendaji', titleEn: 'Performance Analytics', sub: 'Utendaji wa safari', subEn: 'Shipment performance' },
+    pos_page: { title: 'POS — Mauzo ya Dukani', titleEn: 'POS — In-Store Sales', sub: 'Kituo cha miamala cha duka', subEn: 'Store checkout terminal' }
 };
 
 function setHeader(tab) {
     const meta = TAB_META[tab];
     const title = document.getElementById('bosHeaderTitle');
     const sub = document.getElementById('bosHeaderSub');
-    if (title && meta) title.textContent = T('bos_head_' + tab, meta.title);
-    if (sub && meta) sub.textContent = T('bos_sub_' + tab, meta.sub);
+    if (title && meta) title.textContent = T('bos_head_' + tab, L(meta.title, meta.titleEn || meta.title));
+    if (sub && meta) sub.textContent = T('bos_sub_' + tab, L(meta.sub, meta.subEn || meta.sub));
 }
 
 /* ---------- accordion: weka kikundi kimoja wazi (au hakuna) ---------- */
@@ -295,6 +328,10 @@ function applyOpenGroup(id) {
     if (!nav) return;
     try { watchBuyerChrome(); } catch (e) { }
     nav.querySelectorAll('.bos-nav-group').forEach(g => {
+        if (g.classList.contains('bos-nav-group--direct')) {
+            g.classList.remove('is-collapsed');
+            return;
+        }
         const open = !!id && g.getAttribute('data-bos-group') === id;
         g.classList.toggle('is-collapsed', !open);
         const toggle = g.querySelector('[data-bos-group-toggle]');
@@ -332,7 +369,7 @@ function scrollNav(dir, ev) {
 let __bosLastActiveTab = null;
 
 function currentOpenGroupId(nav) {
-    const open = nav.querySelector('.bos-nav-group:not(.is-collapsed)');
+    const open = nav.querySelector('.bos-nav-group:not(.bos-nav-group--direct):not(.is-collapsed)');
     return open ? open.getAttribute('data-bos-group') : null;
 }
 
@@ -369,6 +406,7 @@ function syncActive(tab, autoOpen) {
             const group = nav.querySelector('[data-bos-group="' + groupId + '"]');
             if (group) group.classList.add('has-active');
         }
+        try { btn.scrollIntoView({ block: 'nearest' }); } catch (e) { }
     }
     nav.querySelectorAll('.bos-nav-group.has-active').forEach(g => {
         if (!g.querySelector('.bos-nav-item.is-active')) g.classList.remove('has-active');
@@ -382,6 +420,11 @@ function syncActive(tab, autoOpen) {
 /* Kila action inaita function ILIYOKUWEPO. `arg` ni hiari (mf. tab ya kituo
    cha udhibiti) — haiathiri wito wa zamani ambao haukuwa na arg. */
 const ACTIONS = {
+    openAddProduct: () => {
+        if (typeof window.skhCloseDashboardSidebar === 'function') window.skhCloseDashboardSidebar();
+        if (typeof window.showForm === 'function') return window.showForm('sellerForm');
+        throw new Error('showForm haipo');
+    },
     openStockTransferModal: () => { if (typeof window.openStockTransferModal === 'function') return window.openStockTransferModal(); throw new Error('openStockTransferModal haipo'); },
     openOfflineStockModal: () => { if (typeof window.openOfflineStockModal === 'function') return window.openOfflineStockModal(); throw new Error('openOfflineStockModal haipo'); },
     openProcurementModal: () => { if (typeof window.openProcurementModal === 'function') return window.openProcurementModal(); throw new Error('openProcurementModal haipo'); },
@@ -617,6 +660,11 @@ function initShell() {
             const from = window.activeDashboardTab;
             const out = previous.apply(this, arguments);
             try { syncActive(tabName); } catch (e) { }
+            try {
+                if (typeof window.skhSyncDashHash === 'function') {
+                    window.skhSyncDashHash(skh.currentMode === 'driver' ? 'driver' : 'seller', tabName);
+                }
+            } catch (e) { }
             // [2026-11-06] Kitufe cha nyuma (simu/kivinjari) kirudi tab iliyotangulia
             // ndani ya Business OS, badala ya kutoka kwenye app. Tunatumia rundo
             // lililopo la 56-nav-back (skhNavPush) — hakuna mfumo mpya wa historia.
@@ -624,6 +672,10 @@ function initShell() {
             return out;
         };
         window.__bosSwitchWrapped = true;
+    }
+
+    if (typeof window.skhRefreshDashBadges === 'function') {
+        setTimeout(function () { window.skhRefreshDashBadges('seller'); }, 120);
     }
 
     // Esc hufunga drawer kwenye simu (accessibility)
@@ -682,6 +734,31 @@ window.skhRenderBusinessOSShell = function (container) {
     if (!container) return false;
     container.innerHTML = renderShell();
     initShell();
+    return true;
+};
+
+/* Live SW <-> EN shell re-render preserving active tab without page reload */
+window.skhRerenderSellerShell = function () {
+    const sb = document.getElementById('bosSidebar');
+    if (!sb) return false;
+    const host = document.getElementById('richDashboardContainer') || sb.closest('.bos-shell')?.parentElement;
+    if (!host) return false;
+    const curTab = window.activeDashboardTab || BUSINESS_OS_DEFAULT_TAB;
+    const wasOpen = sb.classList.contains('active');
+    __bosRestoringTab = true;
+    try {
+        host.innerHTML = renderShell();
+        initShell();
+        if (wasOpen) {
+            const nextSb = document.getElementById('bosSidebar');
+            if (nextSb) nextSb.classList.add('active');
+        }
+        if (typeof window.switchDashTab === 'function') {
+            window.switchDashTab(curTab);
+        }
+    } finally {
+        __bosRestoringTab = false;
+    }
     return true;
 };
 

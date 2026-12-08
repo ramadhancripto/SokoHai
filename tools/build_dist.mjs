@@ -27,6 +27,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,6 +36,7 @@ const OUT = path.join(ROOT, 'dist');
 
 const ARGS = process.argv.slice(2);
 const WANT_MINIFY = ARGS.includes('--minify');
+const WANT_BUNDLE = ARGS.includes('--bundle') || process.env.SKH_BUNDLE === '1';
 
 // Whole directories copied recursively (with per-file filters below).
 // [R12] assets/img holds the category photos, the home banner and the logo used by index.html;
@@ -213,5 +216,294 @@ if (process.argv.includes('--check')) {
     console.log('[dist] uthibitisho wa usawa wa CSS...');
     const rc = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'verify_minify_css.mjs')], { stdio: 'inherit' });
     if (rc.status !== 0) { console.error('[dist] USAWA WA CSS UMESHINDWA — usisambaze dist/ hii.'); process.exit(1); }
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * [PART 16 PERF] HTTP Request Coalescing (--bundle or SKH_BUNDLE=1)
+ *
+ * Concatenates contiguous CSS <link> runs (91 -> 1) and contiguous
+ * pure ES module / classic <script> runs into content-hashed immutable
+ * bundles inside dist/ ONLY (source files untouched; individual files
+ * kept in dist/ for /admin/ and dynamic lookups). Every JS bundle is
+ * AST-validated with acorn; exact execution order is preserved.
+ * ------------------------------------------------------------------ */
+if (WANT_BUNDLE) {
+  const { parse: acornParse } = await import('acorn');
+  const hash10 = (buf) => crypto.createHash('sha256').update(buf).digest('hex').slice(0, 10);
+  const idxPath = path.join(OUT, 'index.html');
+  let html = fs.readFileSync(idxPath, 'utf8');
+
+  const rewriteCssUrls = (css, srcRel) => {
+    const srcDir = path.posix.dirname(srcRel.replace(/\\/g, '/'));
+    if (srcDir === 'css') return css;
+    return css.replace(/url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi, (full, q, raw) => {
+      const t = raw.trim();
+      if (!t || /^(?:data:|https?:|\/\/|\/|#)/i.test(t)) return full;
+      const resolved = path.posix.normalize(path.posix.join(srcDir, t));
+      const relFromCss = path.posix.relative('css', resolved);
+      return `url(${q}${relFromCss}${q})`;
+    });
+  };
+
+  const isDeferredPrint = (tag) => /\bmedia=["']print["']/i.test(tag) && /\bonload=["']this\.media=['"]all['"]\s*;?["']/i.test(tag);
+  const stripNoscript = (s) => s.replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, '');
+  const cssBeforeCount = (stripNoscript(html).match(/<link\b[^>]*rel=["']stylesheet["'][^>]*>/gi) || []).length;
+  const jsBeforeCount = (stripNoscript(html).match(/<script\b[^>]*\bsrc=["'][^"']+["'][^>]*><\/script>/gi) || []).length;
+  let cssBundleIdx = 0, cssSavedReqs = 0, cssBundleBytes = 0, cssGzipBytes = 0, cssBrotliBytes = 0;
+
+  // Deterministic line-by-line scanner (zero regex backtracking, never touches non-tag HTML or <noscript>).
+  const lines = html.split('\n');
+  const cssLineRe = /^[ \t]*(<link\b[^>]*rel=["']stylesheet["'][^>]*>)[ \t]*(?:<!--[^>]*-->[ \t]*)*\r?$/;
+  const commentOnlyRe = /^[ \t]*(?:<!--(?:(?!-->).)*-->[ \t]*)+\r?$/;
+  const blankRe = /^[ \t]*\r?$/;
+
+  const outCssLines = [];
+  let inNoscript = false;
+  let cssRun = [];
+  let cssPendingTrivia = [];
+
+  const flushCssRun = () => {
+    if (cssRun.length >= 2) {
+      const allDeferred = cssRun.every(x => x.deferred);
+      const merged = cssRun.map(({ rel, abs }) => {
+        const raw = fs.readFileSync(abs, 'utf8').replace(/^\s*@charset\s+[^;]+;\s*/i, '');
+        return `/* ${rel} */\n` + rewriteCssUrls(raw, rel);
+      }).join('\n');
+      const h = hash10(merged);
+      const outRel = `css/sokohai-bundle-${++cssBundleIdx}.${h}.css`;
+      fs.writeFileSync(path.join(OUT, outRel), merged);
+      cssSavedReqs += cssRun.length - 1;
+      cssBundleBytes += Buffer.byteLength(merged);
+      cssGzipBytes += zlib.gzipSync(merged, { level: 6 }).length;
+      cssBrotliBytes += zlib.brotliCompressSync(merged, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } }).length;
+      outCssLines.push(allDeferred
+        ? `<link rel="stylesheet" href="${outRel}" media="print" onload="this.media='all'">`
+        : `<link rel="stylesheet" href="${outRel}">`);
+    } else if (cssRun.length === 1) {
+      outCssLines.push(cssRun[0].line);
+    }
+    cssRun = [];
+    if (cssPendingTrivia.length) {
+      outCssLines.push(...cssPendingTrivia);
+      cssPendingTrivia = [];
+    }
+  };
+
+  for (const line of lines) {
+    if (/<noscript\b/i.test(line)) { flushCssRun(); inNoscript = true; }
+    if (inNoscript) {
+      outCssLines.push(line);
+      if (/<\/noscript>/i.test(line)) inNoscript = false;
+      continue;
+    }
+    const m = line.match(cssLineRe);
+    if (m) {
+      const tag = m[1];
+      const hm = tag.match(/\bhref=["']([^"']+)["']/i);
+      const deferred = isDeferredPrint(tag);
+      const ok = hm && !/^(?:https?:|\/\/)/i.test(hm[1]) && (deferred || !/\b(?:media|id|onload|disabled)\b/i.test(tag));
+      const rel = ok ? hm[1].split('?')[0].replace(/^\.?\//, '') : '';
+      const abs = rel ? path.join(OUT, rel) : '';
+      if (ok && fs.existsSync(abs)) {
+        cssPendingTrivia = [];
+        cssRun.push({ line, tag, rel, abs, deferred });
+        continue;
+      }
+    }
+    if (cssRun.length > 0 && (commentOnlyRe.test(line) || blankRe.test(line))) {
+      cssPendingTrivia.push(line);
+      continue;
+    }
+    flushCssRun();
+    outCssLines.push(line);
+  }
+  flushCssRun();
+
+  // 2) Coalesce contiguous local <script src="..."> lines preserving exact execution order
+  let modBundleIdx = 0, clsBundleIdx = 0, jsBundleBytes = 0, jsGzipBytes = 0, jsBrotliBytes = 0;
+
+  const inspectModule = (rel, code) => {
+    if (!rel.startsWith('js/app/')) return null;
+    if (rel === 'js/app/00-bootstrap.js') return null;
+    let ast;
+    try { ast = acornParse(code, { ecmaVersion: 'latest', sourceType: 'module' }); }
+    catch { return null; }
+    if (/\bimport\.meta\b/.test(code)) return null;
+    const cuts = [];
+    const bindings = [];
+    let needsBoot = false;
+    for (const node of ast.body) {
+      if (node.type === 'ExportNamedDeclaration' || node.type === 'ExportDefaultDeclaration' || node.type === 'ExportAllDeclaration') return null;
+      if (node.type === 'ImportDeclaration') {
+        if (!node.source || node.source.value !== './00-bootstrap.js') return null;
+        needsBoot = true;
+        cuts.push([node.start, node.end]);
+        for (const sp of node.specifiers) {
+          if (sp.type === 'ImportSpecifier') bindings.push(`${sp.imported.name}:${sp.local.name}`);
+          else if (sp.type === 'ImportDefaultSpecifier') bindings.push(`default:${sp.local.name}`);
+          else if (sp.type === 'ImportNamespaceSpecifier') return null;
+        }
+      }
+    }
+    // Verify no top-level await or dynamic import()
+    let hasTopAwait = false;
+    const walk = (n, inFn) => {
+      if (!n || typeof n !== 'object') return;
+      if (n.type === 'AwaitExpression' && !inFn) { hasTopAwait = true; return; }
+      if (n.type === 'ImportExpression') { hasTopAwait = true; return; }
+      const nextFn = inFn || /Function|ArrowFunction/.test(n.type || '');
+      for (const k of Object.keys(n)) {
+        if (k === 'start' || k === 'end' || k === 'loc') continue;
+        const v = n[k];
+        if (Array.isArray(v)) v.forEach(c => walk(c, nextFn));
+        else if (v && typeof v.type === 'string') walk(v, nextFn);
+      }
+    };
+    walk(ast, false);
+    if (hasTopAwait) return null;
+    // Strip matched import declarations in reverse offset order
+    let stripped = code;
+    cuts.sort((a, b) => b[0] - a[0]).forEach(([s, e]) => {
+      stripped = stripped.slice(0, s) + stripped.slice(e);
+    });
+    const decl = bindings.length ? `const {${bindings.join(',')}}=__skhBoot;\n` : '';
+    return { needsBoot, wrapped: `/* ${rel} */\n(()=>{\n${decl}${stripped}\n})();\n` };
+  };
+
+  // Linear line-by-line scanner for <script src="..."></script> (zero HTML ever skipped)
+  const scriptLineRe = /^[ \t]*(<script\b[^>]*\bsrc=["'][^"']+["'][^>]*><\/script>)[ \t]*(?:<!--[^>]*-->[ \t]*)*\r?$/;
+  const parseScriptTag = (tag, line) => {
+    const sm = tag.match(/\bsrc=["']([^"']+)["']/i);
+    if (!sm || /^(?:https?:|\/\/)/i.test(sm[1])) return { kind: 'keep', tag, line };
+    if (/\b(?:id|onload|onerror|nomodule|async|integrity|crossorigin|data-[a-z0-9-]+)\b/i.test(tag)) return { kind: 'keep', tag, line };
+    const rel = sm[1].split('?')[0].replace(/^\.?\//, '');
+    if (rel === 'js/00-config.js' || rel === 'js/app/104-ice.env.js') return { kind: 'keep', tag, line };
+    const abs = path.join(OUT, rel);
+    if (!fs.existsSync(abs)) return { kind: 'keep', tag, line };
+    const isMod = /\btype=["']module["']/i.test(tag);
+    const isDefer = /\bdefer\b/i.test(tag);
+    const code = fs.readFileSync(abs, 'utf8');
+    if (isMod) {
+      const info = inspectModule(rel, code);
+      if (!info) return { kind: 'keep', tag, line };
+      return { kind: 'mod', rel, tag, line, info };
+    }
+    return { kind: isDefer ? 'cls-defer' : 'cls', rel, tag, line, code };
+  };
+
+  const outJsLines = [];
+  let jsRun = [];
+  let jsPendingTrivia = [];
+  const flushJsRun = () => {
+    if (jsRun.length >= 2) {
+      const kind = jsRun[0].kind;
+      if (kind === 'mod') {
+        const anyBoot = jsRun.some(r => r.info.needsBoot);
+        const body = (anyBoot ? `import * as __skhBoot from './00-bootstrap.js';\n` : '') + jsRun.map(r => r.info.wrapped).join('\n');
+        acornParse(body, { ecmaVersion: 'latest', sourceType: 'module' });
+        const outRel = `js/app/sokohai-mod-${++modBundleIdx}.${hash10(body)}.js`;
+        fs.writeFileSync(path.join(OUT, outRel), body);
+        jsBundleBytes += Buffer.byteLength(body);
+        jsGzipBytes += zlib.gzipSync(body, { level: 6 }).length;
+        jsBrotliBytes += zlib.brotliCompressSync(body, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } }).length;
+        outJsLines.push(`<script type="module" src="${outRel}"></script>`);
+      } else {
+        const body = jsRun.map(r => `/* ${r.rel} */\n${r.code}`).join('\n;\n');
+        acornParse(body, { ecmaVersion: 'latest', sourceType: 'script' });
+        const outRel = `js/sokohai-cls-${++clsBundleIdx}.${hash10(body)}.js`;
+        fs.writeFileSync(path.join(OUT, outRel), body);
+        jsBundleBytes += Buffer.byteLength(body);
+        jsGzipBytes += zlib.gzipSync(body, { level: 6 }).length;
+        jsBrotliBytes += zlib.brotliCompressSync(body, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } }).length;
+        const deferAttr = kind === 'cls-defer' ? ' defer' : '';
+        outJsLines.push(`<script${deferAttr} src="${outRel}"></script>`);
+      }
+    } else if (jsRun.length === 1) {
+      outJsLines.push(jsRun[0].line);
+    }
+    jsRun = [];
+    if (jsPendingTrivia.length) {
+      outJsLines.push(...jsPendingTrivia);
+      jsPendingTrivia = [];
+    }
+  };
+
+  let inHtmlComment = false;
+  for (const line of outCssLines) {
+    if (inHtmlComment) {
+      if (jsRun.length > 0) jsPendingTrivia.push(line);
+      else outJsLines.push(line);
+      if (/-->/.test(line)) inHtmlComment = false;
+      continue;
+    }
+    const sm = line.match(scriptLineRe);
+    if (sm) {
+      const item = parseScriptTag(sm[1], line);
+      if (item.kind === 'keep') {
+        flushJsRun();
+        outJsLines.push(line);
+      } else {
+        if (jsRun.length && jsRun[0].kind !== item.kind) flushJsRun();
+        jsPendingTrivia = [];
+        jsRun.push(item);
+      }
+      continue;
+    }
+    if (jsRun.length > 0 && (commentOnlyRe.test(line) || blankRe.test(line))) {
+      jsPendingTrivia.push(line);
+      continue;
+    }
+    if (jsRun.length > 0 && /^[ \t]*<!--/.test(line) && !/-->/.test(line)) {
+      inHtmlComment = true;
+      jsPendingTrivia.push(line);
+      continue;
+    }
+    flushJsRun();
+    outJsLines.push(line);
+  }
+  flushJsRun();
+  html = outJsLines.join('\n');
+
+  fs.writeFileSync(idxPath, html);
+  const cssAfterCount = (stripNoscript(html).match(/<link\b[^>]*rel=["']stylesheet["'][^>]*>/gi) || []).length;
+  const jsAfterCount = (stripNoscript(html).match(/<script\b[^>]*\bsrc=["'][^"']+["'][^>]*><\/script>/gi) || []).length;
+  console.log(`[dist] bundle-css: ${cssBeforeCount} -> ${cssAfterCount} tags (${cssBundleIdx} bundle, -${cssSavedReqs} reqs) | raw ${(cssBundleBytes/1024).toFixed(0)} KB | gzip ${(cssGzipBytes/1024).toFixed(0)} KB | br ${(cssBrotliBytes/1024).toFixed(0)} KB`);
+  console.log(`[dist] bundle-js:  ${jsBeforeCount} -> ${jsAfterCount} tags (${modBundleIdx} mod + ${clsBundleIdx} cls bundles, -${jsBeforeCount - jsAfterCount} reqs) | raw ${(jsBundleBytes/1024).toFixed(0)} KB | gzip ${(jsGzipBytes/1024).toFixed(0)} KB | br ${(jsBrotliBytes/1024).toFixed(0)} KB`);
+}
+
+/* ------------------------------------------------------------------ *
+ * [HARDENING B2 2026-12-07] Deterministic build-derived SW cache version
+ * Stamped into dist/sokohai-sw.js ONLY (root sokohai-sw.js untouched).
+ * Ensures every content change automatically invalidates old SW caches.
+ * ------------------------------------------------------------------ */
+{
+  const swOut = path.join(OUT, 'sokohai-sw.js');
+  if (fs.existsSync(swOut)) {
+    const h = crypto.createHash('sha256');
+    const manifestFiles = [];
+    (function walkSw(dir) {
+      for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+        const abs = path.join(dir, ent.name);
+        const rel = path.relative(OUT, abs).replace(/\\/g, '/');
+        if (ent.isDirectory()) walkSw(abs);
+        else if (rel !== 'sokohai-sw.js' && /\.(?:html|css|js|mjs|json)$/i.test(rel)) manifestFiles.push({ rel, abs });
+      }
+    })(OUT);
+    manifestFiles.sort((a, b) => (a.rel < b.rel ? -1 : 1));
+    for (const f of manifestFiles) {
+      h.update(f.rel + '\0');
+      h.update(fs.readFileSync(f.abs));
+    }
+    const buildHash = h.digest('hex').slice(0, 12);
+    const swSrc = fs.readFileSync(swOut, 'utf8');
+    const stamped = swSrc.replace(
+      /const VERSION = '([^']+)';/,
+      `const VERSION = '$1-${buildHash}';`
+    );
+    if (stamped !== swSrc) {
+      fs.writeFileSync(swOut, stamped);
+      console.log(`[dist] sw-version: stamped dist/sokohai-sw.js with build hash ${buildHash}`);
+    }
   }
 }

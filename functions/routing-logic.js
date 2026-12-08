@@ -422,12 +422,292 @@ function roundFailed(offers) {
     return offers.every(o => TERMINAL.indexOf(o.status) !== -1);
 }
 
+/* ------------------ multi-leg payout splitting & corridor stitching ------------------ */
+
+const PLACE_ALIASES = {
+    'dsm': 'dar es salaam',
+    'dar': 'dar es salaam',
+    'dar-es-salaam': 'dar es salaam',
+    'daressalaam': 'dar es salaam',
+    'moro': 'morogoro',
+    'dom': 'dodoma',
+    'mza': 'mwanza',
+    'znz': 'zanzibar',
+    'unguja': 'zanzibar',
+    'kig': 'kigoma',
+    'aru': 'arusha',
+    'kilimanjaro': 'moshi',
+    'mby': 'mbeya',
+    'tng': 'tanga',
+    'irg': 'iringa',
+    'tbr': 'tabora',
+    'shy': 'shinyanga',
+    'sgd': 'singida',
+    'bkb': 'bukoba',
+    'kagera': 'bukoba',
+    'msm': 'musoma',
+    'mara': 'musoma',
+    'mtw': 'mtwara',
+    'sng': 'songea',
+    'ruvuma': 'songea',
+    'njm': 'njombe',
+    'rukwa': 'sumbawanga',
+    'katavi': 'mpanda',
+    'pwani': 'kibaha',
+    'manyara': 'babati',
+    'simiyu': 'bariadi'
+};
+
+function canonPlace(raw) {
+    const cleaned = norm(String(raw || '').split(',')[0].replace(/\([^)]*\)/g, ''));
+    if (!cleaned) return '';
+    if (PLACE_ALIASES[cleaned]) return PLACE_ALIASES[cleaned];
+    for (const k of Object.keys(PLACE_ALIASES)) {
+        if (cleaned === k || (k.length >= 4 && cleaned.indexOf(k) === 0)) return PLACE_ALIASES[k];
+    }
+    return cleaned;
+}
+
+/**
+ * Hamilton / Largest-Remainder integer allocation.
+ * Guarantees exact conservation: sum(output) === Math.round(total).
+ * Ties break in favor of later legs (so the final delivering carrier gets any odd 1 TSh).
+ */
+function allocateLargestRemainder(total, weights) {
+    const n = Array.isArray(weights) ? weights.length : 0;
+    const target = Math.max(0, Math.round(Number(total) || 0));
+    if (!n || target <= 0) return new Array(n).fill(0);
+    const clean = weights.map(w => (Number.isFinite(Number(w)) && Number(w) > 0) ? Number(w) : 0);
+    const sumW = clean.reduce((a, b) => a + b, 0);
+    const eff = sumW > 0 ? clean : new Array(n).fill(1);
+    const denom = sumW > 0 ? sumW : n;
+    const raw = eff.map(w => (target * w) / denom);
+    const floors = raw.map(v => Math.floor(v));
+    let rem = target - floors.reduce((a, b) => a + b, 0);
+    const order = raw.map((v, i) => ({ i, frac: v - floors[i] }))
+        .sort((a, b) => (b.frac - a.frac) || (b.i - a.i));
+    for (let k = 0; k < rem && k < order.length; k++) {
+        floors[order[k].i] += 1;
+    }
+    return floors;
+}
+
+function posNum(v) {
+    const n = Number(v);
+    return (Number.isFinite(n) && n > 0) ? n : null;
+}
+
+/**
+ * Compute atomic per-leg carrier payout splits from ride_requests/{id}.
+ * - Backwards-compatible: single distinct carrier returns 1 entry (shareMode: 'single').
+ * - Multi-carrier chain: derives ordered leg list from completed `custodyLegs` + final `driverId`.
+ * - Priority for weights: (1) explicit `agreed_fare` across all legs, (2) `distance_km` across all legs, (3) `equal`.
+ * - Consolidates by unique `uid` while preserving leg indices & exact shilling conservation.
+ */
+function computeCarrierPayoutSplits(rideDoc, totalCarrierShare, buyerId, sellerId) {
+    const rd = rideDoc || {};
+    const total = Math.max(0, Math.round(Number(totalCarrierShare) || 0));
+    if (total <= 0) return { payouts: [], total: 0, shareMode: 'none', legCount: 0 };
+    const exclude = new Set([String(buyerId || ''), String(sellerId || '')].filter(Boolean));
+    const planned = Array.isArray(rd.plannedLegs) ? rd.plannedLegs : [];
+    const rawLegs = Array.isArray(rd.custodyLegs) ? rd.custodyLegs : [];
+
+    const seq = [];
+    for (let i = 0; i < rawLegs.length; i++) {
+        const lg = rawLegs[i];
+        if (!lg || lg.status !== 'completed') continue;
+        const fromUid = String(lg.fromId || lg.fromTransporterId || '').trim();
+        if (!fromUid || exclude.has(fromUid)) continue;
+        const plan = planned[seq.length] || planned.find(p => p && String(p.driverUid || '') === fromUid) || null;
+        seq.push({
+            legIndex: seq.length + 1,
+            uid: fromUid,
+            name: String(lg.from || '').slice(0, 80),
+            fareWeight: posNum(lg.legFare) || posNum(lg.agreedShare) || (plan ? (posNum(plan.legFare) || posNum(plan.fare)) : null),
+            distWeight: posNum(lg.distanceKm) || (plan ? posNum(plan.distanceKm) : null),
+            location: String(lg.location || '').slice(0, 120)
+        });
+    }
+
+    const finalUid = String(rd.driverId || rd.currentCustodian || '').trim();
+    if (finalUid && !exclude.has(finalUid)) {
+        const lastCompleted = rawLegs.filter(lg => lg && lg.status === 'completed').slice(-1)[0];
+        const plan = planned[seq.length] || planned.find(p => p && String(p.driverUid || '') === finalUid) || null;
+        // Include final delivering leg (always adds a distinct leg when seq is empty or last handover went to finalUid)
+        if (!seq.length || (lastCompleted && String(lastCompleted.toId || lastCompleted.toTransporterId || '') === finalUid) || seq[seq.length - 1].uid !== finalUid) {
+            seq.push({
+                legIndex: seq.length + 1,
+                uid: finalUid,
+                name: String(rd.driverName || rd.currentCustodianName || '').slice(0, 80),
+                fareWeight: posNum(rd.finalLegFare) || (plan ? (posNum(plan.legFare) || posNum(plan.fare)) : null),
+                distWeight: posNum(rd.finalLegDistanceKm) || (plan ? posNum(plan.distanceKm) : null),
+                location: String(rd.destination || rd.dropoffLocation || '').slice(0, 120)
+            });
+        }
+    }
+
+    if (!seq.length) return { payouts: [], total: 0, shareMode: 'none', legCount: 0 };
+
+    const uniqueUids = Array.from(new Set(seq.map(x => x.uid)));
+    if (uniqueUids.length === 1) {
+        return {
+            payouts: [{
+                uid: uniqueUids[0],
+                amount: total,
+                legs: seq.map(x => x.legIndex),
+                weight: total,
+                shareMode: 'single'
+            }],
+            total,
+            shareMode: 'single',
+            legCount: seq.length
+        };
+    }
+
+    let shareMode = 'equal';
+    let weights = seq.map(() => 1);
+    if (seq.every(x => x.fareWeight !== null)) {
+        shareMode = 'agreed_fare';
+        weights = seq.map(x => x.fareWeight);
+    } else if (seq.every(x => x.distWeight !== null)) {
+        shareMode = 'distance_km';
+        weights = seq.map(x => x.distWeight);
+    }
+
+    const perLeg = allocateLargestRemainder(total, weights);
+    const byUid = new Map();
+    for (let i = 0; i < seq.length; i++) {
+        const s = seq[i];
+        const cur = byUid.get(s.uid) || { uid: s.uid, amount: 0, legs: [], weight: 0, shareMode };
+        cur.amount += perLeg[i];
+        cur.legs.push(s.legIndex);
+        cur.weight += weights[i];
+        byUid.set(s.uid, cur);
+    }
+    const payouts = Array.from(byUid.values());
+    return {
+        payouts,
+        total: payouts.reduce((a, p) => a + p.amount, 0),
+        shareMode,
+        legCount: seq.length
+    };
+}
+
+/**
+ * Automated multi-carrier corridor stitcher (1..maxHops distinct carriers, cycle-free).
+ * Builds directed edges from active `drivers` listings (`pickupRegion`, `destinationRegion`,
+ * `origin`, `destination`, `route`, `waypoints`) and ranks direct + stitched multi-leg plans.
+ */
+function stitchCorridors(posts, origin, destination, opts) {
+    opts = opts || {};
+    const orig = canonPlace(origin);
+    const dest = canonPlace(destination);
+    if (!orig || !dest || orig === dest) return [];
+    const maxHops = Math.min(4, Math.max(1, Number(opts.maxHops) || 3));
+    const limit = Math.min(15, Math.max(1, Number(opts.limit) || 8));
+    const needKg = Math.max(0, Number(opts.weightKg) || 0);
+    const excludeUids = new Set((Array.isArray(opts.excludeUids) ? opts.excludeUids : []).map(String));
+
+    const adj = new Map();
+    const addEdge = (from, to, meta) => {
+        if (!from || !to || from === to) return;
+        if (!adj.has(from)) adj.set(from, []);
+        adj.get(from).push(Object.assign({ fromRegion: from, toRegion: to }, meta));
+    };
+
+    for (const p of (Array.isArray(posts) ? posts : [])) {
+        if (!p) continue;
+        const st = norm(p.status || 'active');
+        if (['archived', 'deleted', 'suspended', 'removed', 'inactive', 'offline', 'paused'].includes(st)) continue;
+        if (p.available === false || p.isDeleted === true || p.archived === true) continue;
+        const driverUid = String(p.userId || p.driverId || '').trim();
+        if (!driverUid || excludeUids.has(driverUid)) continue;
+        if (needKg > 0) {
+            const cap = capacityKg(p.capacity || p.maxWeightKg || p.vehicleCapacity || '');
+            if (cap > 0 && cap < needKg) continue;
+        }
+        const fare = Math.max(0, Math.round(Number(p.price || p.basePrice || p.fare || 0)));
+        const rating = Number.isFinite(Number(p.rating)) ? Number(p.rating) : 4.0;
+        const meta = {
+            driverPostId: String(p.id || p.docId || ''),
+            driverUid,
+            driverName: String(p.driverName || p.company || p.name || driverUid).slice(0, 80),
+            vehicleType: String(p.vehicleType || p.type || 'cargo').slice(0, 60),
+            legFare: fare,
+            distanceKm: posNum(p.distanceKm) || null,
+            rating
+        };
+
+        // Build ordered stops list from route/waypoints or pickup->destination
+        const stops = [];
+        const pushStop = (s) => { const c = canonPlace(s); if (c && stops[stops.length - 1] !== c) stops.push(c); };
+        if (p.pickupRegion || p.origin || p.from) pushStop(p.pickupRegion || p.origin || p.from);
+        if (Array.isArray(p.waypoints)) p.waypoints.forEach(pushStop);
+        if (p.route && typeof p.route === 'string') splitStops(p.route).forEach(pushStop);
+        if (p.destinationRegion || p.destination || p.to) pushStop(p.destinationRegion || p.destination || p.to);
+
+        if (stops.length < 2) continue;
+        const segCount = stops.length - 1;
+        for (let i = 0; i < stops.length - 1; i++) {
+            for (let j = i + 1; j < stops.length; j++) {
+                const segFare = fare > 0 ? Math.max(1, Math.round((fare * (j - i)) / segCount)) : 0;
+                const segDist = meta.distanceKm ? Math.round((meta.distanceKm * (j - i) / segCount) * 10) / 10 : null;
+                addEdge(stops[i], stops[j], Object.assign({}, meta, { legFare: segFare, distanceKm: segDist }));
+            }
+        }
+    }
+
+    const plans = [];
+    const seenSig = new Set();
+    const queue = [{ city: orig, legs: [], visitedCities: new Set([orig]), usedDrivers: new Set() }];
+    let expanded = 0;
+    const MAX_EXPAND = 2500;
+
+    while (queue.length && expanded < MAX_EXPAND) {
+        const cur = queue.shift();
+        expanded++;
+        if (cur.legs.length >= maxHops) continue;
+        const edges = adj.get(cur.city) || [];
+        for (const e of edges) {
+            if (cur.usedDrivers.has(e.driverUid)) continue;
+            if (cur.visitedCities.has(e.toRegion)) continue;
+            const nextLegs = cur.legs.concat([Object.assign({ legIndex: cur.legs.length + 1 }, e)]);
+            if (e.toRegion === dest) {
+                const sig = nextLegs.map(l => `${l.driverUid}:${l.fromRegion}->${l.toRegion}`).join('|');
+                if (!seenSig.has(sig)) {
+                    seenSig.add(sig);
+                    const totalFare = nextLegs.reduce((a, l) => a + (Number(l.legFare) || 0), 0);
+                    const avgRating = +(nextLegs.reduce((a, l) => a + (Number(l.rating) || 4), 0) / nextLegs.length).toFixed(2);
+                    const hasAllDist = nextLegs.every(l => l.distanceKm !== null);
+                    plans.push({
+                        hops: nextLegs.length,
+                        multiCarrier: nextLegs.length > 1,
+                        totalFare,
+                        totalDistanceKm: hasAllDist ? +(nextLegs.reduce((a, l) => a + l.distanceKm, 0).toFixed(1)) : null,
+                        avgRating,
+                        corridor: [orig].concat(nextLegs.map(l => l.toRegion)),
+                        legs: nextLegs
+                    });
+                }
+            } else if (nextLegs.length < maxHops) {
+                const vc = new Set(cur.visitedCities); vc.add(e.toRegion);
+                const ud = new Set(cur.usedDrivers); ud.add(e.driverUid);
+                queue.push({ city: e.toRegion, legs: nextLegs, visitedCities: vc, usedDrivers: ud });
+            }
+        }
+    }
+
+    plans.sort((a, b) => (a.hops - b.hops) || (a.totalFare - b.totalFare) || (b.avgRating - a.avgRating));
+    return plans.slice(0, limit);
+}
+
 module.exports = {
     OFFER_TTL_MS: OFFER_TTL_MS,
     MAX_OFFERS_PER_ROUND: MAX_OFFERS_PER_ROUND,
     OFFER: OFFER,
     TERMINAL: TERMINAL,
     norm: norm,
+    canonPlace: canonPlace,
     contains: contains,
     splitStops: splitStops,
     matchEnds: matchEnds,
@@ -440,5 +720,8 @@ module.exports = {
     rankCandidates: rankCandidates,
     transitionOffers: transitionOffers,
     roundFailed: roundFailed,
-    activeOffered: activeOffered
+    activeOffered: activeOffered,
+    allocateLargestRemainder: allocateLargestRemainder,
+    computeCarrierPayoutSplits: computeCarrierPayoutSplits,
+    stitchCorridors: stitchCorridors
 };

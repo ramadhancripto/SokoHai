@@ -36,21 +36,27 @@ const schemaOverlayStatus = { pilots: 'MISSING', refinements: 'MISSING', degrade
    kuzipakia nyuma hakubadilishi tabia yoyote leo; zikicommitwa baadaye, hupatikana
    milliseconds baada ya boot kupitia schemaOverlayStatus. */
 schemaOverlayStatus.degraded = true;
-(async () => {
-  try {
-    const m = await import('./product-schema-pilots.mjs');
-    productSchemaPilots = m.productSchemaPilots || [];
-    schemaOverlayStatus.pilots = 'LOADED';
-  } catch { /* explicit blocker: module absent from repository */ }
-  try {
-    const m = await import('./product-schema-refinements.mjs');
-    schemaRefinements = m.schemaRefinements || {};
-    schemaBatchForCategory = m.schemaBatchForCategory || {};
-    reviewedLiveLeafAliases = m.reviewedLiveLeafAliases || [];
-    schemaOverlayStatus.refinements = 'LOADED';
-  } catch { /* explicit blocker: module absent from repository */ }
-  schemaOverlayStatus.degraded = schemaOverlayStatus.pilots !== 'LOADED' || schemaOverlayStatus.refinements !== 'LOADED';
-})();
+// Avoid 2 noisy HTTP 404 console errors on every browser boot while the two
+// optional reviewed overlay modules remain absent from the repository.
+// Node scripts always probe locally; browsers probe when opted in via
+// window.SKH_LOAD_TAXONOMY_OVERLAYS = true. schemaOverlayStatus stays degraded.
+if (typeof window === 'undefined' || window.SKH_LOAD_TAXONOMY_OVERLAYS === true) {
+  (async () => {
+    try {
+      const m = await import('./product-schema-pilots.mjs');
+      productSchemaPilots = m.productSchemaPilots || [];
+      schemaOverlayStatus.pilots = 'LOADED';
+    } catch { /* explicit blocker: module absent from repository */ }
+    try {
+      const m = await import('./product-schema-refinements.mjs');
+      schemaRefinements = m.schemaRefinements || {};
+      schemaBatchForCategory = m.schemaBatchForCategory || {};
+      reviewedLiveLeafAliases = m.reviewedLiveLeafAliases || [];
+      schemaOverlayStatus.refinements = 'LOADED';
+    } catch { /* explicit blocker: module absent from repository */ }
+    schemaOverlayStatus.degraded = schemaOverlayStatus.pilots !== 'LOADED' || schemaOverlayStatus.refinements !== 'LOADED';
+  })();
+}
 export { schemaOverlayStatus };
 const norm=value=>String(value||'').trim().toLowerCase();
 // A canonical field counts as "defined" only when it carries real meaning, so an

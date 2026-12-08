@@ -1,6 +1,7 @@
 /* ==== js/app/04-orders-escrow.js ==== */
 import { skh } from './00-bootstrap.js';
 import './128-personal-recycle.js';
+import { retryProfileBootstrap, clearProfileBootstrapRetryState } from '../../shared/profile-bootstrap-retry.mjs';
 
 /* [LAUNCH-FIX 2026-11-09] Server escrow release wrapper. confirmEscrowOrder
    hutumia njia hii PEKEE — client fallback (status=completed + wallet adjusts
@@ -318,7 +319,7 @@ skh.onAuthStateChanged(skh.auth, async (user) => {
         if(sidebarName) sidebarName.innerText = user.displayName || "Mtumiaji";
         if(sidebarPic) sidebarPic.src = user.photoURL || (window.skhAvatarUrl || (() => ''))(user.displayName || ''); // [PRIVACY 2026-11-21] local initials
         
-        skh.userUnsubscribe = skh.onSnapshot(skh.doc(skh.db, "users", user.uid), (docSnap) => {
+        skh.userUnsubscribe = skh.onSnapshot(skh.doc(skh.db, "users", user.uid), async (docSnap) => {
             if(docSnap.exists()) {
                 skh.currentUserData = { docId: docSnap.id, ...docSnap.data() };
                 if(sidebarWallet) sidebarWallet.innerText = "TZS " + (skh.currentUserData.walletBalance || 0).toLocaleString();
@@ -337,10 +338,34 @@ skh.onAuthStateChanged(skh.auth, async (user) => {
                 }, 1000);
 
             } else {
-                skh.setDoc(skh.doc(skh.db, "users", user.uid), {
-                    uid: user.uid, fullName: user.displayName, email: user.email,
-                    walletBalance: 0, tokens: 0, createdAt: new Date().toISOString()
+                // Profile bootstrap with bounded retry for Firestore transaction failures
+                const uid = user.uid;
+                const bootstrapKey = `auth_${uid}`;
+                await retryProfileBootstrap(bootstrapKey, async () => {
+                  await skh.setDoc(skh.doc(skh.db, "users", uid), {
+                      uid: uid, fullName: user.displayName, email: user.email,
+                      walletBalance: 0, tokens: 0, createdAt: new Date().toISOString()
+                  });
+                }, {
+                  maxRetries: 5,
+                  initialDelay: 1000,
+                  maxDelay: 16000,
+                  shouldRetry: (err) =>
+                    err &&
+                    err.code &&
+                    (
+                      err.code.includes('transaction') ||
+                      err.code.includes('aborted') ||
+                      err.code.includes('failed-precondition') ||
+                      err.code === 'permission-denied' ||
+                      err.code === 'unavailable'
+                    ),
+                  logPrefix: '[AUTH-BOOTSTRAP]'
+                }).catch((bootstrapErr) => {
+                  console.error('[AUTH-BOOTSTRAP] profile bootstrap failed after retries', bootstrapErr);
                 });
+                // Clear retry state on success
+                clearProfileBootstrapRetryState(bootstrapKey);
             }
         });
     } else {

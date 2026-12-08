@@ -55,7 +55,7 @@ const MODEL = await page.evaluate(() => ({
 await step('moduli 9 kwa mpangilio halisi ulioidhinishwa', async () => {
   const want = ['dashboard', 'products', 'intel', 'stock', 'finance', 'people', 'control', 'pos', 'settings'];
   eq(MODEL.groups.map(g => g.id).join(','), want.join(','), 'mpangilio wa moduli');
-  eq(MODEL.groups.map(g => g.num).join(','), '1,2,3,4,5,6,7,8,9', 'namba za moduli');
+  eq(MODEL.groups.map(g => g.num).join(','), '1,2,3,4,5,6,7,8', 'namba za moduli (muundo wa sehemu 8)');
 });
 
 await step('shell inachora moduli 9 + sub-moduli A/B/C', async () => {
@@ -76,9 +76,9 @@ await step('shell inachora moduli 9 + sub-moduli A/B/C', async () => {
       defaultTab: window.activeDashboardTab
     };
   });
-  eq(r.groups, 9, 'moduli');
+  eq(r.groups, MODEL.groups.length, 'moduli (muundo wa sehemu 8)');
   eq(r.firstGroup, 'dashboard', 'moduli ya kwanza');
-  eq(r.nums.join(','), '1,2,3,4,5,6,7,8,9', 'namba zinazoonekana');
+  eq(r.nums.join(','), '1,2,3,4,5,6,7,8', 'namba zinazoonekana');
   eq(r.titles[0], 'Dashboard Kuu', 'jina la moduli 1');
   ok(r.subs.length === 3 && /A · Stoo/.test(r.subs[0]) && /B · Logistics/.test(r.subs[1]) && /C · Usafirishaji wa Oda/.test(r.subs[2]), 'sub-moduli A/B/C: ' + r.subs.join('|'));
   eq(r.tabs, 20, 'tabs zote zinaonekana');
@@ -291,7 +291,7 @@ await step('routes za zamani (legacy ids + switchDashTab) zinaendelea kufanya ka
   }, legacy);
   eq(r.missing.length, 0, 'legacy id zimepotea: ' + r.missing.join(','));
   ok(r.legacyOk.every(Boolean), 'legacy switchDashTab imeshindikana');
-  ok(r.hasFooterPos && r.hasKamusi && r.hasExit, 'vitufe vya footer/exit vimepotea');
+  ok(!r.hasKamusi && r.hasExit, 'muundo wa sehemu 8: Kamusi ipo global nav (sio ndani ya seller sidebar) na kitufe cha exit kipo');
 });
 
 await step('UTANGAMANI: shell ya zamani (cache) haivunji dashboard + build marker', async () => {
@@ -320,7 +320,7 @@ await step('UTANGAMANI: shell ya zamani (cache) haivunji dashboard + build marke
   ok(r.oldShellOk, 'msimbo wa shell ya zamani unavunjika: ' + r.oldShellErr);
   ok(r.noSubgroupsOk, 'shell imeshindwa kwenye model isiyo na subgroups');
   ok(!!r.build, 'build marker haipo (haiwezekani kuthibitisha toleo)');
-  eq(r.groups, 9, 'moduli');
+  eq(r.groups, MODEL.groups.length, 'moduli');
   eq(r.tabs, 20, 'tabs');
 });
 

@@ -77,17 +77,22 @@ function pesapalLiveGuard(baseUrl) {
     return { host, live };
 }
 
-// Token ya PesaPal inaishi ~dakika 5 — tunacache mpaka inakaribia kuisha
-let _ppToken = { value: '', expiresAt: 0 };
+// Token ya PesaPal inaishi ~dakika 5 — tunacache kwa alama ya baseUrl+key mpaka inakaribia kuisha
+let _ppToken = { value: '', expiresAt: 0, key: '' };
 
-async function pesapalToken() {
+function ppTokenCacheKey(c) {
+    return crypto.createHash('sha256').update(String(c.baseUrl || '') + '|' + String(c.consumerKey || '')).digest('hex').slice(0, 12);
+}
+
+async function pesapalToken(forceRefresh) {
     const c = ppConfig();
     if (!c.consumerKey || !c.consumerSecret) {
         throw new HttpsError('failed-precondition', 'PAYMENTS_NOT_CONFIGURED: PESAPAL_CONSUMER_KEY / PESAPAL_CONSUMER_SECRET hazijasanidiwa (angalia functions/.env).'); // [SRV-06]
     }
     pesapalLiveGuard(c.baseUrl);
+    const cacheKey = ppTokenCacheKey(c);
     const now = Date.now();
-    if (_ppToken.value && _ppToken.expiresAt > now + 30000) return _ppToken.value;
+    if (!forceRefresh && _ppToken.value && _ppToken.key === cacheKey && _ppToken.expiresAt > now + 30000) return _ppToken.value;
 
     const started = Date.now();
     let res;
@@ -116,6 +121,7 @@ async function pesapalToken() {
     const expiresIn = Number.isFinite(expiryTs) ? (expiryTs - now) : Number(data.expiresIn || 300000);
     _ppToken = {
         value: token,
+        key: cacheKey,
         expiresAt: now + (Number.isFinite(expiresIn) && expiresIn > 0 ? expiresIn : 300000)
     };
     return token;
@@ -131,6 +137,10 @@ async function ppFetchJson(url, opts = {}) {
     let res;
     try { res = await fetchWithTimeout(url, { method, headers, body: body ? JSON.stringify(body) : undefined }, PP_TIMEOUT_MS); } // [SRV-06] 15 s deadline
     catch (e) { throw ppError(opts.stage || 'request', e, null, started); }
+    // Invalidate cached bearer token on 401 so rotated/expired tokens never stall warm instances
+    if (res.status === 401 && token && _ppToken.value === token) {
+        _ppToken = { value: '', expiresAt: 0, key: '' };
+    }
     const text = await res.text();
     let json = null;
     try { json = JSON.parse(text); } catch (e) { json = { _raw: text }; }
@@ -248,8 +258,12 @@ async function ppVerifyTransaction(trackingId) {
     let d = {};
     try {
         const c = ppConfig();
-        const token = await pesapalToken();
-        const r = await ppFetchJson(c.baseUrl + '/api/Transactions/GetTransactionStatus?orderTrackingId=' + encodeURIComponent(id), { method: 'GET', token, stage: 'GetTransactionStatus' });
+        let token = await pesapalToken();
+        let r = await ppFetchJson(c.baseUrl + '/api/Transactions/GetTransactionStatus?orderTrackingId=' + encodeURIComponent(id), { method: 'GET', token, stage: 'GetTransactionStatus' });
+        if (r.status === 401) {
+            token = await pesapalToken(true);
+            r = await ppFetchJson(c.baseUrl + '/api/Transactions/GetTransactionStatus?orderTrackingId=' + encodeURIComponent(id), { method: 'GET', token, stage: 'GetTransactionStatus' });
+        }
         d = r.json || {};
     } catch (e) {
         return { paid: false, reason: 'pesapal_unavailable', message: (e && e.message) || '' };
@@ -1121,6 +1135,10 @@ exports.withdrawalResolve = onCall({ region: REGION }, async (req) => {
         if (!rs.exists) throw new HttpsError('not-found', 'Ombi halikupatikana.');
         const rd = rs.data() || {};
         if (rd.status !== 'pending') { outcome = { already: true, status: rd.status }; return; }
+        // [PART 10 HARDENING] Separation of duties: an admin cannot mark their own withdrawal as paid.
+        if (decision === 'paid' && rd.userId === auth.uid) {
+            throw new HttpsError('failed-precondition', 'Admin hawezi kuidhinisha ombi lake mwenyewe la kutoa pesa.');
+        }
         const amt = moneyOf(rd.amount);
         if (!(amt > 0)) throw new HttpsError('failed-precondition', 'Ombi halina kiasi sahihi.');
         const nowIso = new Date().toISOString();
@@ -1150,13 +1168,14 @@ exports.withdrawalResolve = onCall({ region: REGION }, async (req) => {
                 t.update(db.doc('users/' + rd.userId), { walletBalance: FieldValue.increment(amt) });
             }
         }
+        const finalRef = externalRef || rd.firstExternalRef || '';
         t.update(reqRef, Object.assign({ status: decision, resolvedAt: nowIso, resolvedBy: auth.uid, resolutionNote: note, awaitingSecondApproval: false },
-            externalRef ? { externalRef } : {}));
+            finalRef ? { externalRef: finalRef } : {}));
         t.set(db.collection('admin_audit_log').doc(), {
             action: decision === 'paid' ? 'WITHDRAWAL_PAID' : 'WITHDRAWAL_REJECTED',
             actorUid: auth.uid, actorEmail: (auth.token && auth.token.email) || null, actorRole: 'admin',
             target: { kind: 'withdrawal_request', requestId },
-            details: { amount: amt, userId: rd.userId, note }, createdAt: nowIso
+            details: { amount: amt, userId: rd.userId, note, externalRef: finalRef || null, firstApprovedBy: rd.firstApprovedBy || null }, createdAt: nowIso
         });
         outcome = { already: false, status: decision };
     });
@@ -1270,10 +1289,17 @@ async function releaseOrderEscrow(orderId, ctx) {
     // wa kukubali (deliveryAccept/deliveryOfferAccept) PEKEE — hakuna fallback kwa
     // fare/price (client-editable) wala 15%. Kwa oda ya bidhaa, makabidhiano ya
     // mwanzo lazima yamethibitishwa na MUUZAJI HALISI (sellerConfirmedBy).
-    let carrierShare = 0, driverId = null, rideDocId = null;
+    let carrierShare = 0, driverId = null, rideDocId = null, rideData = null;
     if (ctx.carrier && ctx.carrier.driverUid) {
         driverId = String(ctx.carrier.driverUid);
         rideDocId = ctx.carrier.rideId || null;
+        rideData = ctx.carrier.rideData || null;
+        if (!rideData && rideDocId && String(rideDocId).indexOf('/') === -1) {
+            try {
+                const rs0 = await db.doc('ride_requests/' + rideDocId).get();
+                if (rs0.exists) rideData = rs0.data() || null;
+            } catch (e) { logBestEffort('index:1281', e); }
+        }
         const want = Number(ctx.carrier.amount) > 0 ? Number(ctx.carrier.amount) : 0;
         carrierShare = Math.min(Math.max(0, want), maxCarrier);
     } else if (!ctx.noCarrier) {
@@ -1296,22 +1322,52 @@ async function releaseOrderEscrow(orderId, ctx) {
             if (match) {
                 const rd = match.data();
                 rideDocId = match.id;
+                rideData = rd;
                 driverId = rd.driverId;
                 carrierShare = Math.min(Math.max(0, Number(rd.agreedFare || 0)), maxCarrier);
             }
         } catch (e) { logBestEffort('index:1302', e); /* carrier ni hiari */ }
     }
-    if (driverId && driverId === buyerId) { driverId = null; carrierShare = 0; } // mnunuzi hajilipi mwenyewe
-    if (driverId && driverId === sellerId) { driverId = null; carrierShare = 0; } // [PHASE 2 P1] muuzaji hapati "nauli" juu ya mauzo
-    if (!driverId) carrierShare = 0;
+    if (driverId && driverId === buyerId) { driverId = null; } // mnunuzi hajilipi mwenyewe
+    if (driverId && driverId === sellerId) { driverId = null; } // [PHASE 2 P1] muuzaji hapati "nauli" juu ya mauzo
+
+    // [PART 9 MULTI-LEG PAYOUT SPLIT] Gawa carrierShare kwa wasafirishaji wote waliokamilisha
+    // vipande (custodyLegs + final driverId) kwa usahihi wa shilingi (largest-remainder),
+    // bila kupoteza uoanifu wa safari ya dereva mmoja (order_${orderId}_carrier).
+    const routingLogic = require('./routing-logic');
+    const rawSplit = carrierShare > 0
+        ? routingLogic.computeCarrierPayoutSplits(rideData || (driverId ? { driverId } : {}), carrierShare, buyerId, sellerId)
+        : { payouts: [], total: 0, shareMode: 'none', legCount: 0 };
+    let resolvedCarrierPayouts = [];
+    let carrierShareMode = rawSplit.shareMode || 'none';
+    if (rawSplit.payouts.length > 0) {
+        const lookedUp = await Promise.all(rawSplit.payouts.map(async (p) => {
+            const ddoc = await userDocFor(p.uid);
+            return ddoc ? Object.assign({}, p, { userDocId: ddoc.id }) : null;
+        }));
+        const existing = lookedUp.filter(Boolean);
+        if (existing.length === rawSplit.payouts.length) {
+            resolvedCarrierPayouts = existing;
+        } else if (existing.length > 0) {
+            // Re-allocate across existing carrier docs to guarantee zero shilling loss
+            const realloc = routingLogic.allocateLargestRemainder(carrierShare, existing.map(p => p.weight || p.amount || 1));
+            resolvedCarrierPayouts = existing.map((p, idx) => Object.assign({}, p, { amount: realloc[idx] }));
+        }
+    }
+    if (resolvedCarrierPayouts.length === 0) {
+        driverId = null;
+        carrierShare = 0;
+        carrierShareMode = 'none';
+    } else if (!driverId) {
+        driverId = resolvedCarrierPayouts[resolvedCarrierPayouts.length - 1].uid;
+    }
     const sellerEarned = Math.max(0, totalAmount - platformFee - carrierShare);
 
     // tafuta docs za wahusika
     let sellerDocId = null, sellerAgentCode = null;
     const sdoc = await userDocFor(sellerId);
     if (sdoc) { sellerDocId = sdoc.id; sellerAgentCode = sdoc.data.agentCode || null; }
-    let driverDocId = null;
-    if (driverId) { const ddoc = await userDocFor(driverId); if (ddoc) driverDocId = ddoc.id; }
+    let driverDocId = resolvedCarrierPayouts.length === 1 ? resolvedCarrierPayouts[0].userDocId : null;
     let agentDocId = null, agentUid = null, agentShare = 0, adminShare = platformFee;
     if (sellerAgentCode) {
         const aq = await db.collection('users').where('myAgentCode', '==', sellerAgentCode).limit(1).get();
@@ -1364,13 +1420,28 @@ async function releaseOrderEscrow(orderId, ctx) {
             orderId, type: 'escrow_release_marker', callerUid, trigger: ctx.trigger || 'buyer',
             holdId: ev.holdId, amount: totalAmount, createdAt: now
         });
+        const payoutSummary = resolvedCarrierPayouts.map(p => ({
+            uid: p.uid, userDocId: p.userDocId, amount: p.amount,
+            legs: p.legs, shareMode: carrierShareMode
+        }));
         const orderPatch = {
             status: 'completed', commission: platformFee,
             carrierEarned: carrierShare, sellerEarned, completedAt: now
         };
+        if (payoutSummary.length > 0) {
+            orderPatch.carrierPayouts = payoutSummary;
+            orderPatch.carrierShareMode = carrierShareMode;
+        }
         if (ctx.trigger === 'auto_release') { orderPatch.autoReleased = true; orderPatch.autoReleasedAt = now; }
         t.update(orderRef, orderPatch);
-        if (rideDocId && !ctx.carrier) t.update(db.doc('ride_requests/' + rideDocId), { status: 'completed' });
+        if (rideDocId && !ctx.carrier) {
+            const ridePatch = { status: 'completed' };
+            if (payoutSummary.length > 0) {
+                ridePatch.carrierPayouts = payoutSummary;
+                ridePatch.carrierShareMode = carrierShareMode;
+            }
+            t.update(db.doc('ride_requests/' + rideDocId), ridePatch);
+        }
         if (linkSnap && linkSnap.exists) t.update(linkRef, { status: 'completed', completedAt: now });
 
         if (sellerDocId && sellerEarned > 0) {
@@ -1380,12 +1451,27 @@ async function releaseOrderEscrow(orderId, ctx) {
             });
             t.update(db.doc('users/' + sellerDocId), { walletBalance: FieldValue.increment(sellerEarned) });
         }
-        if (driverDocId && carrierShare > 0) {
+        if (resolvedCarrierPayouts.length === 1 && driverDocId && carrierShare > 0) {
             t.set(db.doc('wallet_ledger/' + carrierKey), {
                 userId: driverDocId, callerUid, amountTSh: carrierShare,
                 type: 'escrow_release', note: 'Escrow release — carrier', rideId: rideDocId || null, createdAt: now
             });
             t.update(db.doc('users/' + driverDocId), { walletBalance: FieldValue.increment(carrierShare) });
+        } else if (resolvedCarrierPayouts.length > 1 && carrierShare > 0) {
+            for (let ci = 0; ci < resolvedCarrierPayouts.length; ci++) {
+                const cp = resolvedCarrierPayouts[ci];
+                if (!cp.userDocId || cp.amount <= 0) continue;
+                const safeDoc = String(cp.userDocId).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64);
+                const legKey = 'order_' + orderId + '_carrier_leg_' + (ci + 1) + '_' + safeDoc;
+                t.set(db.doc('wallet_ledger/' + legKey), {
+                    userId: cp.userDocId, callerUid, amountTSh: cp.amount,
+                    type: 'escrow_release', orderId, rideId: rideDocId || null,
+                    legIndices: cp.legs, shareMode: carrierShareMode,
+                    note: 'Escrow release — carrier multi-leg (' + cp.legs.join(',') + ')',
+                    createdAt: now
+                });
+                t.update(db.doc('users/' + cp.userDocId), { walletBalance: FieldValue.increment(cp.amount) });
+            }
         }
         if (agentDocId && agentShare > 0) {
             t.set(db.doc('wallet_ledger/' + agentKey), {
@@ -1405,9 +1491,20 @@ async function releaseOrderEscrow(orderId, ctx) {
         const fresh = (await orderRef.get()).data() || {};
         return {
             ok: true, already: true, orderId,
-            split: { sellerEarned: Number(fresh.sellerEarned || 0), carrierShare: Number(fresh.carrierEarned || 0), platformFee: Number(fresh.commission || 0) }
+            split: {
+                sellerEarned: Number(fresh.sellerEarned || 0),
+                carrierShare: Number(fresh.carrierEarned || 0),
+                platformFee: Number(fresh.commission || 0),
+                carrierShareMode: fresh.carrierShareMode || (Number(fresh.carrierEarned || 0) > 0 ? 'single' : 'none'),
+                carrierPayouts: Array.isArray(fresh.carrierPayouts) ? fresh.carrierPayouts : []
+            }
         };
     }
+
+    const finalPayoutList = resolvedCarrierPayouts.map(p => ({
+        uid: p.uid, userDocId: p.userDocId, amount: p.amount,
+        legs: p.legs, shareMode: carrierShareMode
+    }));
 
     // taarifa (baada ya transaction — si muhimu kuwa atomic)
     try {
@@ -1418,12 +1515,21 @@ async function releaseOrderEscrow(orderId, ctx) {
                 createdAt: now, read: false
             });
         }
-        if (driverId && carrierShare > 0) {
+        if (finalPayoutList.length === 1 && finalPayoutList[0].amount > 0) {
             await db.collection('notifications').add({
-                userId: driverId, title: ' SokoPay: Malipo ya Usafiri Yamepokelewa!',
-                body: 'Mteja amethibitisha kupokea mzigo. TSh ' + carrierShare.toLocaleString() + ' imeingizwa kwenye wallet yako.',
+                userId: finalPayoutList[0].uid, title: ' SokoPay: Malipo ya Usafiri Yamepokelewa!',
+                body: 'Mteja amethibitisha kupokea mzigo. TSh ' + finalPayoutList[0].amount.toLocaleString() + ' imeingizwa kwenye wallet yako.',
                 createdAt: now, read: false
             });
+        } else if (finalPayoutList.length > 1) {
+            for (const cp of finalPayoutList) {
+                if (!cp.uid || cp.amount <= 0) continue;
+                await db.collection('notifications').add({
+                    userId: cp.uid, title: ' SokoPay: Sehemu ya Malipo ya Usafiri (Multi-Leg)!',
+                    body: 'Mteja amethibitisha kupokea mzigo. Sehemu yako (kipande ' + cp.legs.join(',') + ') TSh ' + cp.amount.toLocaleString() + ' imeingizwa kwenye wallet yako.',
+                    createdAt: now, read: false
+                });
+            }
         }
         if (agentUid && agentShare > 0) {
             await db.collection('notifications').add({
@@ -1436,7 +1542,7 @@ async function releaseOrderEscrow(orderId, ctx) {
 
     return {
         ok: true, orderId, ledgerId: releaseKey, applied,
-        split: { sellerEarned, carrierShare, platformFee }
+        split: { sellerEarned, carrierShare, platformFee, carrierShareMode, carrierPayouts: finalPayoutList }
     };
 }
 
@@ -1994,7 +2100,8 @@ exports.pesapalTransactionStatus = onCall({ region: REGION }, async (req) => {
         try { settled = (await settlePesaPalPayment(tx, 'status_check')).settled; }
         catch (e) { console.warn('[pesapalTransactionStatus] settle:', e && e.message); }
     }
-    return { ok: true, raw: data, paid: isPesaPalPaid(data), settled };
+    const currencyMismatch = isPesaPalPaid(data) && !!tx.currency && tx.currency !== 'TZS';
+    return { ok: true, raw: data, paid: tx.paid, currencyMismatch, settled };
 });
 
 /* ============================================================
@@ -2072,32 +2179,56 @@ async function postOrderPaymentProtectedEvent(db, orderId, od, refKey, now) {
 exports.pesapalIpn = onRequest({ region: REGION }, async (req, res) => {
     res.set('Access-Control-Allow-Origin', '*');
     if (req.method === 'OPTIONS') { res.set('Access-Control-Allow-Headers', 'Content-Type'); return res.status(204).send(''); }
+    if (req.method !== 'GET' && req.method !== 'POST') {
+        res.set('Allow', 'GET, POST, OPTIONS');
+        return res.status(405).type('application/json').send(JSON.stringify({ error: 'method_not_allowed', status: 405 }));
+    }
 
     const q = req.query || {};
-    const orderTrackingId = String(q.OrderTrackingId || q.orderTrackingId || q.order_tracking_id || '');
-    const merchantReference = String(q.OrderMerchantReference || q.orderMerchantReference || '');
-    const notificationType = String(q.OrderNotificationType || q.orderNotificationType || '');
+    const b = (req.body && typeof req.body === 'object') ? req.body : {};
+    const cleanRef = (v) => String(v || '').replace(/[\r\n\t\x00-\x1f]/g, '').trim().slice(0, 128);
+    const orderTrackingId = cleanRef(q.OrderTrackingId || q.orderTrackingId || q.order_tracking_id || b.OrderTrackingId || b.orderTrackingId || b.order_tracking_id || '');
+    const merchantReference = cleanRef(q.OrderMerchantReference || q.orderMerchantReference || b.OrderMerchantReference || b.orderMerchantReference || '');
+    const rawType = cleanRef(q.OrderNotificationType || q.orderNotificationType || b.OrderNotificationType || b.orderNotificationType || '').toUpperCase();
+    const notificationType = rawType && /^[A-Z0-9_-]{2,40}$/.test(rawType) ? rawType : 'IPNCHANGE';
 
     // Jibu la lazima kwa PesaPal: HTTP 200 + mwili huu
     const ackBody = {
-        orderNotificationType: notificationType || 'IPNCHANGE',
+        orderNotificationType: notificationType,
         orderTrackingId,
         orderMerchantReference: merchantReference,
         status: 200
     };
 
     if (orderTrackingId || merchantReference) {
+        let verifiedPaid = false, settledCount = 0, reason = '';
         try {
             // Kamwe usiamini IPN pekee — thibitisha hali halisi kwa GetTransactionStatus
-            // [PHASE 1 SECURITY 2026-09] Uthibitisho + kiasi vinatoka PesaPal;
-            // settlePesaPalPayment hufunga oda/link kwa rejea (tracking id AU
-            // merchant_reference ya PesaPal) bila kuzidi kiasi kilicholipwa.
-            // (Awali oda iliyowekwa 'held' na kivinjari iliachwa bila
-            // uthibitisho wa server — sasa ushahidi ni escrow_holds.)
             const key = orderTrackingId || merchantReference;
             const tx = await ppVerifyTransaction(key);
-            if (tx.paid) await settlePesaPalPayment(tx, 'ipn');
-        } catch (e) { logBestEffort('pesapalIpn.settle', e); /* [SRV-10] PesaPal still gets its 200 ack; pesapalReconcileSweep retries */ }
+            verifiedPaid = !!tx.paid;
+            reason = String(tx.reason || '').slice(0, 80);
+            if (tx.paid) {
+                const sres = await settlePesaPalPayment(tx, 'ipn');
+                settledCount = Array.isArray(sres && sres.settled) ? sres.settled.length : 0;
+            }
+        } catch (e) {
+            reason = 'settle_error';
+            logBestEffort('pesapalIpn.settle', e); /* [SRV-10] PesaPal still gets its 200 ack; pesapalReconcileSweep retries */
+        }
+        // Server-only IPN audit trail (non-blocking, zero tokens/secrets/PII)
+        try {
+            await db.collection('pesapal_ipn_events').add({
+                method: req.method,
+                orderTrackingId,
+                merchantReference,
+                notificationType,
+                verifiedPaid,
+                settledCount,
+                reason: reason || (verifiedPaid ? 'verified' : 'unpaid'),
+                receivedAt: new Date().toISOString()
+            });
+        } catch (e) { logBestEffort('pesapalIpn.audit', e); }
     }
 
     return res.status(200).type('application/json').send(JSON.stringify(ackBody));
@@ -2163,35 +2294,68 @@ exports.pesapalRegisterIpn = onCall({ region: REGION }, async (req) => {
     if (!isAdmin(req)) throw new HttpsError('permission-denied', 'Admin pekee anaweza kusajili IPN.');
     const d = req.data || {};
     const c = ppConfig();
-    const url = String(d.url || c.ipnUrl || '');
+    const url = String(d.url || c.ipnUrl || '').trim();
     if (!url) throw new HttpsError('invalid-argument', 'URL ya IPN inahitajika.');
+    try {
+        const parsed = new URL(url);
+        if (parsed.protocol !== 'https:') throw new Error('https');
+    } catch (e) {
+        throw new HttpsError('invalid-argument', 'URL ya IPN lazima iwe https:// halali.');
+    }
+
+    const methodType = String(d.notificationType || d.ipn_notification_type || 'GET').trim().toUpperCase();
+    if (methodType !== 'GET' && methodType !== 'POST') {
+        throw new HttpsError('invalid-argument', 'notificationType lazima iwe GET au POST.');
+    }
 
     const token = await pesapalToken().catch(e => { throw ppError('RequestToken', e); }); // [SRV-06] typed
     let raw = null;
     try {
         const r = await ppFetchJson(c.baseUrl + '/api/URLSetup/RegisterIPN', {
-            method: 'POST', token, body: { url, ipn_notification_type: 'GET' }, stage: 'RegisterIPN'
+            method: 'POST', token, body: { url, ipn_notification_type: methodType }, stage: 'RegisterIPN'
         });
         raw = r.json;
     } catch (e) {
         throw ppError('RegisterIPN', e); // [SRV-06] typed (was internal)
     }
-    return { ok: true, raw };
+    const ipnId = String((raw && (raw.ipn_id || raw.ipnId)) || '').trim();
+    if (ipnId) {
+        await db.doc('system_jobs/pesapalIpnConfig').set({
+            url, ipnId, notificationType: methodType,
+            baseHost: new URL(c.baseUrl).hostname,
+            registeredBy: req.auth.uid,
+            registeredAt: new Date().toISOString()
+        }, { merge: true }).catch(() => {});
+    }
+    return { ok: true, ipnId: ipnId || null, notificationType: methodType, raw };
 });
 
 /* ============================================================
  * 8) platformStatsRefresh / platformStatsHourly
  * ========================================================== */
 async function recomputePlatformStats() {
-    const snap = await db.collection('adminRevenue').get();
-    let totalRevenue = 0;
-    snap.forEach(d => { totalRevenue += Number(d.data().amount || 0); });
+    // [PART 16 SCALABILITY] Cursor-paginated summation (500 docs/page) prevents OOM at scale
+    const FieldPath = admin.firestore.FieldPath;
+    const PAGE = 500;
+    let totalRevenue = 0, eventCount = 0, lastDoc = null;
+    while (true) {
+        let q = db.collection('adminRevenue').orderBy(FieldPath.documentId()).limit(PAGE);
+        if (lastDoc) q = q.startAfter(lastDoc);
+        const snap = await q.get();
+        if (snap.empty) break;
+        snap.forEach(d => {
+            totalRevenue += Number((d.data() || {}).amount || 0);
+            eventCount++;
+        });
+        if (snap.size < PAGE) break;
+        lastDoc = snap.docs[snap.docs.length - 1];
+    }
     await db.doc('platform_stats/current').set({
         totalRevenue,
-        eventCount: snap.size,
+        eventCount,
         generatedAt: new Date().toISOString()
     });
-    return { totalRevenue, eventCount: snap.size };
+    return { totalRevenue, eventCount };
 }
 
 exports.platformStatsRefresh = onCall({ region: REGION }, async (req) => {
@@ -2753,7 +2917,7 @@ function custodyExpired(rd) {
 
 function custodyEvent(deliveryId, event, auth, extra) {
     return db.collection('delivery_events').add(Object.assign({
-        deliveryId, event,
+        deliveryId, rideId: deliveryId, event,
         actorId: auth.uid,
         timestamp: new Date().toISOString()
     }, extra || {}));
@@ -3252,15 +3416,21 @@ exports.deliveryGenerateToken = onCall({ region: REGION }, async (req) => {
                 if (r.nextTransporterId !== nextId || r.handoverTokenStatus !== 'pending' || !Number.isFinite(expiry) || expiry <= Date.now() || !old || !['issued','pending'].includes(old.status) || !(old.participants || []).includes(custodian) || !(old.participants || []).includes(nextId) || !custodyTokenOk(r, 'handover', old.token)) throw new HttpsError('failed-precondition', 'Handover iliyopo si hai au ni ya msafirishaji mwingine.');
                 out = { ok: true, already: true, token: old.token, kind, status: r.status, handoverId: r.activeHandoverId || null }; return;
             }
-            if (!['picked_up','in_transit'].includes(r.status)) throw new HttpsError('failed-precondition', 'Handover inaweza kuanza tu baada ya mzigo kuchukuliwa.');
+            const faultRecoverable = r.status === 'reassignment_required' && r.recoveryStatus === 'custody_preserved';
+            if (!['picked_up','in_transit'].includes(r.status) && !faultRecoverable) throw new HttpsError('failed-precondition', 'Handover inaweza kuanza tu baada ya mzigo kuchukuliwa.');
             const tr = custodyToken('TR-');
             const nextName = String(nextUser.displayName || nextUser.fullName || nextUser.name || nextId).slice(0,80);
             fromName = r.currentCustodianName || r.driverName || 'Transporter A';
             const legNumber = (Array.isArray(r.custodyLegs) ? r.custodyLegs.length : 0) + 1;
             const legId = 'leg_' + legNumber;
             const exp = new Date(Date.now() + 72 * 3600 * 1000).toISOString();
+            const legFareCap = Number(r.agreedFare) > 0 ? Number(r.agreedFare) : 1e9;
+            const legFareRaw = Number(data.legFare);
+            const legDistRaw = Number(data.distanceKm);
             const leg = { leg: legNumber, fromId: custodian, from: fromName, toId: nextId, to: nextName, status: 'pending', location: String(data.location || '').slice(0,200) };
-            t.set(handoverRef, { deliveryId: rideId, rideId, shipmentId: r.shipmentId || (r.cargoManifest && r.cargoManifest.shipmentId) || null, deliveryLegId: legId, fromTransporterId: custodian, fromTransporterName: fromName, toTransporterId: nextId, toTransporterName: nextName, handoverLocation: leg.location, initiatedAt: now, completedAt: null, verificationMethod: 'token', pickupTokenReference: custodyMaskToken(tr), fromPartyConfirmed: false, toPartyConfirmed: false, status: 'pending', parcelCondition: null, evidence: '' });
+            if (Number.isFinite(legFareRaw) && legFareRaw > 0 && legFareRaw <= legFareCap) leg.legFare = Math.round(legFareRaw);
+            if (Number.isFinite(legDistRaw) && legDistRaw > 0 && legDistRaw <= 20000) leg.distanceKm = Math.round(legDistRaw * 10) / 10;
+            t.set(handoverRef, { deliveryId: rideId, rideId, shipmentId: r.shipmentId || (r.cargoManifest && r.cargoManifest.shipmentId) || null, deliveryLegId: legId, fromTransporterId: custodian, fromTransporterName: fromName, toTransporterId: nextId, toTransporterName: nextName, handoverLocation: leg.location, legFare: leg.legFare || null, distanceKm: leg.distanceKm || null, initiatedAt: now, completedAt: null, verificationMethod: 'token', pickupTokenReference: custodyMaskToken(tr), fromPartyConfirmed: false, toPartyConfirmed: false, status: 'pending', parcelCondition: null, evidence: '' });
             t.set(tokenRef, { tokenId: rideId + '_handover', rideId, shipmentId: r.shipmentId || (r.cargoManifest && r.cargoManifest.shipmentId) || null, kind: 'handover', tokenType: 'TRANSFER_TOKEN', stage: 'handover', legId, handoverId: handoverRef.id, token: tr, participants: [custodian,nextId], createdAt: now, expiresAt: exp, status: 'pending' });
             t.update(ref, { handoverTokenHash: custodyHash(tr), handoverTokenRef: custodyMaskToken(tr), handoverTokenStatus: 'pending', handoverTokenCreatedAt: now, handoverTokenExpiresAt: exp, status: 'awaiting_handover', custodyStage: 'handover', nextTransporterId: nextId, nextTransporterName: nextName, handoverFromConfirmed: false, activeHandoverId: handoverRef.id, custodyLegs: FieldValue.arrayUnion(leg) });
             changed = true; out = { ok: true, token: tr, kind, status: 'awaiting_handover', handoverId: handoverRef.id };
@@ -3359,7 +3529,9 @@ exports.deliveryConfirmCustody = onCall({ region: REGION }, async (req) => {
                     const legs = Array.isArray(r.custodyLegs) ? r.custodyLegs.slice() : [];
                     if (legs.length && legs[legs.length-1].status === 'pending') legs[legs.length-1] = Object.assign({}, legs[legs.length-1], { status: 'completed', completedAt: now, parcelCondition, evidence: parcelConditionNote });
                     status = 'in_transit'; peer = sender;
-                    t.update(ref, { status, handoverTokenStatus: 'used', currentCustodian: auth.uid, currentCustodianName: r.nextTransporterName || 'Dereva', driverId: auth.uid, driverName: r.nextTransporterName || 'Dereva', nextTransporterId: null, nextTransporterName: null, custodyStage: 'transit', custodyLegs: legs });
+                    const hPatch = { status, handoverTokenStatus: 'used', currentCustodian: auth.uid, currentCustodianName: r.nextTransporterName || 'Dereva', driverId: auth.uid, driverName: r.nextTransporterName || 'Dereva', nextTransporterId: null, nextTransporterName: null, custodyStage: 'transit', custodyLegs: legs };
+                    if (r.recoveryStatus === 'custody_preserved') { hPatch.recoveryStatus = 'recovered'; hPatch.recoveredAt = now; }
+                    t.update(ref, hPatch);
                     t.update(tokenRef, { status: 'used', consumedAt: now });
                     t.update(hRef, { toPartyConfirmed: true, completedAt: now, status: 'completed', parcelCondition, evidence: parcelConditionNote });
                 }
@@ -3625,9 +3797,9 @@ exports.deliveryCancel = onCall({ region: REGION }, async (req) => {
     const auth = requireAuth(req), rideId = String((req.data || {}).rideId || '').trim();
     if (!rideId || rideId.includes('/')) throw new HttpsError('invalid-argument', 'rideId si sahihi.');
     const ref = db.doc('ride_requests/' + rideId), now = new Date().toISOString();
-    let previousDriver = null, already = false;
+    let previousDriver = null, quotedUids = [], already = false;
     await db.runTransaction(async (t) => {
-        already = false;
+        already = false; quotedUids = [];
         const rs = await t.get(ref);
         if (!rs.exists) throw new HttpsError('not-found', 'Safari haipatikani.');
         const rd = rs.data() || {};
@@ -3647,13 +3819,20 @@ exports.deliveryCancel = onCall({ region: REGION }, async (req) => {
                 if (tokens[i].exists) t.update(tokenRefs[i], { status: 'revoked', revokedAt: now });
             }
         });
-        offers.forEach(d => { if (['offered','waiting'].includes((d.data() || {}).status)) t.update(d.ref, { status: 'cancelled', cancelledAt: now, cancelReason: 'ride_cancelled' }); });
+        offers.forEach(d => {
+            const od = d.data() || {};
+            if (['offered','waiting','invited','quoted'].includes(od.status)) {
+                t.update(d.ref, { status: 'cancelled', cancelledAt: now, cancelReason: 'ride_cancelled', updatedAt: now });
+                if (od.status === 'quoted' && od.agentId && od.agentId !== rd.driverId) quotedUids.push(od.agentId);
+            }
+        });
         previousDriver = rd.driverId || null;
         t.update(ref, patch);
     });
     if (!already) await Promise.allSettled([
         custodyEvent(rideId, 'RIDE_CANCELLED', auth, { actorRole: 'customer' }),
-        custodyNotify(previousDriver, 'Ombi la usafiri limeghairiwa', 'Mteja ameghairi ombi kabla ya makabidhiano.')
+        custodyNotify(previousDriver, 'Ombi la usafiri limeghairiwa', 'Mteja ameghairi ombi kabla ya makabidhiano.'),
+        ...[...new Set(quotedUids)].map(uid => custodyNotify(uid, 'Ombi la usafiri limeghairiwa', 'Mteja ameghairi ombi uliloliwasilishia ofa.'))
     ]);
     return { ok: true, already, status: 'cancelled' };
 });
@@ -3930,7 +4109,7 @@ exports.deliveryComplete = onCall({ region: REGION }, async (req) => {
                 releaseInfo = await releaseOrderEscrow(orderId, {
                     callerUid: auth.uid,
                     trigger: 'delivery_complete',
-                    carrier: carrierOk ? { rideId, driverUid: rd.driverId, amount: finalPayout } : null,
+                    carrier: carrierOk ? { rideId, driverUid: rd.driverId, amount: finalPayout, rideData: rd } : null,
                     noCarrier: true
                 });
                 if (releaseInfo && releaseInfo.ok) {
@@ -3946,9 +4125,28 @@ exports.deliveryComplete = onCall({ region: REGION }, async (req) => {
     } else if (data.skipPayout === true) {
         payoutStatus = 'skipped';
     }
-    try { await ref.update({ finalPayout: paidToDriver, payoutStatus: payoutStatus }); } catch (e) { logBestEffort('index:3948', e); /* hiari */ }
+    const carrierPayouts = (releaseInfo && releaseInfo.split && Array.isArray(releaseInfo.split.carrierPayouts))
+        ? releaseInfo.split.carrierPayouts : [];
+    const carrierShareMode = (releaseInfo && releaseInfo.split && releaseInfo.split.carrierShareMode)
+        ? releaseInfo.split.carrierShareMode : (paidToDriver > 0 ? 'single' : 'none');
+    const rideDonePatch = { finalPayout: paidToDriver, payoutStatus: payoutStatus };
+    if (carrierPayouts.length > 0) {
+        rideDonePatch.carrierPayouts = carrierPayouts;
+        rideDonePatch.carrierShareMode = carrierShareMode;
+    }
+    try { await ref.update(rideDonePatch); } catch (e) { logBestEffort('index:3948', e); /* hiari */ }
 
-    if (rd.driverId && paidToDriver > 0 && payoutStatus === 'paid_from_escrow') {
+    if (carrierPayouts.length > 1 && payoutStatus === 'paid_from_escrow') {
+        await Promise.allSettled([
+            custodyEvent(rideId, 'CARRIER_PAYOUTS_SPLIT', auth, {
+                shareMode: carrierShareMode,
+                totalCarrierShare: paidToDriver,
+                carriers: carrierPayouts.map(p => ({ uid: p.uid, amount: p.amount, legs: p.legs }))
+            }),
+            ...carrierPayouts.map(p => custodyNotify(p.uid, 'SokoPay: Malipo ya Safari (Multi-Leg)!',
+                'Mteja amethibitisha kupokea mzigo. Sehemu yako (kipande ' + p.legs.join(',') + ') TSh ' + Number(p.amount).toLocaleString() + ' imeingizwa kwenye wallet yako.'))
+        ]);
+    } else if (rd.driverId && paidToDriver > 0 && payoutStatus === 'paid_from_escrow') {
         await custodyNotify(rd.driverId, 'SokoPay: Malipo ya Safari Yamepokelewa!',
             'Mteja amethibitisha kupokea mzigo. TSh ' + Number(paidToDriver).toLocaleString() + ' imeingizwa kwenye wallet yako.');
     } else if (rd.driverId && payoutStatus === 'unfunded') {
@@ -3959,7 +4157,7 @@ exports.deliveryComplete = onCall({ region: REGION }, async (req) => {
         await custodyNotify(rd.customerId, 'Uwasilishaji Umekamilika', 'Mzigo wako umewasilishwa na kuthibitishwa. Asante kwa kutumia SokoHai.');
     }
 
-    return { ok: true, status: 'completed', finalPayout: paidToDriver, payoutStatus: payoutStatus };
+    return { ok: true, status: 'completed', finalPayout: paidToDriver, payoutStatus: payoutStatus, carrierPayouts: carrierPayouts, carrierShareMode: carrierShareMode };
 });
 
 /* ============================================================
@@ -4078,350 +4276,13 @@ exports.chatOfferAction = onCall({ region: REGION }, async (req) => {
     };
 });
 
-/* ============================================================
- * [MAONI USHAHIDI 2026-09] Thibitisha oda/usafirishaji wa mhusika
- * kwa tangazo (bidhaa/huduma/usafiri). SERVER-ONLY kabisa —
- * browser haiwezi kubandika beji za uongo.
- *
- * Hurudi:
- *   { order: {orderId, status, stage, at} | null,
- *     delivery: {orderId, status, stage, at, via} | null }
- *
- * Vyanzo vya ukweli vilivyopo:
- *   - orders (bidhaa: productId/itemId; huduma: serviceId/itemId;
- *     usafiri: transportId/itemId) pamoja na hatua za pipeline
- *     deliveryStatus/serviceStatus/transportStatus (negotiation.js).
- *   - Mfumo wa tokeni za custody (ride_requests + handovers) huandika
- *     orders.status='completed' mlolongo wa delivery ukamilika.
- * ============================================================ */
-async function resolveCommentEvidence(uid, targetType, targetId) {
-    const out = { order: null, delivery: null };
-    if (!uid || !targetId) return out;
-    let ordersSnap;
-    try {
-        ordersSnap = await db.collection('orders').where('buyerId', '==', uid).limit(100).get();
-    } catch (e) {
-        return out; // hakuna index / makosa — usidanganye uthibitisho
-    }
-    const PRODUCT_FULFILLED = ['shipped', 'in_transit', 'delivered', 'completed'];
-    const PRODUCT_DELIVERED = ['delivered', 'completed'];
-    const matchesTarget = (od) => {
-        if (targetType === 'service') return od.serviceId === targetId || (od.itemId === targetId && (od.commerceType === 'service' || od.kind === 'service_order'));
-        if (targetType === 'transport') return od.transportId === targetId || (od.itemId === targetId && (od.commerceType === 'transport' || od.kind === 'booking'));
-        // [R16] SokoCart orders carry their products in items[] (no top-level productId)
-        return od.productId === targetId || od.itemId === targetId
-            || (Array.isArray(od.items) && od.items.some((it) => it && String(it.productId || it.id || it.itemId || '') === targetId));
-    };
-    const list = [];
-    ordersSnap.forEach((o) => { list.push({ id: o.id, d: o.data() }); });
-    list.forEach(({ id, d: od }) => { // [R16] was ({ id, od }): od was always undefined -> TypeError, no review ever got its badge
-        if (!matchesTarget(od)) return;
-        const status = String(od.status || '');
-        const stageField = targetType === 'service' ? 'serviceStatus' : (targetType === 'transport' ? 'transportStatus' : 'deliveryStatus');
-        const stage = String(od[stageField] || '');
-        const at = od.completedAt || od.deliveredAt || od.handoverAt || od.date || null;
-        let hasOrder = false, hasDelivery = false;
-        if (targetType === 'service') {
-            // Oda ya huduma imethibitishwa pindi kazi imeanza/imewasilishwa/kukamilika.
-            hasOrder = status === 'completed' ||
-                ['service_in_progress', 'service_submitted', 'revision_requested', 'completed'].indexOf(stage) !== -1;
-            // Huduma haina "delivery" ya mizigo — beji ya delivery haitumiki.
-            hasDelivery = false;
-        } else if (targetType === 'transport') {
-            // Booking imethibitishwa pindi imeshikanishwa/ianza safari.
-            hasOrder = PRODUCT_DELIVERED.indexOf(status) !== -1 ||
-                ['booking_confirmed', 'pickup', 'in_transit', 'handover', 'confirmed'].indexOf(stage) !== -1;
-            // Usafirishaji umethibitishwa na MFUMO wa delivery baada ya
-            // kukabidhi/kuthibitisha kupokelewa.
-            hasDelivery = PRODUCT_DELIVERED.indexOf(status) !== -1 ||
-                ['handover', 'confirmed'].indexOf(stage) !== -1;
-        } else {
-            // Bidhaa: oda imethibitishwa pindi imeshatayarishwa/kusafirishwa.
-            hasOrder = PRODUCT_FULFILLED.indexOf(status) !== -1 ||
-                ['prepared', 'in_transit', 'delivered', 'confirmed'].indexOf(stage) !== -1;
-            // "Delivery Imethibitishwa" inahitaji uthibitisho wa MNUNUZI wa
-            // kupokea (stage 'confirmed' au status 'completed' — mtiririko wa
-            // tokeni za custody nao huandika status hii).
-            hasDelivery = status === 'completed' || stage === 'confirmed';
-        }
-        if (hasOrder && !out.order) out.order = { orderId: od.orderId || id, status: status, stage: stage, at: at };
-        if (hasDelivery && !out.delivery) out.delivery = { orderId: od.orderId || id, status: status, stage: stage, at: at, via: 'orders' };
-    });
-    // Njia ya ziada ya bidhaa: ride_requests (tokeni za custody) zilizokamilika
-    // na ambazo zina orderId/order inayohusisha tangazo hili.
-    if (!out.delivery && targetType === 'product') {
-        try {
-            const rides = await db.collection('ride_requests')
-                .where('customerId', '==', uid)
-                .where('status', 'in', ['delivered', 'completed']).limit(50).get();
-            rides.forEach((r) => {
-                if (out.delivery) return;
-                const rd = r.data() || {};
-                const oid = rd.orderId || null;
-                if (!oid) return;
-                // Thibitisha oda hiyo inahusisha tangazo hili.
-                const linked = list.find((x) => (x.id === oid || x.d.orderId === oid) && matchesTarget(x.d));
-                if (linked) {
-                    out.delivery = { orderId: linked.d.orderId || linked.id, status: String(rd.status || ''), stage: 'confirmed', at: rd.completedAt || rd.deliveredAt || null, via: 'ride_requests', rideId: r.id };
-                    if (!out.order) out.order = { orderId: linked.d.orderId || linked.id, status: String(linked.d.status || ''), stage: '', at: linked.d.date || null };
-                }
-            });
-        } catch (e) { logBestEffort('index:4168', e); /* index kukosa — achana */ }
-    }
-    return out;
-}
-
-/* ============================================================
- * commentsEvidence — [MAONI 2026-09] mwulize server je, mhusika
- * ana oda/usafirishaji uliothibitishwa (kufungua kiambatisho cha
- * ushahidi na kuonyesha beji za kweli tu).
- * ============================================================ */
-exports.commentsEvidence = onCall({ region: REGION }, async (req) => {
-    const auth = requireAuth(req);
-    const data = req.data || {};
-    const targetType = ['product', 'service', 'transport'].indexOf(String(data.targetType || 'product')) !== -1
-        ? String(data.targetType || 'product') : 'product';
-    const targetId = String(data.targetId || '');
-    if (!targetId) throw new HttpsError('invalid-argument', 'targetId inahitajika.');
-    const ev = await resolveCommentEvidence(auth.uid, targetType, targetId);
-    return { ok: true, targetType: targetType, targetId: targetId, order: ev.order, delivery: ev.delivery, mediaAllowed: !!(ev.order || ev.delivery) };
-});
-
-/* ============================================================
- * commentsPublish — [MAONI 2026-09] chapisha maoni.
- * - Rate limit (max 5 maoni / dakika 1)
- * - verifiedPurchase/verifiedDelivery ni SERVER-ONLY (browser haiwezi kuiandika)
- * ============================================================ */
-exports.commentsPublish = onCall({ region: REGION }, async (req) => {
-    const auth = requireAuth(req);
-    const data = req.data || {};
-    const targetType = data.targetType == null ? 'product' : String(data.targetType);
-    if (!['product', 'service', 'transport'].includes(targetType)) throw new HttpsError('invalid-argument', 'Aina ya tangazo si sahihi.');
-    const validId = v => typeof v === 'string' && v.length > 0 && Buffer.byteLength(v, 'utf8') <= 1500 && !v.includes('/') && v !== '.' && v !== '..';
-    const targetId = typeof data.targetId === 'string' ? data.targetId.trim() : '';
-    const text = typeof data.text === 'string' ? data.text.trim() : '';
-    const parentId = data.parentId ? String(data.parentId) : null;
-    const requestedRoot = data.rootId ? String(data.rootId) : null;
-    const requestId = data.clientRequestId == null ? null : String(data.clientRequestId);
-    if (!validId(targetId) || (parentId && !validId(parentId)) || (requestedRoot && !validId(requestedRoot)) || (requestedRoot && !parentId) || (requestId && !/^[A-Za-z0-9_-]{16,100}$/.test(requestId))) throw new HttpsError('invalid-argument', 'Kitambulisho cha maoni si sahihi.');
-    if (data.media != null && (!Array.isArray(data.media) || data.media.length > 4 || data.media.some(x => typeof x !== 'string' || x.length > 2000))) throw new HttpsError('invalid-argument', 'Viambatisho si sahihi.');
-    const media = Array.isArray(data.media) ? data.media.filter(Boolean) : [];
-    const productRef = (data.productRef && data.productRef.id) ? {
-        id: String(data.productRef.id),
-        collection: String(data.productRef.collection || 'products'),
-        title: String(data.productRef.title || '').slice(0, 200),
-        price: data.productRef.price != null && Number.isFinite(Number(data.productRef.price)) ? Number(data.productRef.price) : null,
-        image: String(data.productRef.image || '').slice(0, 500)
-    } : null;
-    if ((!text && !media.length) || text.length > 2000 || (data.text != null && typeof data.text !== 'string')) throw new HttpsError('invalid-argument', 'Maoni lazima yawe na maandishi au picha/video (max herufi 2000).');
-    const targetRef = db.doc(({product:'products',service:'services',transport:'drivers'})[targetType] + '/' + targetId);
-    const parentRef = parentId ? db.doc('comments/' + parentId) : null;
-    const requestFingerprint = crypto.createHash('sha256').update(JSON.stringify({targetType,targetId,text,parentId,requestedRoot,media,productRef})).digest('hex');
-    const commentRef = requestId ? db.collection('comments').doc('op_' + crypto.createHash('sha256').update(auth.uid + '\0' + requestId).digest('hex')) : db.collection('comments').doc();
-    function retryResult(record) {
-        if (record.authorId !== auth.uid || record.requestFingerprint !== requestFingerprint) throw new HttpsError('already-exists', 'Kitambulisho hiki tayari kimetumika kwa ombi tofauti.');
-        return { ok: true, id: commentRef.id, already: true, verifiedPurchase: record.verifiedPurchase || null, verifiedDelivery: record.verifiedDelivery || null, authorVerified: !!record.authorVerified, authorRole: record.authorRole || 'user', parentAuthorId: record.parentAuthorId || null };
-    }
-    // A lost response can be retried without consuming another rate-limit slot.
-    if (requestId) { const old = await commentRef.get(); if (old.exists) return retryResult(old.data() || {}); }
-
-    // Rate limit ya maoni (anti-spam) — max 5 kwa dakika.
-    // [COMMENT FIX 2026-09] Soma-kuandika rahisi (sio transaction): transaction
-    // inaweza kushindwa kwa hitilafu ya `internal` (retry) watumiaji wengi
-    // wakituma kwa pamoja. Rate-limit ni best-effort — haipaswi kuzuia maoni.
-    const nowMs = Date.now();
-    const rlRef = db.doc('rateLimits/' + auth.uid);
-    try {
-        const rlSnap = await rlRef.get();
-        const d = rlSnap.exists ? rlSnap.data() : {};
-        const c = d.comments || { count: 0, windowStart: nowMs };
-        if ((nowMs - c.windowStart) < 60000 && c.count >= 5) {
-            throw new HttpsError('resource-exhausted', 'Umetuma maoni mengi sana. Subiri kidogo.');
-        }
-        const next = (nowMs - c.windowStart >= 60000) ? { count: 1, windowStart: nowMs } : { count: c.count + 1, windowStart: c.windowStart };
-        await rlRef.set(Object.assign(d, { comments: next }), { merge: true });
-    } catch (e) {
-        if (e instanceof HttpsError) throw e; // resource-exhausted → mteja aonywe
-        // Hitilafu nyingine (internal/network) isizuie uchapishaji wa maoni.
-        console.warn('[commentsPublish] rate-limit imerukwa:', e && e.message);
-    }
-
-    // Taarifa za mwandishi (role + verified) — SERVER-ONLY, browser haiwezi kuidanganya.
-    let authorRole = 'user';
-    let authorVerified = false;
-    try {
-        const u = await db.doc('users/' + auth.uid).get();
-        if (u.exists) { authorRole = u.data().role || 'user'; authorVerified = u.data().verificationStatus === 'verified' || u.data().verified === true; }
-    } catch (e) { logBestEffort('index:4254', e); /* fallback */ }
-
-    // [USHAHIDI HALISI] Thibitisha oda/delivery kutoka mifumo ya SokoHai.
-    // Hii ni SERVER-ONLY kamwe isibandikwe na browser.
-    const evidence = await resolveCommentEvidence(auth.uid, targetType, targetId);
-    const verifiedPurchase = evidence.order;
-    const verifiedDelivery = evidence.delivery;
-
-    const nowIso = new Date().toISOString();
-    let result;
-    await db.runTransaction(async t => {
-        // Read all documents before any writes. A concurrent retry sees the same comment.
-        const target = await t.get(targetRef);
-        const prior = requestId ? await t.get(commentRef) : null;
-        const parent = parentRef ? await t.get(parentRef) : null;
-        if (prior && prior.exists) { result = retryResult(prior.data() || {}); return; }
-        if (!target.exists) throw new HttpsError('not-found', 'Tangazo halipatikani.');
-        let parentAuthorId = null, rootId = null;
-        if (parentRef) {
-            if (!parent.exists) throw new HttpsError('not-found', 'Maoni unayojibu hayapatikani.');
-            const p = parent.data() || {};
-            if (p.targetId !== targetId || p.targetType !== targetType || p.deletedAt || p.moderationStatus === 'hidden' || p.moderationStatus === 'deleted') throw new HttpsError('failed-precondition', 'Maoni unayojibu hayahusiani na tangazo hili.');
-            rootId = p.rootId || parentId;
-            if (!validId(rootId) || (requestedRoot && requestedRoot !== rootId)) throw new HttpsError('failed-precondition', 'Mlolongo wa maoni si sahihi.');
-            parentAuthorId = p.authorId || null;
-        }
-        const record = {
-            targetType, targetId, authorId: auth.uid,
-            authorName: String(data.authorName || 'Mteja').slice(0, 80),
-            authorPhoto: String(data.authorPhoto || '').slice(0, 500),
-            authorRole, authorVerified, parentId, rootId, text, media, productRef,
-            likeCount: 0, replyCount: 0, verifiedPurchase, verifiedDelivery,
-            moderationStatus: 'visible', createdAt: nowIso, updatedAt: nowIso, deletedAt: null,
-            ...(requestId ? { requestFingerprint, parentAuthorId } : {})
-        };
-        t.create(commentRef, record);
-        if (parentRef) t.update(parentRef, { replyCount: FieldValue.increment(1) });
-        result = { ok: true, id: commentRef.id, verifiedPurchase, verifiedDelivery, authorVerified, authorRole, parentAuthorId };
-    });
-    return result;
-});
-
-/* ============================================================
- * commentsLike — [MAONI 2026-09] like/unlike (server-authoritative).
- * Hudumisha `likeCount` kwenye comment bila kuruhusu browser kuihariri.
- * ============================================================ */
-exports.commentsLike = onCall({ region: REGION }, async (req) => {
-    const auth = requireAuth(req);
-    const data = req.data || {};
-    const commentId = String(data.commentId || '');
-    if (!commentId) throw new HttpsError('invalid-argument', 'commentId inahitajika.');
-    // [D-06 2026-11] Toggle ya kihistoria (bila uga `liked`) inabaki ikitumika;
-    // mteja anaweza kutuma `liked` (nia halisi) ili duplicate za kwa wakati mmoja
-    // zisiongeze likeCount mara mbili — set IDEMPOTENT ndani ya transaction.
-    const intent = data.liked;
-    const hasIntent = intent === true || intent === false;
-    const cRef = db.doc('comments/' + commentId);
-    const likeId = commentId + '__' + auth.uid;
-    const likeRef = db.doc('commentLikes/' + likeId);
-    let out = null;
-    await db.runTransaction(async (t) => {
-        const snap = await t.get(cRef);
-        if (!snap.exists) throw new HttpsError('not-found', 'Maoni hayapo.');
-        const ls = await t.get(likeRef);
-        const exists = ls.exists;
-        const wantLike = hasIntent ? (intent === true) : !exists;
-        const base = Number((snap.data() || {}).likeCount || 0);
-        if (wantLike && !exists) {
-            t.set(likeRef, { commentId: commentId, userId: auth.uid, createdAt: new Date().toISOString() });
-            t.update(cRef, { likeCount: FieldValue.increment(1) });
-            out = { ok: true, liked: true, likeCount: base + 1 };
-        } else if (!wantLike && exists) {
-            t.delete(likeRef);
-            t.update(cRef, { likeCount: FieldValue.increment(-1) });
-            out = { ok: true, liked: false, likeCount: Math.max(0, base - 1) };
-        } else {
-            // Hali tayari ipo sawa: duplicate ya wakati mmoja / replay — hakuna kuandika.
-            out = { ok: true, liked: exists, likeCount: base, already: true };
-        }
-    });
-    return out;
-});
-
-/* ============================================================
- * reviewsPublish — [TATHMINI 2026-09] review (rating + text + media).
- * verifiedPurchase ni SERVER-ONLY: inatokana na oda ILIYOKAMILIKA.
- * Inaandika kwenye product.comments (compat na 29-seller-store).
- * ============================================================ */
-exports.reviewsPublish = onCall({ region: REGION }, async (req) => {
-    const auth = requireAuth(req);
-    const data = req.data || {};
-    const targetId = String(data.targetId || '');
-    const targetType = String(data.targetType || 'product');
-    const rating = Number(data.rating || 0);
-    const text = String(data.text || '').trim();
-    const media = Array.isArray(data.media) ? data.media.slice(0, 6).map(String).filter(Boolean) : [];
-    if (!targetId) throw new HttpsError('invalid-argument', 'targetId inahitajika.');
-    if (rating < 1 || rating > 5) throw new HttpsError('invalid-argument', 'Rating lazima iwe kati ya 1 na 5.');
-    if (text.length > 2000) throw new HttpsError('invalid-argument', 'Maoni marefu sana.');
-
-    // Rate limit (anti-spam) — max 3 reviews kwa dakika.
-    // [REVIEW FIX 2026-09] Soma-kuandika rahisi (sio transaction): transaction
-    // inaweza kushindwa kwa hitilafu ya `internal` (retry) watumiaji wengi
-    // wakituma kwa pamoja. Rate-limit ni best-effort — haipaswi kuzuia tathmini.
-    const nowMs = Date.now();
-    const rlRef = db.doc('rateLimits/' + auth.uid);
-    try {
-        const rlSnap = await rlRef.get();
-        const d = rlSnap.exists ? rlSnap.data() : {};
-        const c = d.reviews || { count: 0, windowStart: nowMs };
-        if ((nowMs - c.windowStart) < 60000 && c.count >= 3) {
-            throw new HttpsError('resource-exhausted', 'Umetuma tathmini nyingi sana. Subiri kidogo.');
-        }
-        const next = (nowMs - c.windowStart >= 60000) ? { count: 1, windowStart: nowMs } : { count: c.count + 1, windowStart: c.windowStart };
-        await rlRef.set(Object.assign(d, { reviews: next }), { merge: true });
-    } catch (e) {
-        if (e instanceof HttpsError) throw e; // resource-exhausted → mteja aonywe
-        // Hitilafu nyingine (internal/network) isizuie uchapishaji wa tathmini.
-        console.warn('[reviewsPublish] rate-limit imerukwa:', e && e.message);
-    }
-
-    // [USHAHIDI HALISI] Thibitisha oda/delivery kutoka mifumo ya SokoHai.
-    const rType = ['product', 'service', 'transport'].indexOf(targetType) !== -1 ? targetType : 'product';
-    const rEv = await resolveCommentEvidence(auth.uid, rType, targetId);
-    const verifiedPurchase = rEv.order;
-    const verifiedDelivery = rEv.delivery;
-
-    const reviewObj = {
-        id: auth.uid + '_' + Date.now(),
-        authorId: auth.uid,
-        authorName: String(data.authorName || 'Mteja').slice(0, 80),
-        rating: rating,
-        text: text,
-        media: media,
-        photo: media[0] || '',
-        verifiedPurchase: verifiedPurchase,
-        verifiedDelivery: verifiedDelivery,
-        timestamp: new Date().toISOString()
-    };
-    const coll = rType === 'service' ? 'services' : (rType === 'transport' ? 'drivers' : 'products');
-    await db.doc(coll + '/' + targetId).update({ comments: FieldValue.arrayUnion(reviewObj) });
-    return { ok: true, verifiedPurchase: verifiedPurchase, verifiedDelivery: verifiedDelivery };
-});
-
-/* ============================================================
- * commentsModerate — [USIMAMIZI 2026-09] admin: hide/unhide/delete
- * ============================================================ */
-exports.commentsModerate = onCall({ region: REGION }, async (req) => {
-    const auth = requireAuth(req);
-    const data = req.data || {};
-    const commentId = String(data.commentId || '');
-    const action = String(data.action || '');
-    // [SRV-09] shared admin policy; users.role === 'admin' (server/admin-set, protected by rules) still accepted
-    let isAdminUser = authz.isAdmin(req);
-    if (!isAdminUser) { const u = await db.doc('users/' + auth.uid).get(); isAdminUser = u.exists && u.data().role === 'admin'; }
-    if (!isAdminUser) throw new HttpsError('permission-denied', 'Ni admin pekee anayeweza kusimamia maoni.');
-    if (!commentId || ['hide', 'unhide', 'delete'].indexOf(action) === -1) {
-        throw new HttpsError('invalid-argument', 'commentId na action sahihi zinahitajika.');
-    }
-    const ref = db.doc('comments/' + commentId);
-    const snap = await ref.get();
-    if (!snap.exists) throw new HttpsError('not-found', 'Maoni hayapo.');
-    const patch = { moderatedBy: auth.uid, moderatedAt: new Date().toISOString() };
-    if (action === 'hide') patch.moderationStatus = 'hidden';
-    else if (action === 'unhide') patch.moderationStatus = 'visible';
-    else patch.deletedAt = new Date().toISOString();
-    await ref.update(patch);
-    return { ok: true };
-});
-
+// [HARDENING B3 2026-12-07] Comments & Verified Evidence callables extracted to functions/comments-reviews.js
+const __commentsReviews = require("./comments-reviews")({ onCall, HttpsError, REGION, db, admin, FieldValue, requireAuth, authz, logBestEffort });
+exports.commentsEvidence = __commentsReviews.commentsEvidence;
+exports.commentsPublish = __commentsReviews.commentsPublish;
+exports.commentsLike = __commentsReviews.commentsLike;
+exports.reviewsPublish = __commentsReviews.reviewsPublish;
+exports.commentsModerate = __commentsReviews.commentsModerate;
 /* ============================================================
  * sitemapXml — (HTTP) orodha ya bidhaa/huduma/usafiri za umma
  * kwa ajili ya Google (SEO). Inajibu XML halisi ya sitemap.
@@ -4534,7 +4395,19 @@ exports.deliveryRouteSweep = routingEngine.deliveryRouteSweep;
 exports.deliveryOfferExpirySweep = routingEngine.deliveryOfferExpirySweep;
 Object.defineProperty(exports, '_offerExpirySweepForTest', { enumerable: false, value: routingEngine._offerExpirySweepForTest });
 exports.deliveryRouteRetry = routingEngine.deliveryRouteRetry;
+exports.deliveryPlanCorridor = routingEngine.deliveryPlanCorridor;
 exports.deliveryReportTransportFault = routingEngine.deliveryReportTransportFault;
+const transportMatching = require('./transport-matching');
+exports.deliverySubmitRequest = transportMatching.deliverySubmitRequest;
+exports.deliverySubmitQuote = transportMatching.deliverySubmitQuote;
+exports.deliverySelectQuote = transportMatching.deliverySelectQuote;
+exports.deliveryRemindProviders = transportMatching.deliveryRemindProviders;
+exports.deliverySetProviderAvailability = transportMatching.deliverySetProviderAvailability;
+const servicesMarket = require('./services-market');
+exports.serviceSubmitRequest = servicesMarket.serviceSubmitRequest;
+exports.serviceSubmitOffer = servicesMarket.serviceSubmitOffer;
+exports.serviceSelectOffer = servicesMarket.serviceSelectOffer;
+exports.serviceUpdateJobStatus = servicesMarket.serviceUpdateJobStatus;
 exports.negotiationSendOffer = negotiationEngine.negotiationSendOffer;
 exports.negotiationAction = negotiationEngine.negotiationAction;
 // [DELIVERY FLOW 2026-09] Mtiririko wa uwasilishaji wa oda za majadiliano
@@ -4579,6 +4452,10 @@ exports.adminSearchBackfill = __searchIndex.adminSearchBackfill;
 const __ops = require('./pilot-ops');
 exports.adminMoneyWatch = __ops.adminMoneyWatch;
 exports.clientErrorReport = __ops.clientErrorReport;
+// [HARDENING D1 2026-12-07] daily read-only financial reconciliation (02:00 EAT, zero balance mutation)
+const __finRec = require('./finance-reconcile');
+exports.financeReconcileDaily = __finRec.financeReconcileDaily;
+Object.defineProperty(exports, '_financeReconcileForTest', { enumerable: false, value: __finRec._testing });
 // [R16] identity / business document verification (private documents, admin review, audit)
 const verificationEngine = require('./verification');
 ['verificationSubmit','adminVerificationQueue','adminVerificationDocUrls','adminVerificationDecide'].forEach(n => { exports[n] = verificationEngine[n]; });
@@ -5013,7 +4890,7 @@ exports.adminApproveOrderPrice = onCall({ region: REGION }, async (req) => {
         const tx = await ppVerifyTransaction(tid);
         if (tx.paid) settled = (await settlePesaPalPayment(tx, 'admin_price_review')).settled;
     }
-    return { ok: true, settled });
+    return { ok: true, settled };
 });
 
 /* Generic admin refund for a paid order — releases escrow to buyer wallet. */

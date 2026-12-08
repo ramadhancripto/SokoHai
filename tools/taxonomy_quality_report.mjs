@@ -38,7 +38,7 @@ const types = Object.values(data.PRODUCT_TYPE_REGISTRY);
 const typeIds = {}; types.forEach(t => { typeIds[t.id] = (typeIds[t.id] || 0) + 1; });
 const dupTypeIds = Object.entries(typeIds).filter(([, n]) => n > 1).map(([id, n]) => ({ id, n }));
 const defaultTypes = types.filter(t => norm(t.subcategory) === 'default'); // category-level fallback list, by design
-const orphanTypes = types.filter(t => norm(t.subcategory) !== 'default' && !(leaves[t.categoryId] || []).some(l => norm(l) === norm(t.subcategory)));
+const orphanTypes = types.filter(t => norm(t.subcategory) !== 'default' && !(leaves[t.categoryId] || data.CATEGORY_CLASSIFICATIONS?.[t.categoryId]?.productBranches || []).some(l => norm(l) === norm(t.subcategory)));
 const typesWithin = {}; const dupTypeLabels = [];
 types.forEach(t => { const k = t.categoryId + '|' + norm(t.subcategory) + '|' + norm(t.label); if (typesWithin[k]) dupTypeLabels.push(t.id); typesWithin[k] = 1; });
 
