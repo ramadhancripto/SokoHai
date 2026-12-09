@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.sokohai.app",
+      "sha256_cert_fingerprints": [
+        "47:B3:45:B9:68:73:58:E6:A8:DE:6C:26:2E:D8:2C:D3:FD:9C:E0:84:6B:DF:C4:E6:6B:F8:71:E7:C8:38:E6:74"
+      ]
+    }
+  }
+]

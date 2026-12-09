@@ -1,0 +1,49 @@
+{
+  "packageId": "com.sokohai.app",
+  "host": "sokohai.com",
+  "name": "SokoHai",
+  "launcherName": "SokoHai",
+  "display": "standalone",
+  "themeColor": "#0F7A5C",
+  "themeColorDark": "#0F7A5C",
+  "navigationColor": "#0F7A5C",
+  "navigationColorDark": "#0F7A5C",
+  "navigationDividerColor": "#0F7A5C",
+  "navigationDividerColorDark": "#0F7A5C",
+  "backgroundColor": "#ffffff",
+  "enableNotifications": true,
+  "startUrl": "/index.html?source=pwa",
+  "iconUrl": "https://sokohai.com/assets/img/brand/sokohai-icon-512.png",
+  "maskableIconUrl": "https://sokohai.com/assets/img/brand/sokohai-icon-maskable-512.png",
+  "splashImage": "https://sokohai.com/assets/img/brand/sokohai-icon-512.png",
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://sokohai.com/sokohai-manifest.json",
+  "fallbackType": "webview",
+  "features": {
+    "locationDelegation": {
+      "enabled": false
+    },
+    "playBilling": {
+      "enabled": false
+    }
+  },
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://sokohai.com/",
+  "minSdkVersion": 21,
+  "orientation": "portrait",
+  "fingerprints": [
+    "47:B3:45:B9:68:73:58:E6:A8:DE:6C:26:2E:D8:2C:D3:FD:9C:E0:84:6B:DF:C4:E6:6B:F8:71:E7:C8:38:E6:74"
+  ],
+  "appVersionCode": 1,
+  "appVersionName": "1.0.0",
+  "signingMode": "debug",
+  "hosting": {
+    "enabled": false
+  }
+}

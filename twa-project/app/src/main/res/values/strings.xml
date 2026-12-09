@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copyright 2021 Google Inc. All Rights Reserved.
+
+     Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+         http://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License.
+-->
+<resources>
+  
+
+  <!--
+    The "fullscreen" and "fullscreen-sticky" TWA manifest values correspond to "immersive" and "sticky-immersive"
+    AndroidManifest values.
+  -->
+  
+
+  <!--
+    This variable below expresses the relationship between the app and the site,
+    as documented in the TWA documentation at
+    https://developers.google.com/web/updates/2017/10/using-twa#set_up_digital_asset_links_in_an_android_app
+    and is injected into the AndroidManifest.xml
+  -->
+  <string name="assetStatements">
+    [{
+        \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+        \"target\": {
+            \"namespace\": \"web\",
+            \"site\": \"https://sokohai.com\"
+        }
+    },
+    {
+        \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+        \"target\": {
+            \"namespace\": \"android_app\",
+            \"package_name\": \"com.sokohai.app\",
+            \"sha256_cert_fingerprints\": [\"47:B3:45:B9:68:73:58:E6:A8:DE:6C:26:2E:D8:2C:D3:FD:9C:E0:84:6B:DF:C4:E6:6B:F8:71:E7:C8:38:E6:74\"]
+        }
+    }]
+
+  </string>
+
+  <!-- Google Play in-app update UI (Swahili default, matching the app language). -->
+  <string name="update_downloading">Sasisho la SokoHai linapakuliwa nyuma. Unaweza kuendelea kutumia app.</string>
+  <string name="update_failed">Imeshindwa kupakua sasisho. App yako inaendelea kufanya kazi kama kawaida.</string>
+  <string name="update_ready_title">Sasisho tayari</string>
+  <string name="update_ready_message">Sasisho jipya la SokoHai limepakuliwa. Anzisha upya sasa ili kulitumia? Taarifa zako na kuingia kwako zitahifadhiwa.</string>
+  <string name="update_restart_now">Anzisha upya sasa</string>
+  <string name="update_later">Baadaye</string>
+</resources>

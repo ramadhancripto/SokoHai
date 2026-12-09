@@ -50,13 +50,27 @@ js/app/104-ice.env.js
 _sokohai-local/
 _old_fonts_project/
 Claude outputs/
-twa-project/
 probe-scripts/
 audit-shots/
 battery-results/
 git-patch/
 img/metadata/
 firebase-auth-public/patches/
+
+# [TWA 2026-12-09] The Android TWA source project (twa-project/) IS tracked so the
+# APK can be rebuilt from source. Build outputs, local SDK paths, signing keys and
+# generated APKs must never be committed.
+twa-project/.gradle/
+twa-project/.idea/
+twa-project/build/
+twa-project/app/build/
+twa-project/app/release/
+twa-project/local.properties
+twa-project/captures/
+twa-project/**/*.jks
+twa-project/**/*.keystore
+twa-project/**/*.apk
+twa-project/**/*.aab
 
 # Patches / bundles / backups are regeneration or recovery artifacts
 *.patch

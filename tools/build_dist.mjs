@@ -48,6 +48,7 @@ const FILES = [
   'icon-192.png', 'icon-512.png', 'assets/sokohai-s-mark.png',
   'fonts/inter.css', 'fonts/sokohai-sw.js',
   '.well-known/security.txt', // [85%-PUSH 2026-11-08] RFC 9116 — ukurasa wa kuripoti dosari.
+  '.well-known/assetlinks.json', // [TWA 2026-12-09] Digital Asset Links — inahitajika ili APK ifunguke kama TWA.
   // [LEGAL 2026-11-21] public information pages (static, load signed-out). Netlify serves an existing file before the
   // `/* -> /index.html` rewrite, so these URLs work without a redirect rule.
   'about.html', 'privacy.html', 'terms.html', 'cookies.html', 'refund-policy.html', 'seller-policy.html',
