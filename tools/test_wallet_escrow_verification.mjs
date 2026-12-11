@@ -258,18 +258,20 @@ console.log('\nD. CLAIMS SOURCE AND UPLOAD PATH NORMALISATION');
   ok('D the assignment never reads a profile field / storage', !/localStorage|userData|\.admin\b/.test(read(setters[0]).split('SOKOHAI_CLAIMS')[0].slice(-400)), setters[0]);
 
   const boot = read('js/app/00-bootstrap.js');
-  const fallbackSrc = extractFn(boot, 'skh.isAdminEmailFallback = function isAdminEmailFallback(user) {');
-  const adminSrc = extractFn(boot, 'skh.isAdminUser = function isAdminUser(user) {');
+  // [ADMIN 2026-12-11] helpers are claims-only now (no administrator e-mail in browser code)
+  const fallbackSrc = extractFn(boot, 'skh.isAdminEmailFallback = function isAdminEmailFallback() {');
+  const adminSrc = extractFn(boot, 'skh.isAdminUser = function isAdminUser() {');
   const mk = (cfg, claims, user) => {
     const w = { SOKOHAI_CONFIG: cfg || {}, SOKOHAI_CLAIMS: claims || {} };
-    const skh = { currentUser: user || null, MY_ADMIN_EMAIL: 'owner@example.com' };
+    const skh = { currentUser: user || null };
     new Function('skh', 'window', fallbackSrc + '\n' + adminSrc)(skh, w);
     return skh;
   };
   ok('D profile flag user.admin=true does NOT grant admin', mk({}, {}, { email: 'x@y.z', emailVerified: true, admin: true, isAdmin: true }).isAdminUser() === false, 'granted');
   ok('D profile flag in users doc (no claims, no verified owner email) does NOT grant admin',
      mk({ ADMIN_EMAIL_FALLBACK: true }, {}, { email: 'seller@example.com', emailVerified: true, role: 'admin' }).isAdminUser() === false, 'granted');
-  ok('D only a token claim grants admin without the verified owner e-mail', mk({}, { isAdmin: true }, { email: 'seller@example.com' }).isAdminUser() === true, 'denied');
+  ok('D only a token claim grants admin', mk({}, { isAdmin: true }, { email: 'seller@example.com' }).isAdminUser() === true, 'denied');
+  ok('D a verified e-mail alone never grants admin (claims only)', mk({ ADMIN_EMAIL_FALLBACK: true }, {}, { email: 'owner@example.com', emailVerified: true }).isAdminUser() === false, 'granted');
 
   const uploads = read('js/11-uploads.js');
   ok('D upload gate calls the normaliser before requiring a signature', /skhUploadIsSensitiveFolder\(opts\.folder\)/.test(uploads), 'missing');

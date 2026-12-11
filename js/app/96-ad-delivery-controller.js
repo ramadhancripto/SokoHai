@@ -80,13 +80,9 @@ import { skh } from './00-bootstrap.js';
      * claims au barua-pepe iliyothibitishwa pekee. Controller hii inajitegemea kwa makusudi
      * (bootstrap inaweza kuwa stubbed/aged), ndiyo maana parity iko hapa pia. */
     if (typeof skh.isAdminUser === 'function') return skh.isAdminUser();
+    // [ADMIN 2026-12-11] claims only (same as firestore.rules); no e-mail address in browser code.
     const claims = window.SOKOHAI_CLAIMS || {};
-    if (claims.isAdmin === true || claims.admin === true || claims.role === 'admin' || claims.superAdmin === true) return true;
-    const cfg = window.SOKOHAI_CONFIG || {};
-    if (cfg.ADMIN_EMAIL_FALLBACK === false) return false;
-    const user = skh.currentUser || {};
-    if (user.emailVerified !== true) return false;
-    return !!user.email && String(user.email).toLowerCase() === String(skh.MY_ADMIN_EMAIL || '').toLowerCase();
+    return claims.isAdmin === true || claims.admin === true || claims.role === 'admin' || claims.superAdmin === true;
   }
   function hiddenByLayout(element) {
     let node = element;

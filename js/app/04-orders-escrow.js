@@ -309,7 +309,15 @@ skh.onAuthStateChanged(skh.auth, async (user) => {
     // Inasomwa mara moja kila login; email fallback (ya chini) inaendelea kufanya kazi.
     try {
         const idTokenResult = user ? await user.getIdTokenResult() : null;
-        window.SOKOHAI_CLAIMS = { isAdmin: (idTokenResult?.claims?.role === 'admin') };
+        const c = (idTokenResult && idTokenResult.claims) || {};
+        // [ADMIN 2026-12-11] same claim set as firestore.rules::isAdmin() and functions/authz.js
+        const superAdmin = c.superAdmin === true;
+        window.SOKOHAI_CLAIMS = {
+            isAdmin: superAdmin || c.admin === true || c.role === 'admin',
+            admin: superAdmin || c.admin === true || c.role === 'admin',
+            superAdmin: superAdmin,
+            role: typeof c.role === 'string' ? c.role : ''
+        };
     } catch(claimsErr) {
         console.warn("Claims hazikusomeka:", claimsErr);
         window.SOKOHAI_CLAIMS = { isAdmin: false };

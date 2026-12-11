@@ -27,9 +27,10 @@ window.SOKOHAI_CONFIG = {
     // Hata ikiwa true, bado inahitaji: admin + flag ya mkono.
     ALLOW_SANDBOX: false,
 
-    // Admin: email fallback (ya sasa) + custom claims (njia sahihi, Phase 2.4).
-    // Usibadilishe isipokuwa umeshahamisha admin kwenda custom claims.
-    ADMIN_EMAIL_FALLBACK: true,
+    // [ADMIN 2026-12-11] Admin ni custom claims PEKEE (kama firestore.rules). Hakuna barua-pepe ya
+    // admin kwenye browser: mmiliki huwekwa kwenye SUPER_ADMIN_EMAILS (functions/.env.<project>) na
+    // kupata claims kupitia Admin Portal (adminActivateMyClaims). Flag hii haitumiki tena.
+    ADMIN_EMAIL_FALLBACK: false,
 
     // [AWAMU 1] MALIPO KUPITIA SERVER (Cloud Functions):
     //   true (sasa) = malipo YOTE yanapita Cloud Function 'pesapalCheckout'

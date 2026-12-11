@@ -26,8 +26,10 @@ async function scenario({localEnv=false,admin=false,verified=true,call,cache=[],
   if(mode)w.localStorage.setItem('skh_ads_delivery_mode',mode);
   class IO{constructor(cb){this.cb=cb;}observe(el){setTimeout(()=>this.cb([{target:el,isIntersecting:true,intersectionRatio:1}]),0);}unobserve(){}disconnect(){}}
   w.IntersectionObserver=IO;
-  w.SOKOHAI_CONFIG={ADMIN_EMAIL_FALLBACK:true};   // [PART 2] as shipped in js/00-config.js
-  w.skh={isLocalEnv:localEnv,currentUser:admin?{email:'rshabansaid@gmail.com',emailVerified:verified}:{email:'u@x.test',emailVerified:true},MY_ADMIN_EMAIL:'rshabansaid@gmail.com',
+  w.SOKOHAI_CONFIG={ADMIN_EMAIL_FALLBACK:false};   // [ADMIN 2026-12-11] as shipped in js/00-config.js
+  // admin = custom claims only (like firestore.rules); `verified:false` models an owner e-mail WITHOUT claims.
+  w.SOKOHAI_CLAIMS=(admin&&verified)?{admin:true,role:'admin'}:{};
+  w.skh={isLocalEnv:localEnv,currentUser:admin?{email:'owner@example.test',emailVerified:verified}:{email:'u@x.test',emailVerified:true},
     callFunction:(name,data)=>{calls.push(name);return call?call(name,data):Promise.reject(Object.assign(new Error('internal'),{code:'functions/internal',fnDown:true}));}};
   w.__sokohaiAnnouncementsCache=cache;
   w.eval(read('shared/ads-design-rules.js'));
@@ -78,9 +80,9 @@ async function scenario({localEnv=false,admin=false,verified=true,call,cache=[],
   const s=await scenario({admin:true,cache:[AD('f1')]});
   t('F admin sees Home ad preview',!!s.host.querySelector('.skh-ann-card')&&s.host.dataset.skhAdSource==='admin-preview');
   t('F admin preview makes no delivery calls',s.calls.length===0);
-  // [PART 2 SECURITY] same e-mail but NOT verified -> no admin preview (server would deny too)
+  // [ADMIN 2026-12-11] an e-mail without admin claims is NOT admin (server/rules would deny too)
   const sU=await scenario({admin:true,verified:false,cache:[AD('f2')]});
-  t('F unverified owner e-mail is NOT treated as admin',sU.host.dataset.skhAdSource!=='admin-preview');
+  t('F e-mail without admin claims is NOT treated as admin',sU.host.dataset.skhAdSource!=='admin-preview');
 }
 // G. empty cache at boot, Firestore snapshot arrives later.
 {

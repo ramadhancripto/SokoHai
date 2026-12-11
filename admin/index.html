@@ -30,13 +30,24 @@
     <button type="submit" class="ap-btn" id="apSignIn" data-ap-t="sign_in">Ingia</button>
     <button type="button" class="ap-btn ap-btn--ghost" id="apGoogle" data-ap-t="google">Ingia kwa Google</button>
     <p id="apLoginMsg" class="ap-msg" role="alert"></p>
-    <p class="ap-muted ap-small"><a href="/" data-ap-t="back">Rudi sokoni</a> Â· <button type="button" class="ap-lang" data-ap-lang aria-label="Language / Lugha">English</button></p>
+    <p class="ap-muted ap-small"><a href="/" data-ap-t="back">Rudi sokoni</a> · <button type="button" class="ap-lang" data-ap-lang aria-label="Language / Lugha">English</button></p>
   </form>
+  <!-- [ADMIN 2026-12-11] Shown when the SERVER policy grants this signed-in account a role its ID token does not
+       carry yet (owner configured in functions/.env SUPER_ADMIN_EMAILS). No address is stored in this page. -->
+  <section id="apActivate" class="ap-card" hidden aria-labelledby="apActivateH">
+    <div class="ap-brand"><img src="/assets/img/brand/sokohai-icon-192.png" alt="" width="40" height="40"><div><b>SokoHai</b><small data-ap-t="brand_sub">Kituo cha Utawala</small></div></div>
+    <h1 id="apActivateH" data-ap-t="act_h">Washa ruhusa za utawala</h1>
+    <p class="ap-muted" id="apActivateWho"></p>
+    <p class="ap-muted" data-ap-t="act_note">Server imeithibitisha akaunti hii kuwa msimamizi. Washa ruhusa kwenye akaunti hii ili uingie. Hatua hii inarekodiwa kwenye kumbukumbu za ukaguzi.</p>
+    <button type="button" class="ap-btn" id="apActivateBtn" data-ap-t="act_btn">Washa ruhusa</button>
+    <button type="button" class="ap-btn ap-btn--ghost" id="apActivateCancel" data-ap-t="sign_out">Toka</button>
+    <p id="apActivateMsg" class="ap-msg" role="alert"></p>
+  </section>
 </div>
 <div id="apApp" class="ap-app" hidden>
   <header class="ap-top">
     <div class="ap-brand"><img src="/assets/img/brand/sokohai-icon-192.png" alt="" width="32" height="32"><div><b>SokoHai Admin</b><small id="apRole"></small></div></div>
-    <button type="button" class="ap-menu-btn" id="apMenuBtn" aria-label="Menyu" data-ap-t-aria="menu" aria-expanded="false">â˜°</button>
+    <button type="button" class="ap-menu-btn" id="apMenuBtn" aria-label="Menyu" data-ap-t-aria="menu" aria-expanded="false">☰</button>
     <div class="ap-who"><span id="apWho"></span><button type="button" class="ap-lang" data-ap-lang aria-label="Language / Lugha">English</button><button type="button" class="ap-btn ap-btn--ghost ap-btn--sm" id="apSignOut" data-ap-t="sign_out">Toka</button></div>
   </header>
   <div class="ap-shell">
@@ -44,7 +55,7 @@
     <main id="apMain" class="ap-main" tabindex="-1"></main>
   </div>
 </div>
-<div id="apBoot" class="ap-boot" data-ap-t="loading">Inapakiaâ€¦</div>
-<script type="module" src="/js/admin/portal.js?v=20261122ap2"></script>
+<div id="apBoot" class="ap-boot" data-ap-t="loading">Inapakia…</div>
+<script type="module" src="/js/admin/portal.js?v=20261211ap3"></script>
 </body>
 </html>

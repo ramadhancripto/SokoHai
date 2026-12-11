@@ -1519,32 +1519,16 @@ skh.advancedCategories = { "Vyakula na Vinywaji (Food)": {
 
 skh.activeMarketMode = "all_modes";
 
-skh.MY_ADMIN_EMAIL = "rshabansaid@gmail.com";
+/* [ADMIN 2026-12-11] Admin UI = ID-token custom claims ONLY, exactly like firestore.rules::isAdmin().
+ * No administrator e-mail address lives in browser code any more. The owner's address is server-side
+ * configuration (SUPER_ADMIN_EMAILS in functions/.env.<project>); the Admin Portal turns it into claims
+ * through the audited `adminActivateMyClaims` callable. The UI only decides what to SHOW — every write is
+ * re-checked by firestore.rules and the admin Cloud Functions. */
+skh.isAdminEmailFallback = function isAdminEmailFallback() { return false; };   // kept for old callers: never grants
 
-/* [PART 2 SECURITY 2026-11-24] Admin yuko kwenye claims; barua-pepe ni fallback.
- * Sababu: firestore.rules::isAdmin() inaheshimu barua-pepe ya mmiliki PALE TU
- * `email_verified === true`. Client ilikuwa inalinganisha barua-pepe pekee, kwa
- * hiyo UI ya admin ingeweza kuonekana kwa akaunti ambayo server itaikataa kila
- * write. Hii inaunganisha client na server — haiwezi kumfunga mmiliki, kwa sababu
- * kama barua-pepe haijathibitishwa, rules tayari zinamkataa.
- * Hakuna uamuzi wa usalama unaotegemea client: ni kuonyesha UI tu. */
-skh.isAdminEmailFallback = function isAdminEmailFallback(user) {
-    var u = user || skh.currentUser || null;
-    var cfg = window.SOKOHAI_CONFIG || {};
-    // Opt-OUT si opt-in: kabla ya PART 2 gates 4 za UI zilikuwa zinakubali barua-pepe
-    // BILA kuangalia flag hii. Kufanya flag iwe lazima kungeweza kumfunga mmiliki kama
-    // config haijapakiwa; kinacholinda usalama ni email_verified, si flag.
-    if (cfg.ADMIN_EMAIL_FALLBACK === false) return false;
-    if (!u || !u.email) return false;
-    if (u.emailVerified !== true) return false;
-    var want = String(skh.MY_ADMIN_EMAIL || '').toLowerCase();
-    return !!want && String(u.email).toLowerCase() === want;
-};
-
-skh.isAdminUser = function isAdminUser(user) {
+skh.isAdminUser = function isAdminUser() {
     var claims = window.SOKOHAI_CLAIMS || {};
-    if (claims.isAdmin === true || claims.admin === true || claims.role === 'admin' || claims.superAdmin === true) return true;
-    return skh.isAdminEmailFallback(user);
+    return claims.isAdmin === true || claims.admin === true || claims.role === 'admin' || claims.superAdmin === true;
 };
 
 skh.applyModeUI = function applyModeUI() {

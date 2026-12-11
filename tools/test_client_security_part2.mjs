@@ -36,54 +36,44 @@ function extractFn(src, startMarker) {
 }
 
 /* ============================ C1 — admin gate parity ============================ */
-console.log('C1  admin UI gate (claims + email_verified fallback)');
+console.log('C1  admin UI gate (custom claims only — same as firestore.rules; no address in browser code)');
 {
   const boot = read('js/app/00-bootstrap.js');
-  const fallbackSrc = extractFn(boot, 'skh.isAdminEmailFallback = function isAdminEmailFallback(user) {');
-  const adminSrc = extractFn(boot, 'skh.isAdminUser = function isAdminUser(user) {');
-  // The two helpers reference `skh` and `window` only; drive them with a fake environment.
+  const fallbackSrc = extractFn(boot, 'skh.isAdminEmailFallback = function isAdminEmailFallback() {');
+  const adminSrc = extractFn(boot, 'skh.isAdminUser = function isAdminUser() {');
   const buildEnv = (cfg, claims, user) => {
     const w = { SOKOHAI_CONFIG: cfg || {}, SOKOHAI_CLAIMS: claims || {} };
-    const skh = { currentUser: user || null, MY_ADMIN_EMAIL: 'owner@example.com' };
+    const skh = { currentUser: user || null };
     // eslint-disable-next-line no-new-func
     new Function('skh', 'window', fallbackSrc + '\n' + adminSrc)(skh, w);
-    return { skh: Object.assign(skh, {}), w, call: (u) => skh.isAdminUser(u === undefined ? undefined : u) };
+    return { skh, call: (u) => skh.isAdminUser(u) };
   };
-
-  // claims always win, no e-mail needed
   { const e = buildEnv({}, { isAdmin: true }, null); ok('claims.isAdmin === true -> admin', e.call() === true, e.call()); }
+  { const e = buildEnv({}, { admin: true }, null); ok('claims.admin === true -> admin', e.call() === true, e.call()); }
   { const e = buildEnv({}, { role: 'admin' }, null); ok("claims.role === 'admin' -> admin", e.call() === true, e.call()); }
   { const e = buildEnv({}, { superAdmin: true }, null); ok('claims.superAdmin === true -> admin', e.call() === true, e.call()); }
-  // no claims, no fallback flag -> not admin
-  { const e = buildEnv({ ADMIN_EMAIL_FALLBACK: false }, {}, { email: 'owner@example.com', emailVerified: true }); ok('fallback flag off -> not admin', e.call() === false, e.call()); }
-  // fallback requires a VERIFIED address (this is the regression C1 fixes)
-  { const e = buildEnv({ ADMIN_EMAIL_FALLBACK: true }, {}, { email: 'owner@example.com', emailVerified: true }); ok('owner email + emailVerified true -> admin fallback works', e.call() === true, e.call()); }
-  { const e = buildEnv({ ADMIN_EMAIL_FALLBACK: true }, {}, { email: 'owner@example.com', emailVerified: false }); ok('owner email + emailVerified FALSE -> denied (matches firestore.rules)', e.call() === false, e.call()); }
-  { const e = buildEnv({ ADMIN_EMAIL_FALLBACK: true }, {}, { email: 'owner@example.com' }); ok('owner email + emailVerified missing -> denied', e.call() === false, e.call()); }
-  { const e = buildEnv({ ADMIN_EMAIL_FALLBACK: true }, {}, { email: 'stranger@example.com', emailVerified: true }); ok('other verified email -> denied', e.call() === false, e.call()); }
-  { const e = buildEnv({ ADMIN_EMAIL_FALLBACK: true }, {}, null); ok('no user -> denied', e.call() === false, e.call()); }
-  { const e = buildEnv({ ADMIN_EMAIL_FALLBACK: true }, {}, { email: 'OWNER@Example.com', emailVerified: true }); ok('fallback compare is case-insensitive', e.call() === true, e.call()); }
-  // email_verified must also be respected when a *different* user object is passed (server-side truth)
-  { const e = buildEnv({ ADMIN_EMAIL_FALLBACK: true }, { isAdmin: false }, { email: 'a@b.c', emailVerified: true }); ok('explicit non-admin claim does not leak the owner fallback', e.call({ email: 'owner@example.com', emailVerified: false }) === false, e.call({ email: 'owner@example.com', emailVerified: false })); }
+  // A verified e-mail alone NEVER grants the admin UI any more — even with the legacy flag switched on.
+  { const e = buildEnv({ ADMIN_EMAIL_FALLBACK: true }, {}, { email: 'owner@example.com', emailVerified: true }); ok('verified e-mail without claims -> not admin (even with legacy flag on)', e.call() === false, e.call()); }
+  { const e = buildEnv({}, { role: 'support' }, { email: 'a@b.c', emailVerified: true }); ok("role 'support' is not admin", e.call() === false, e.call()); }
+  { const e = buildEnv({}, {}, null); ok('no user, no claims -> denied', e.call() === false, e.call()); }
+  { const e = buildEnv({}, {}, null); ok('isAdminEmailFallback is inert (never grants)', e.skh.isAdminEmailFallback({ email: 'x@y.z', emailVerified: true }) === false, 'granted'); }
 }
 {
-  // Any file that still consults the owner e-mail must ALSO require a verified token.
-  // (Bootstrap owns the canonical helper; the ads delivery controller keeps a defensive
-  //  copy so it stays correct when the bootstrap import is stubbed or stale.)
+  // No administrator e-mail address may be hard-coded in shipped browser code (js/, admin/).
   const offenders = [];
   const walk = (dir) => fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).forEach((d) => {
     const rel = dir + '/' + d.name;
     if (d.isDirectory()) return walk(rel);
-    if (!d.name.endsWith('.js')) return;
+    if (!/\.(js|html)$/.test(d.name)) return;
     const src = read(rel);
-    if (!/MY_ADMIN_EMAIL/.test(src)) return;
-    if (rel === 'js/app/00-bootstrap.js') return;                       // canonical helper
-    // a use is safe only if the same file demands email_verified before trusting the e-mail
-    if (!/emailVerified\s*(?:!==|===)\s*true/.test(src)) offenders.push(rel);
+    if (/MY_ADMIN_EMAIL\s*=\s*["'][^"']+["']/.test(src)) offenders.push(rel + ' (MY_ADMIN_EMAIL)');
+    if (/(?:admin|owner)\w*\s*[:=]\s*["'][^"'\s@]+@[^"'\s]+\.[a-z]{2,}["']/i.test(src)) offenders.push(rel + ' (admin/owner address literal)');
   });
-  walk('js');
-  ok('every owner-e-mail fallback requires a verified token', offenders.length === 0, offenders);
-  ok('ads delivery controller keeps its guarded parity copy', /emailVerified\s*!==\s*true/.test(read('js/app/96-ad-delivery-controller.js')), 'missing');
+  walk('js'); walk('admin');
+  ok('no hard-coded administrator e-mail in js/ or admin/', offenders.length === 0, offenders);
+  ok('ads delivery controller gate is claims-only', !/MY_ADMIN_EMAIL|\.email\)\.toLowerCase\(\)\s*===/.test(read('js/app/96-ad-delivery-controller.js')), 'still compares an e-mail');
+  const loader = read('js/app/04-orders-escrow.js');
+  ok('claims loader recognises admin / superAdmin / role claims', /c\.superAdmin === true/.test(loader) && /c\.admin === true/.test(loader) && /c\.role === 'admin'/.test(loader), 'loader incomplete');
 }
 {
   // every gate that used to compare the email now routes through the shared helper

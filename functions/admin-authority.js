@@ -466,10 +466,49 @@ const adminAuditQuery = onCall({ region: REGION }, async (req) => {
     return { ok: true, rows };
 });
 
-/* Who am I (role as the SERVER sees it) — used by the admin UI to show/hide tools. */
+/* Which admin custom claims the caller's ID token ALREADY carries (what firestore.rules sees). */
+function tokenClaims(req) {
+    const t = tokenOf(req);
+    const superAdmin = t.superAdmin === true;
+    return { admin: superAdmin || t.admin === true || t.role === 'admin', superAdmin };
+}
+
+/* Who am I (role as the SERVER sees it) — used by the admin UI to show/hide tools.
+ * `claims` = what the ID token carries; when the server grants a role the token lacks, the portal
+ * offers adminActivateMyClaims so Firestore rules (claims only) agree with the server. */
 const adminWhoAmI = onCall({ region: REGION }, async (req) => {
     if (!req || !req.auth) throw new HttpsError('unauthenticated', 'Login inahitajika.');
-    return { ok: true, uid: req.auth.uid, admin: isAdmin(req), superAdmin: isSuperAdmin(req), emailVerified: tokenOf(req).email_verified === true };
+    return { ok: true, uid: req.auth.uid, admin: isAdmin(req), superAdmin: isSuperAdmin(req), emailVerified: tokenOf(req).email_verified === true, claims: tokenClaims(req) };
+});
+
+/* [ADMIN 2026-12-11] Self-activation of the role the SERVER POLICY already grants the caller.
+ * No administrator e-mail is hard-coded anywhere: the owner's address is server configuration
+ * (SUPER_ADMIN_EMAILS / ADMIN_EMAILS in functions/.env.<project>, see authz.js). Those addresses already
+ * pass every admin Cloud Function; this callable writes the matching custom claims so that
+ * firestore.rules (claims only, by design) agree. Safety:
+ *   - takes NO input: the caller cannot choose a role, only receive what authz.js already decides;
+ *   - requires a VERIFIED e-mail (authz.js ignores unverified addresses);
+ *   - never removes or downgrades claims, idempotent, audited (admin_audit_log + security_events);
+ *   - a denied attempt is recorded as a security event. Removing a role is still adminSetRole('none'). */
+const adminActivateMyClaims = onCall({ region: REGION }, async (req) => {
+    if (!req || !req.auth) throw new HttpsError('unauthenticated', 'Login inahitajika.');
+    const uid = req.auth.uid;
+    if (tokenOf(req).email_verified !== true) {
+        throw new HttpsError('failed-precondition', 'Thibitisha barua pepe ya akaunti hii kwanza, kisha ingia tena.');
+    }
+    const superAdmin = isSuperAdmin(req);
+    const anyAdmin = superAdmin || isAdmin(req);
+    if (!anyAdmin) {
+        await securityEvent('ADMIN_SELF_ACTIVATE_DENIED', { uid });
+        throw new HttpsError('permission-denied', 'Akaunti hii haina ruhusa ya utawala.');
+    }
+    const role = superAdmin ? 'superAdmin' : 'admin';
+    const have = tokenClaims(req);
+    if (have.admin && (!superAdmin || have.superAdmin)) return { ok: true, changed: false, role };
+    const claims = await mergeClaims(uid, { admin: true, role: 'admin', superAdmin: superAdmin ? true : null });
+    await writeAudit(req, 'ROLE_SELF_ACTIVATED', { kind: 'user', uid, email: tokenOf(req).email || null }, { role, source: 'server-config' });
+    await securityEvent('ROLE_SELF_ACTIVATED', { uid, role });
+    return { ok: true, changed: true, role, claims };
 });
 
 /* Fees switch helper shared with payments (system/config.fees.<feature>). */
@@ -485,6 +524,6 @@ async function feeRequiredFor(feature) {
 module.exports = {
     adminApproveAgent, adminRejectAgent, adminSetAgentStatus, adminSetEscrowPolicy,
     adminSetAccountStatus, adminSetRole, adminSetVerification, adminModerateListing,
-    adminAuditQuery, adminWhoAmI, adminSetTrustBadge,
+    adminAuditQuery, adminWhoAmI, adminSetTrustBadge, adminActivateMyClaims,
     _internal: { trustTransition, TRUST_BADGES, isAdmin, isSuperAdmin, writeAudit, auditEntry, securityEvent, userDocFor, requireReason, feeRequiredFor }
 };

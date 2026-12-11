@@ -40,7 +40,15 @@ const TX = {
   rec_note: ['Latest real records (up to 50), read only.', 'Rekodi halisi za karibuni (hadi 50), kusoma tu.'], rec_latest: ['latest', 'za karibuni'],
   rec_denied: ['The security rules do not allow this account to read this section.', 'Sheria za usalama haziruhusu akaunti hii kusoma sehemu hii.'],
   rec_failed: ['Could not load the records. Try again.', 'Imeshindikana kupakia rekodi. Jaribu tena.'], rec_none: ['No records yet.', 'Hakuna rekodi bado.'],
-  tools_missing: ['The administration tools did not load.', 'Zana za utawala hazijapakia.']
+  tools_missing: ['The administration tools did not load.', 'Zana za utawala hazijapakia.'],
+  act_h: ['Activate administration access', 'Washa ruhusa za utawala'],
+  act_note: ['The server has confirmed this account as an administrator. Activate the access on this account to continue. This step is recorded in the audit log.',
+    'Server imeithibitisha akaunti hii kuwa msimamizi. Washa ruhusa kwenye akaunti hii ili uingie. Hatua hii inarekodiwa kwenye kumbukumbu za ukaguzi.'],
+  act_btn: ['Activate access', 'Washa ruhusa'], act_busy: ['Activating…', 'Inawasha…'],
+  act_as_super: ['Account: {e} · role: Super Admin', 'Akaunti: {e} · cheo: Super Admin'], act_as_admin: ['Account: {e} · role: Admin', 'Akaunti: {e} · cheo: Admin'],
+  act_failed: ['Activation failed. Try again.', 'Imeshindikana kuwasha ruhusa. Jaribu tena.'],
+  act_unverified: ['Verify this account’s email address first, then sign in again.', 'Thibitisha barua pepe ya akaunti hii kwanza, kisha ingia tena.'],
+  server_down: ['The server could not be reached to check access. Try again shortly.', 'Server haikupatikana kuthibitisha ruhusa. Jaribu tena baadaye.']
 };
 const tr = (k) => { const e = TX[k]; return e ? e[LANG === 'en' ? 0 : 1] : k; };
 const L2 = (v) => Array.isArray(v) ? v[LANG === 'en' ? 0 : 1] : v;   // [en, sw] label or a plain string
@@ -136,15 +144,47 @@ async function claims(user) {
   return { admin, superAdmin, support, email: user.email || '' };
 }
 
+function showLoginForm(msg) {
+  show($('apActivate'), false); show($('apLoginForm'), true);
+  show($('apApp'), false); show($('apLogin'), true);
+  $('apLoginMsg').textContent = msg || '';
+}
+async function deny(msg) {
+  try { await skh.signOut(skh.auth); } catch (e) {}
+  showLoginForm(msg);
+}
+/* [ADMIN 2026-12-11] No claims on the token: ask the SERVER (adminWhoAmI). If its policy (functions/.env
+ * SUPER_ADMIN_EMAILS / ADMIN_EMAILS, verified e-mail only) grants this account a role, offer to activate it as
+ * claims (adminActivateMyClaims, audited). The page never decides the role itself and holds no address. */
+async function offerActivation(user) {
+  if (user.emailVerified !== true) return deny(tr('act_unverified'));
+  let who = null;
+  try { who = ((await skh.callFunction('adminWhoAmI', {})) || {}).data || null; }
+  catch (e) { return deny(tr('server_down')); }
+  if (!who || !(who.admin || who.superAdmin)) return deny(tr('no_access'));
+  show($('apLoginForm'), false); show($('apApp'), false); show($('apLogin'), true); show($('apActivate'), true);
+  $('apActivateMsg').textContent = '';
+  $('apActivateWho').textContent = tr(who.superAdmin ? 'act_as_super' : 'act_as_admin').replace('{e}', user.email || '');
+}
+async function activate() {
+  const user = skh.auth && skh.auth.currentUser; if (!user) return showLoginForm('');
+  const btn = $('apActivateBtn'), msg = $('apActivateMsg');
+  btn.disabled = true; btn.textContent = tr('act_busy'); msg.textContent = '';
+  try {
+    await skh.callFunction('adminActivateMyClaims', {});
+    await user.getIdToken(true);            // pick up the new claims now (no sign-out needed)
+    await onUser(user);
+  } catch (e) {
+    msg.textContent = (e && e.friendlyMessage) || tr('act_failed');
+  } finally { btn.disabled = false; btn.textContent = tr('act_btn'); }
+}
+
 async function onUser(user) {
   show($('apBoot'), false);
-  if (!user) { show($('apApp'), false); show($('apLogin'), true); return; }
+  if (!user) return showLoginForm('');
   try { ROLE = await claims(user); } catch (e) { ROLE = { admin: false, superAdmin: false, support: false }; }
-  if (!ROLE.admin && !ROLE.support) {
-    $('apLoginMsg').textContent = tr('no_access');
-    try { await skh.signOut(skh.auth); } catch (e) {}
-    show($('apApp'), false); show($('apLogin'), true); return;
-  }
+  if (!ROLE.admin && !ROLE.support) return offerActivation(user);
+  show($('apActivate'), false); show($('apLoginForm'), true);
   $('apWho').textContent = ROLE.email; setRoleLabel();
   show($('apLogin'), false); show($('apApp'), true);
   const want = (location.hash || '').slice(1);
@@ -165,6 +205,8 @@ function wire() {
     try { const p = new skh.GoogleAuthProvider(); await skh.signInWithPopup(skh.auth, p); } catch (e) { $('apLoginMsg').textContent = tr('google_fail'); }
   });
   $('apSignOut').addEventListener('click', () => skh.signOut(skh.auth));
+  $('apActivateBtn').addEventListener('click', activate);
+  $('apActivateCancel').addEventListener('click', () => skh.signOut(skh.auth));
   $('apNav').addEventListener('click', (e) => { const b = e.target.closest('[data-ap]'); if (b) open(b.getAttribute('data-ap')); });
   $('apMenuBtn').addEventListener('click', () => { const on = document.body.classList.toggle('ap-nav-open'); $('apMenuBtn').setAttribute('aria-expanded', String(on)); });
   document.querySelectorAll('[data-ap-lang]').forEach(b => b.addEventListener('click', () => setLang(LANG === 'en' ? 'sw' : 'en')));

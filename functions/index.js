@@ -4478,6 +4478,7 @@ exports.adminSetTrustBadge = adminAuthority.adminSetTrustBadge; // [R9] four dis
 exports.adminModerateListing = adminAuthority.adminModerateListing;
 exports.adminAuditQuery = adminAuthority.adminAuditQuery;
 exports.adminWhoAmI = adminAuthority.adminWhoAmI;
+exports.adminActivateMyClaims = adminAuthority.adminActivateMyClaims; // [ADMIN 2026-12-11] env-granted role -> claims (audited)
 exports.adminSetEscrowPolicy = adminAuthority.adminSetEscrowPolicy;
 // [REPAIR 2026-10 C4] Public user cards: other people are read from userCards,
 // never from users/{id} (which now holds private data only for its owner).
