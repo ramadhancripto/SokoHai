@@ -48,7 +48,9 @@ const TX = {
   act_as_super: ['Account: {e} · role: Super Admin', 'Akaunti: {e} · cheo: Super Admin'], act_as_admin: ['Account: {e} · role: Admin', 'Akaunti: {e} · cheo: Admin'],
   act_failed: ['Activation failed. Try again.', 'Imeshindikana kuwasha ruhusa. Jaribu tena.'],
   act_unverified: ['Verify this account’s email address first, then sign in again.', 'Thibitisha barua pepe ya akaunti hii kwanza, kisha ingia tena.'],
-  server_down: ['The server could not be reached to check access. Try again shortly.', 'Server haikupatikana kuthibitisha ruhusa. Jaribu tena baadaye.']
+  server_down: ['The server could not be reached to check access. Try again shortly.', 'Server haikupatikana kuthibitisha ruhusa. Jaribu tena baadaye.'],
+  server_mode: ['Limited mode: the server confirmed your role, but activation is not available on the server yet. Tools that run through the server work; lists read directly from the database stay locked until access is activated.',
+    'Hali ya muda: server imethibitisha cheo chako, lakini kuwasha ruhusa bado hakupatikani kwenye server. Zana zinazopitia server zinafanya kazi; orodha zinazosomwa moja kwa moja kwenye database zitabaki zimefungwa hadi ruhusa iwashwe.']
 };
 const tr = (k) => { const e = TX[k]; return e ? e[LANG === 'en' ? 0 : 1] : k; };
 const L2 = (v) => Array.isArray(v) ? v[LANG === 'en' ? 0 : 1] : v;   // [en, sw] label or a plain string
@@ -156,12 +158,14 @@ async function deny(msg) {
 /* [ADMIN 2026-12-11] No claims on the token: ask the SERVER (adminWhoAmI). If its policy (functions/.env
  * SUPER_ADMIN_EMAILS / ADMIN_EMAILS, verified e-mail only) grants this account a role, offer to activate it as
  * claims (adminActivateMyClaims, audited). The page never decides the role itself and holds no address. */
+let SERVER_WHO = null;   // last adminWhoAmI answer for the signed-in account (server truth)
 async function offerActivation(user) {
   if (user.emailVerified !== true) return deny(tr('act_unverified'));
   let who = null;
   try { who = ((await skh.callFunction('adminWhoAmI', {})) || {}).data || null; }
   catch (e) { return deny(tr('server_down')); }
   if (!who || !(who.admin || who.superAdmin)) return deny(tr('no_access'));
+  SERVER_WHO = Object.assign({ uid: user.uid }, who);
   show($('apLoginForm'), false); show($('apApp'), false); show($('apLogin'), true); show($('apActivate'), true);
   $('apActivateMsg').textContent = '';
   $('apActivateWho').textContent = tr(who.superAdmin ? 'act_as_super' : 'act_as_admin').replace('{e}', user.email || '');
@@ -175,8 +179,25 @@ async function activate() {
     await user.getIdToken(true);            // pick up the new claims now (no sign-out needed)
     await onUser(user);
   } catch (e) {
+    // The activation callable is not deployed yet (endpoint missing / unreachable) but the server already
+    // confirmed the role: open the portal in limited mode instead of locking the administrator out.
+    const notDeployed = !!(e && (e.fnDown === true || e.kind === 'missing' || /not-found|unimplemented/.test(String(e.code || ''))));
+    if (notDeployed && SERVER_WHO && SERVER_WHO.uid === user.uid && (SERVER_WHO.admin || SERVER_WHO.superAdmin)) {
+      return enterServerMode(user, SERVER_WHO);
+    }
     msg.textContent = (e && e.friendlyMessage) || tr('act_failed');
   } finally { btn.disabled = false; btn.textContent = tr('act_btn'); }
+}
+function enterServerMode(user, who) {
+  ROLE = { admin: who.admin === true || who.superAdmin === true, superAdmin: who.superAdmin === true, support: false, email: user.email || '', serverOnly: true };
+  show($('apActivate'), false); show($('apLoginForm'), true);
+  $('apWho').textContent = ROLE.email; setRoleLabel();
+  let note = $('apServerNote');
+  if (!note) { note = document.createElement('p'); note.id = 'apServerNote'; note.className = 'ap-msg'; note.setAttribute('role', 'status'); $('apApp').insertBefore(note, $('apApp').children[1] || null); }
+  note.textContent = tr('server_mode');
+  show($('apLogin'), false); show($('apApp'), true);
+  const want = (location.hash || '').slice(1);
+  open(find(want) && allowed(find(want)[2]) ? want : 'overview');
 }
 
 async function onUser(user) {

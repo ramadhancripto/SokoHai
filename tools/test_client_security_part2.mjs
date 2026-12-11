@@ -57,6 +57,29 @@ console.log('C1  admin UI gate (custom claims only — same as firestore.rules; 
   { const e = buildEnv({}, { role: 'support' }, { email: 'a@b.c', emailVerified: true }); ok("role 'support' is not admin", e.call() === false, e.call()); }
   { const e = buildEnv({}, {}, null); ok('no user, no claims -> denied', e.call() === false, e.call()); }
   { const e = buildEnv({}, {}, null); ok('isAdminEmailFallback is inert (never grants)', e.skh.isAdminEmailFallback({ email: 'x@y.z', emailVerified: true }) === false, 'granted'); }
+  // server-confirmed role (adminWhoAmI cache) counts ONLY for the same uid it was confirmed for
+  { const e = buildEnv({}, {}, { uid: 'u1', email: 'a@b.c', emailVerified: true }); e.skh._serverAdmin = { uid: 'u1', value: true }; ok('server-confirmed admin (same uid) -> admin', e.call() === true, e.call()); }
+  { const e = buildEnv({}, {}, { uid: 'u2', email: 'a@b.c', emailVerified: true }); e.skh._serverAdmin = { uid: 'u1', value: true }; ok('server confirmation never leaks to a different user', e.call() === false, e.call()); }
+  { const e = buildEnv({}, {}, { uid: 'u1', email: 'a@b.c', emailVerified: true }); e.skh._serverAdmin = { uid: 'u1', value: false }; ok('server said no -> not admin', e.call() === false, e.call()); }
+}
+{
+  // ensureServerAdmin: asks adminWhoAmI only for a verified signed-in user, caches per uid, no address involved
+  const boot = read('js/app/00-bootstrap.js');
+  const adminSrc = extractFn(boot, 'skh.isAdminUser = function isAdminUser() {');
+  const ensureSrc = extractFn(boot, 'skh.ensureServerAdmin = async function ensureServerAdmin() {');
+  const mk = (user, answer) => {
+    const calls = [];
+    const skh = { currentUser: user, _serverAdmin: { uid: null, value: false },
+      callFunction: async (n) => { calls.push(n); if (answer instanceof Error) throw answer; return { data: answer }; } };
+    // eslint-disable-next-line no-new-func
+    new Function('skh', 'window', adminSrc + '\n' + ensureSrc)(skh, { SOKOHAI_CLAIMS: {} });
+    return { skh, calls };
+  };
+  { const e = mk({ uid: 'o1', emailVerified: true }, { admin: true }); const r = await e.skh.ensureServerAdmin(); ok('server grants -> admin UI for that uid', r === true && e.skh.isAdminUser() === true, r); await e.skh.ensureServerAdmin(); ok('result cached per uid (one call)', e.calls.length === 1, e.calls); }
+  { const e = mk({ uid: 'o2', emailVerified: false }, { admin: true }); ok('unverified e-mail -> no server call, not admin', (await e.skh.ensureServerAdmin()) === false && e.calls.length === 0, e.calls); }
+  { const e = mk({ uid: 'o3', emailVerified: true }, { admin: false, superAdmin: false }); ok('server refuses -> not admin', (await e.skh.ensureServerAdmin()) === false, 'granted'); }
+  { const e = mk({ uid: 'o4', emailVerified: true }, Object.assign(new Error('unavailable'), { fnDown: true })); ok('server unreachable -> fail closed (not admin)', (await e.skh.ensureServerAdmin()) === false, 'granted'); }
+  { const e = mk(null, { admin: true }); ok('signed out -> not admin, no call', (await e.skh.ensureServerAdmin()) === false && e.calls.length === 0, e.calls); }
 }
 {
   // No administrator e-mail address may be hard-coded in shipped browser code (js/, admin/).

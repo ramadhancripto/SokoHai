@@ -1528,7 +1528,31 @@ skh.isAdminEmailFallback = function isAdminEmailFallback() { return false; };   
 
 skh.isAdminUser = function isAdminUser() {
     var claims = window.SOKOHAI_CLAIMS || {};
-    return claims.isAdmin === true || claims.admin === true || claims.role === 'admin' || claims.superAdmin === true;
+    if (claims.isAdmin === true || claims.admin === true || claims.role === 'admin' || claims.superAdmin === true) return true;
+    // Server-confirmed role (ensureServerAdmin below), only for the SAME signed-in uid it was confirmed for.
+    var c = skh._serverAdmin, u = skh.currentUser;
+    return !!(c && c.value === true && u && u.uid && c.uid === u.uid);
+};
+
+/* [ADMIN 2026-12-11] Lazy server confirmation, called ONLY when an admin feature is opened (zero cost for other
+ * users). `adminWhoAmI` applies functions/authz.js — custom claims, or a VERIFIED address listed in the server's
+ * SUPER_ADMIN_EMAILS / ADMIN_EMAILS — so an administrator whose token has no claims yet still gets the admin UI
+ * without any address in browser code. Display only: every admin action is re-checked by the Cloud Function and by
+ * firestore.rules. Cached per uid for the session; a different user never inherits it. */
+skh._serverAdmin = { uid: null, value: false };
+skh.ensureServerAdmin = async function ensureServerAdmin() {
+    if (skh.isAdminUser()) return true;
+    var u = skh.currentUser;
+    if (!u || !u.uid || u.emailVerified !== true || typeof skh.callFunction !== 'function') return false;
+    if (skh._serverAdmin.uid === u.uid) return skh._serverAdmin.value === true;
+    var ok = false;
+    try {
+        var r = await skh.callFunction('adminWhoAmI', {});
+        var d = (r && r.data) || {};
+        ok = d.admin === true || d.superAdmin === true;
+    } catch (e) { ok = false; }
+    if (skh.currentUser && skh.currentUser.uid === u.uid) skh._serverAdmin = { uid: u.uid, value: ok };
+    return ok;
 };
 
 skh.applyModeUI = function applyModeUI() {

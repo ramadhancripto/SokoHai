@@ -685,9 +685,13 @@ window.switchMode = async function(mode) {
     // moja kwa moja — mtumiaji asiye na kikao (au wakati wa kuhidrati) alisababisha
     // TypeError KABLA ya `skh.currentMode = mode`, hivyo kubadili mode kushindikana
     // kimya (mf. "Rudi Soko Kuu" kwenye Business OS haikufanya kitu).
-    const sokohaiIsAdmin = (typeof skh.isAdminUser === 'function')
+    let sokohaiIsAdmin = (typeof skh.isAdminUser === 'function')
         ? skh.isAdminUser()
         : !!(window.SOKOHAI_CLAIMS && window.SOKOHAI_CLAIMS.isAdmin === true);
+    // [ADMIN 2026-12-11] no claims on the token yet: ask the server (adminWhoAmI) before refusing.
+    if (mode === 'admin' && !sokohaiIsAdmin && typeof skh.ensureServerAdmin === 'function') {
+        sokohaiIsAdmin = await skh.ensureServerAdmin();
+    }
     if(mode === 'admin' && !sokohaiIsAdmin) {
         alert(" Hauna ruhusa ya Admin."); return;
     }
