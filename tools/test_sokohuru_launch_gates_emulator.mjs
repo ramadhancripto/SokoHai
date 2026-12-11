@@ -25,7 +25,8 @@ try {
   ok(callables.every(n => fns[n] && fns[n].__skhLaunchFeature === gates.CALLABLE_FEATURE[n] && fns[n].__endpoint.callableTrigger), `all ${callables.length} money/delivery callables are gated`);
   ok(schedules.every(n => fns[n] && fns[n].__skhLaunchFeature && fns[n].__endpoint.scheduleTrigger), `all ${schedules.length} money/delivery schedules are gated`);
   const all = Object.keys(fns).filter(k => fns[k] && fns[k].__endpoint && fns[k].__endpoint.callableTrigger);
-  ok(all.length === 167 && all.every(k => fns[k].__skhLabel && fns[k].__skhLabel.name === k), '167 callables still exported and labelled (no export lost or duplicated)');
+  // [ADMIN 2026-12-11] 167 -> 168: + adminActivateMyClaims (functions/admin-authority.js)
+  ok(all.length === 168 && all.every(k => fns[k].__skhLabel && fns[k].__skhLabel.name === k), '168 callables still exported and labelled (no export lost or duplicated)');
   const market = ['inventoryAdjust', 'adminModerateListing', 'commentsPublish', 'reviewsPublish', 'userCardSync', 'liveCreate'].filter(n => fns[n]);
   ok(market.length >= 4 && market.every(n => !fns[n].__skhLaunchFeature), 'marketplace callables (stock, moderation, comments, reviews, user cards) are NOT gated: ' + market.join(', '));
   ok(fns.sokopayAutoRelease.__endpoint.scheduleTrigger.schedule === '*/5 * * * *' && fns.sokopayAutoRelease.__endpoint.scheduleTrigger.timeZone === 'Africa/Dar_es_Salaam', 'gated schedule keeps its cron and time zone');

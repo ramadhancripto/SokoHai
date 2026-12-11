@@ -20,7 +20,11 @@ const R = require(path.join(ROOT, 'functions', 'reporting-authority.js'))._testi
 
 let pass = 0, fail = 0;
 const PERIOD = { start: '2026-11-01T00:00:00.000Z', end: '2026-11-02T00:00:00.000Z' };
-async function test(n, fn) { try { await fn(); pass++; console.log('  PASS ' + n); } catch (e) { fail++; console.log('  FAIL ' + n + '\n       ' + e.message); } }
+/* [CI 2026-12-11] Test isolation for the PRODUCTION rate limiter (functions/audit-trail.js: financial 10/min/UID —
+ * posSale / posReturn / posVoid count). The limiter stays ON; each test case only starts with fresh counters
+ * (emulator database). Without this the suite passed or failed depending on where a minute boundary fell. */
+async function resetRateLimitWindow() { const s = await admin.firestore().collection('rate_limits').get(); await Promise.all(s.docs.map((d) => d.ref.delete())); }
+async function test(n, fn) { try { await resetRateLimitWindow(); await fn(); pass++; console.log('  PASS ' + n); } catch (e) { fail++; console.log('  FAIL ' + n + '\n       ' + e.message); } }
 const assert = (c, m) => { if (!c) throw new Error('assert: ' + m); };
 const eq = (a, b, m) => { if (a !== b) throw new Error(`assert: ${m} (got ${JSON.stringify(a)}, want ${JSON.stringify(b)})`); };
 const SELLER = { uid: 'kuku', token: { uid: 'kuku', email: 'kuku@sokohai.test', email_verified: true } };

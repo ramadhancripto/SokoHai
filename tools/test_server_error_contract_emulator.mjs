@@ -30,9 +30,10 @@ async function call(name, uid, data, token) {
 }
 
 // ---------------- the wrapper itself ----------------
-await test('every exported callable (167) runs inside the shared wrapper and is labelled with its export name', async () => {
+// [ADMIN 2026-12-11] 167 -> 168: + adminActivateMyClaims (functions/admin-authority.js)
+await test('every exported callable (168) runs inside the shared wrapper and is labelled with its export name', async () => {
   const c = Object.keys(fns).filter(k => fns[k] && fns[k].__endpoint && fns[k].__endpoint.callableTrigger);
-  eq(c.length, 167, 'callables'); const bad = c.filter(k => !(fns[k].__skhLabel && fns[k].__skhLabel.name === k)); eq(bad.length, 0, 'unlabelled ' + bad.join(','));
+  eq(c.length, 168, 'callables'); const bad = c.filter(k => !(fns[k].__skhLabel && fns[k].__skhLabel.name === k)); eq(bad.length, 0, 'unlabelled ' + bad.join(','));
 });
 await test('unexpected exception -> internal + request id (message + details), raw text never sent, one structured error log', async () => {
   logs.length = 0;

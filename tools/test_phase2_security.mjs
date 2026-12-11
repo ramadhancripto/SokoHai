@@ -71,8 +71,16 @@ const db = admin.firestore();
 /* ---------- harness ---------- */
 const results = [];
 let group = '';
+/* [CI 2026-12-11] Test isolation for the PRODUCTION rate limiter (functions/audit-trail.js: financial 10/min/UID).
+ * The limiter stays ON — every call still passes the real guardCallable and writes its counter. Each test case only
+ * starts with fresh counters (emulator database), as if a new minute had begun, so one case can no longer exhaust the
+ * quota of the next. The limits themselves are asserted in tools/test_audit_rate_limits_emulator.mjs. */
+async function resetRateLimitWindow() {
+  const snap = await db.collection('rate_limits').get();
+  await Promise.all(snap.docs.map((d) => d.ref.delete()));
+}
 async function test(name, fn) {
-  try { await fn(); results.push({ group, name, ok: true }); console.log('  PASS ' + name); }
+  try { await resetRateLimitWindow(); await fn(); results.push({ group, name, ok: true }); console.log('  PASS ' + name); }
   catch (e) { results.push({ group, name, ok: false, err: e && e.message }); console.log('  FAIL ' + name + '\n       ' + (e && e.stack || e).toString().split('\n').slice(0, 3).join('\n       ')); }
 }
 function assert(c, msg) { if (!c) throw new Error('assert: ' + msg); }

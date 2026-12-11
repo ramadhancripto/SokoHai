@@ -14,7 +14,11 @@ const fns = require(path.join(ROOT, 'functions', 'index.js'));
 const admin = require('firebase-admin');
 const db = admin.firestore();
 let pass = 0, fail = 0;
-async function test(name, fn) { try { await fn(); pass++; console.log('  PASS ' + name); } catch (e) { fail++; console.log('  FAIL ' + name + ': ' + (e && e.message)); } }
+/* [CI 2026-12-11] Test isolation for the PRODUCTION rate limiter (functions/audit-trail.js: financial 10/min/UID).
+ * The limiter stays ON; each test case only starts with fresh counters (emulator database), as if a new minute had
+ * begun. The limits themselves are asserted in tools/test_audit_rate_limits_emulator.mjs. */
+async function resetRateLimitWindow() { const s = await db.collection('rate_limits').get(); await Promise.all(s.docs.map((d) => d.ref.delete())); }
+async function test(name, fn) { try { await resetRateLimitWindow(); await fn(); pass++; console.log('  PASS ' + name); } catch (e) { fail++; console.log('  FAIL ' + name + ': ' + (e && e.message)); } }
 const eq = (a, b, m) => { if (a !== b) throw new Error(m + ' (got ' + JSON.stringify(a) + ', want ' + JSON.stringify(b) + ')'); };
 const ok = (c, m) => { if (!c) throw new Error(m); };
 async function call(name, uid, data, extra) {
