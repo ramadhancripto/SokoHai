@@ -66,6 +66,8 @@ window.skhInputFocusHandler = function(e){
     const t = e.target;
     if(!t || !/INPUT|TEXTAREA|SELECT/.test(t.tagName)) return;
     window.skhKeyboardStateSync();
+    // The fixed direct-chat shell already follows the visual viewport.
+    if (t.id === 'chatInput') return;
     setTimeout(() => {
         try { t.scrollIntoView({ block:'center', inline:'nearest', behavior:'smooth' }); } catch(err) {}
     }, 250);

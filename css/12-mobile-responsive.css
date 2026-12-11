@@ -467,7 +467,7 @@ body {
     width: 100% !important;
     box-sizing: border-box !important;
 }
-#chatComposer input#chatInput {
+#chatComposer #chatInput {
     display: block !important;
     visibility: visible !important;
     min-width: 0 !important;

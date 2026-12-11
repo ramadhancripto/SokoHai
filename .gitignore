@@ -72,6 +72,36 @@ twa-project/**/*.keystore
 twa-project/**/*.apk
 twa-project/**/*.aab
 
+# [NATIVE ANDROID 2026-12-11] The native Compose module (native-app/) and the root Gradle
+# wrapper ARE tracked so the hybrid APK can be rebuilt from source. Local SDK paths, build
+# outputs, Firebase client config, signing keys and generated APKs are never committed.
+/.gradle/
+/build/
+/local.properties
+native-app/.gradle/
+native-app/build/
+native-app/google-services.json
+native-app/**/*.jks
+native-app/**/*.keystore
+native-app/**/*.apk
+native-app/**/*.aab
+# Local source snapshots taken before risky edits (kept on disk for recovery)
+/_source_backups/
+/backup-before-*/
+*.backup*
+*.before-*
+*.pre-*.bak
+*.bak-*
+*.previous-*
+# Local compiler/diagnostic logs from the native build investigation
+/ANDROID_*.txt
+/NATIVE_*.txt
+/NATIVE_*.txt.*
+/NATIVE_COMPLETE_AUDIT_REPORT.md
+/KAPT_INFO.txt
+/KOTLIN_DEPENDENCY.txt
+/hilt-kapt-debug.txt
+
 # Patches / bundles / backups are regeneration or recovery artifacts
 *.patch
 *.bundle

@@ -1,6 +1,20 @@
 {
  "indexes": [
   {
+   "collectionGroup": "calls",
+   "queryScope": "COLLECTION",
+   "fields": [
+    {
+     "fieldPath": "state",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "createdAt",
+     "order": "ASCENDING"
+    }
+   ]
+  },
+  {
    "collectionGroup": "sales",
    "queryScope": "COLLECTION",
    "fields": [

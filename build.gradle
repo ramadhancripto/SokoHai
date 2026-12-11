@@ -1,0 +1,36 @@
+// Root build.gradle for SokoHai - includes both native-app and TWA project
+
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    dependencies {
+        // Android Gradle Plugin - must be compatible with Gradle 8.11.1
+        classpath 'com.android.tools.build:gradle:8.9.1'
+        // Kotlin Gradle Plugin
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.20"
+        classpath 'com.google.devtools.ksp:symbol-processing-gradle-plugin:2.2.20-2.0.3'
+        classpath 'org.jetbrains.kotlin:compose-compiler-gradle-plugin:2.2.20'
+        classpath 'org.jetbrains.kotlin:kotlin-serialization:2.2.20'
+        // Google Services plugin for Firebase
+        classpath 'com.google.gms:google-services:4.4.2'
+        // Firebase Crashlytics plugin
+        classpath 'com.google.firebase:firebase-crashlytics-gradle:2.9.9'
+        // Hilt Gradle plugin
+        classpath "com.google.dagger:hilt-android-gradle-plugin:2.58"
+    }
+}
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+        maven { url 'https://jitpack.io' }
+    }
+}
+
+task clean(type: Delete) {
+    delete rootProject.buildDir
+}

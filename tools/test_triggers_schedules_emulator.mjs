@@ -22,6 +22,8 @@ const eq = (a, b, m) => { if (a !== b) throw new Error(m + ' (got ' + JSON.strin
 const ok = (c, m) => { if (!c) throw new Error(m); };
 const T = Date.now().toString(36);
 const get = async (p) => (await db.doc(p).get()).data();
+const CONV_MUTE_PATH = (c) => 'conversations/' + c;
+const push = require(path.join(ROOT, 'functions', 'push.js'));
 async function written(path, data, run) {   // simulate a Firestore write event exactly as the trigger receives it
   const ref = db.doc(path); const before = await ref.get(); if (data === null) await ref.delete(); else await ref.set(data, { merge: true });
   const after = await ref.get(); const parts = path.split('/');
@@ -39,13 +41,15 @@ const EVENTS = {
   ordersAdminAudit: ['written', 'orders/{docId}'], productsAdminAudit: ['written', 'products/{docId}'], usersAdminAudit: ['written', 'users/{docId}'],
   // [OD-5 + OD-11 2026-11-28] unified audit trail + rate-limit triggers (functions/audit-triggers.js)
   auditWalletLedger: ['created', 'wallet_ledger/{id}'], auditEscrowHolds: ['written', 'escrow_holds/{id}'], auditOrderState: ['updated', 'orders/{orderId}'],
-  supportRequestGuard: ['created', 'support_requests/{rid}'], chatMessageRateGuard: ['created', 'conversations/{convId}/messages/{msgId}']
+  supportRequestGuard: ['created', 'support_requests/{rid}'], chatMessageRateGuard: ['created', 'conversations/{convId}/messages/{msgId}'],
+  // [NATIVE PUSH 2026-12-11] Android chat + incoming-call FCM (functions/push.js)
+  pushOnChatMessage: ['created', 'conversations/{convId}/messages/{msgId}'], pushOnIncomingCall: ['written', 'calls/{id}']
 };
-const SCHEDULES = ['pesapalReconcileSweep', 'platformStatsHourly', 'sokopayAutoRelease', 'inventoryReservationSweep', 'adsDeliverySweep', 'deliveryOfferExpirySweep', 'commerceModesSweep', 'groupBuySweep', 'financeReconcileDaily'];
+const SCHEDULES = ['pesapalReconcileSweep', 'platformStatsHourly', 'sokopayAutoRelease', 'inventoryReservationSweep', 'adsDeliverySweep', 'deliveryOfferExpirySweep', 'commerceModesSweep', 'groupBuySweep', 'financeReconcileDaily', 'pushExpireRingingCalls'];
 const HTTP = ['pesapalIpn', 'sitemapXml'];
-await test('wiring: 17 Firestore triggers (event type + document path), 9 schedules, 2 HTTP endpoints, all europe-west1', async () => {
+await test('wiring: 19 Firestore triggers (event type + document path), 10 schedules, 2 HTTP endpoints, all europe-west1', async () => {
   const bg = Object.keys(fns).filter(k => fns[k] && fns[k].__endpoint && !fns[k].__endpoint.callableTrigger);
-  eq(bg.length, 28, 'background exports ' + bg.join(','));
+  eq(bg.length, 31, 'background exports ' + bg.join(','));
   for (const [n, [kind, docPath]] of Object.entries(EVENTS)) {
     const e = fns[n].__endpoint; ok(e && e.eventTrigger, n + ' trigger');
     eq(e.eventTrigger.eventType, 'google.cloud.firestore.document.v1.' + kind, n + ' type');
@@ -100,6 +104,45 @@ await test('pushOnNotification: off by default (no send); with SKH_PUSH_ENABLED=
   process.env.SKH_PUSH_ENABLED = '1'; await created('notifications/n2' + T, { userId: U, title: 'Oda mpya', type: 'order' }, fns.pushOnNotification.run);
   delete admin.messaging; delete process.env.SKH_PUSH_ENABLED;
   eq(sent, 2, 'sent to both devices'); ok(!(await db.doc('push_tokens/t2' + T).get()).exists, 'dead token pruned'); ok((await db.doc('push_tokens/t1' + T).get()).exists, 'live token kept');
+});
+await test('pushOnChatMessage: only the OTHER participant of a 1:1 conversation is pushed; generic lock-screen text; prefs respected; dead token pruned', async () => {
+  const A = 'g2ca' + T, B = 'g2cb' + T, C = 'conv_' + [A, B].sort().join('_');
+  await db.doc('conversations/' + C).set({ participants: [A, B].sort(), type: 'direct' });
+  await db.doc('push_tokens/cb1' + T).set({ uid: B, token: 'tokB-ok', platform: 'android' }); await db.doc('push_tokens/cb2' + T).set({ uid: B, token: 'tokB-dead', platform: 'android' });
+  await db.doc('push_tokens/cb3' + T).set({ uid: B, token: 'tokB-web', platform: 'web' });
+  await db.doc('push_tokens/ca1' + T).set({ uid: A, token: 'tokA-ok', platform: 'android' });
+  const msgs = [];
+  Object.defineProperty(admin, 'messaging', { value: () => ({ sendEachForMulticast: async (m) => { msgs.push(m); return { successCount: 1, failureCount: 1, responses: m.tokens.map(t => /dead/.test(t) ? { success: false, error: { code: 'messaging/registration-token-not-registered' } } : { success: true }) }; } }), configurable: true, writable: true });
+  const fire = async (id, data) => { const ref = db.doc('conversations/' + C + '/messages/' + id); await ref.set(data); await fns.pushOnChatMessage.run({ data: await ref.get(), params: { convId: C, msgId: id } }); };
+  delete process.env.SKH_PUSH_ENABLED; await fire('m0' + T, { senderId: A, text: 'siri ya biashara' }); eq(msgs.length, 0, 'off by default');
+  process.env.SKH_PUSH_ENABLED = '1';
+  await fire('m1' + T, { senderId: A, text: 'siri ya biashara' });
+  eq(msgs.length, 1, 'one send'); eq(JSON.stringify(msgs[0].tokens.sort()), JSON.stringify(['tokB-dead', 'tokB-ok']), 'recipient B Android devices only; never sender A; never B web token');
+  ok(!JSON.stringify(msgs[0]).includes('siri ya biashara'), 'message text never in the push payload (lock-screen privacy)');
+  eq(msgs[0].data.conversationId, C, 'tap target'); ok(!(await db.doc('push_tokens/cb2' + T).get()).exists, 'dead token pruned');
+  await fire('m2' + T, { senderId: 'intruder' + T, text: 'x' }); eq(msgs.length, 1, 'non-participant sender ignored');
+  await db.doc(CONV_MUTE_PATH(C)).set({ muted: { [B]: true } }, { merge: true }); await fire('m4' + T, { senderId: A, text: 'z' }); eq(msgs.length, 1, 'muted conversation -> no push');
+  await db.doc(CONV_MUTE_PATH(C)).set({ muted: { [B]: false } }, { merge: true });
+  await db.doc('push_prefs/' + B).set({ enabled: true, categories: { chat: false } }); await fire('m3' + T, { senderId: A, text: 'y' }); eq(msgs.length, 1, 'chat prefs off respected');
+  await db.doc('push_prefs/' + B).delete();
+  // De-dup: the notification-centre copy of the SAME chat message must skip B's Android device (already pushed above).
+  const nd = []; const r = await push._testing.deliver('nd' + T, { userId: B, type: 'chat', title: 'Ujumbe Mpya', conversationId: C }, async (m) => { nd.push(m); return { successCount: m.tokens.length, failureCount: 0, responses: m.tokens.map(() => ({ success: true })) }; });
+  eq(JSON.stringify(nd[0].tokens), JSON.stringify(['tokB-web']), 'notification-centre chat push -> web only (no double push on Android) ' + JSON.stringify(r));
+  delete admin.messaging; delete process.env.SKH_PUSH_ENABLED;
+});
+await test('pushOnIncomingCall + pushExpireRingingCalls: fresh audio ring pushes the callee once; stale ringing becomes missed', async () => {
+  const A = 'g2ka' + T, B = 'g2kb' + T, sent = [];
+  await db.doc('push_tokens/kb' + T).set({ uid: B, token: 'tokK-ok', platform: 'android' });
+  Object.defineProperty(admin, 'messaging', { value: () => ({ sendEachForMulticast: async (m) => { sent.push(m); return { successCount: m.tokens.length, failureCount: 0, responses: m.tokens.map(() => ({ success: true })) }; } }), configurable: true, writable: true });
+  process.env.SKH_PUSH_ENABLED = '1';
+  const ring = async (id, data) => { const ref = db.doc('calls/' + id); const before = await ref.get(); await ref.set(data); await fns.pushOnIncomingCall.run({ data: { before, after: await ref.get() }, params: { id } }); };
+  await ring('k1' + T, { from: A, to: B, kind: 'audio', state: 'ringing', createdAt: admin.firestore.Timestamp.now() });
+  eq(sent.length, 1, 'callee pushed'); eq(sent[0].data.callId, 'k1' + T, 'call id'); eq(sent[0].android.notification.channelId, 'sokohai_calls', 'call channel');
+  await ring('k1' + T, { from: A, to: B, kind: 'audio', state: 'ringing', createdAt: admin.firestore.Timestamp.now() });
+  eq(sent.length, 1, 'no duplicate push on re-write while ringing');
+  await db.doc('calls/k2' + T).set({ from: A, to: B, kind: 'audio', state: 'ringing', createdAt: admin.firestore.Timestamp.fromMillis(Date.now() - 5 * 60000) });
+  await fns.pushExpireRingingCalls.run({}); eq((await get('calls/k2' + T)).state, 'missed', 'stale ring marked missed');
+  delete admin.messaging; delete process.env.SKH_PUSH_ENABLED;
 });
 await test('admin audit triggers: system/config change -> admin_audit_log entry', async () => {
   const before = (await db.collection('admin_audit_log').get()).size;

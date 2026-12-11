@@ -16,6 +16,8 @@
          Resolving relative URLs from the site root fixes every route family at once. Must stay before any URL. -->
     <base href="/">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <!-- Owner-configured download offer. Leave empty/absent until a signed release APK has an approved HTTPS URL. -->
+    <meta name="skh-android-apk-url" content="">
     <!-- [PERF 2026-11-08] Firebase SDK inapakiwa kutoka www.gstatic.com na data
          kutoka firestore.googleapis.com (ona js/app/00-bootstrap.js). Preconnect
          hufungua DNS+TLS mapema — hint pekee, haibadilishi tabia yoyote. -->
@@ -1031,13 +1033,13 @@ if(document.readyState==='complete')setTimeout(r,60);else window.addEventListene
         <div id="chatAttachedProduct" style="display:none;"></div>
         <div id="chatComposer" style="position:relative; padding:8px 10px calc(8px + env(safe-area-inset-bottom, 0px)); background:#ffffff; display:flex; gap:8px; align-items:center; border-top:1px solid #e2e8f0; flex-shrink:0; box-shadow:0 -1px 6px rgba(15,23,42,.05);">
             <div class="ch-comp-row">
-            <button type="button" id="chatPlusBtn" class="ch-cbtn" title="Ambatisha faili, picha au mahali" aria-label="Ambatisha" onclick="window.skhChatTogglePlusMenu(event)">
+            <button type="button" id="chatPlusBtn" class="ch-cbtn" title="Ambatisha faili, picha au mahali" aria-label="Ambatisha" aria-haspopup="dialog" aria-controls="chPlusMenu" aria-expanded="false" onclick="window.skhChatTogglePlusMenu(event)">
                 <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             </button>
             <button type="button" id="chatEmojiBtn" class="ch-cbtn" title="Emoji na hisia" aria-label="Emoji na hisia" aria-haspopup="true" aria-expanded="false" onclick="window.skhChatToggleEmoji(event)">
                 <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
             </button>
-            <div id="chPlusMenu" style="display:none; position:absolute; bottom:64px; left:10px; background:#ffffff; border:1px solid #e2e8f0; border-radius:14px; box-shadow:0 12px 30px rgba(15,23,42,.18); padding:6px; z-index:60; flex-direction:column; gap:2px; min-width:220px;">
+            <div id="chPlusMenu" class="ch-pop" hidden role="dialog" aria-label="Ambatisha">
                 <button type="button" class="ch-plus-item" onclick="window.skhChatPickMedia('camera')"><span><span class="skh-ico" data-ico="camera"></span></span> Kamera</button>
                 <button type="button" class="ch-plus-item" onclick="window.skhChatPickMedia('gallery')"><span><span class="skh-ico" data-ico="image"></span></span> Picha &amp; Video</button>
                 <button type="button" class="ch-plus-item" onclick="window.skhChatPickMedia('document')"><span><span class="skh-ico" data-ico="clipboard"></span></span> Hati (Document)</button>
@@ -1046,7 +1048,7 @@ if(document.readyState==='complete')setTimeout(r,60);else window.addEventListene
                 <button type="button" class="ch-plus-item" onclick="window.skhChatAttachOrder()"><span><span class="skh-ico" data-ico="cart"></span></span> Oda (Order)</button>
             </div>
             <div class="ch-comp-field">
-                <input type="text" id="chatInput" aria-label="Andika ujumbe" placeholder="Andika ujumbe..." autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();sendMessage();}">
+                <textarea id="chatInput" rows="1" enterkeyhint="enter" aria-label="Andika ujumbe" placeholder="Andika ujumbe..." autocomplete="off"></textarea>
             </div>
             <button type="button" id="voiceBtn" class="ch-cbtn" title="Rekodi ujumbe wa sauti" aria-label="Rekodi ujumbe wa sauti" onclick="toggleVoiceRecord()">
                 <svg class="ch-mic-ic" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>

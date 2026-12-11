@@ -41,9 +41,21 @@
     window.addEventListener('offline', function () { showNet('offline'); });
     window.addEventListener('online', function () { showNet('online'); });
 
-    // Ikiwa inafunguliwa bila intaneti, onyesha pill mara moja (bila kuvuruga)
+    // Android WebView may not emit navigator's online event after connectivity returns.
+    // The native Compose shell reports validated network transitions through this event.
+    window.addEventListener('skh:native-network', function (event) {
+        var online = !!(event && event.detail && event.detail.online);
+        if (!online) {
+            showNet('offline');
+        } else if (pill && pill.classList.contains('skh-offline')) {
+            showNet('online');
+        }
+    });
+
+    // Ikiwa inafunguliwa bila intaneti, ionyeshe hata script imefika baada ya load.
     if (!navigator.onLine) {
-        window.addEventListener('load', function () { showNet('offline'); });
+        if (document.readyState === 'complete') showNet('offline');
+        else window.addEventListener('load', function () { showNet('offline'); }, { once: true });
     }
 
     // ---------- Empty-state helper (ya matumizi mapya) ----------

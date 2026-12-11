@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="sokohai_green">#0F7A5C</color>
+    <color name="sokohai_green_light">#1B9C7C</color>
+    <color name="sokohai_green_dark">#0A5D45</color>
+    <color name="notification_color">#0F7A5C</color>
+    <color name="colorPrimary">#0F7A5C</color>
+    <color name="colorPrimaryDark">#0F7A5C</color>
+    <color name="colorAccent">#0F7A5C</color>
+    <color name="navigationColor">#0F7A5C</color>
+    <color name="navigationColorDark">#0F7A5C</color>
+    <color name="navigationDividerColor">#0F7A5C</color>
+    <color name="navigationDividerColorDark">#0F7A5C</color>
+    <color name="backgroundColor">#FFFFFF</color>
+    <color name="splash_screen_background">#FFFFFF</color>
+</resources>

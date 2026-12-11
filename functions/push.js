@@ -20,13 +20,16 @@
 
 const { HttpsError } = require('firebase-functions/v2/https');
 const { onCall } = require('./errors'); // [SRV-10] same onCall, wrapped in the shared error contract
-const { onDocumentCreated } = require('firebase-functions/v2/firestore');
+const { onDocumentCreated, onDocumentWritten } = require('firebase-functions/v2/firestore');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
 const admin = require('firebase-admin');
 const crypto = require('crypto');
 
 const REGION = 'europe-west1';
 const db = () => admin.firestore();
 const MAX_TOKENS = 10;
+const CALL_MAX_AGE_MS = 60_000;
+const CALL_SWEEP_MS = 30_000;
 const CATEGORIES = ['orders', 'services', 'payments', 'delivery', 'chat', 'auctions', 'promotions'];
 const DEFAULT_PREFS = { orders: true, services: true, payments: true, delivery: true, chat: true, auctions: true, promotions: false };
 
@@ -123,7 +126,12 @@ async function deliver(notifId, n, sender) {
     const prefs = prefsOf((await db().doc('push_prefs/' + uid).get()).data());
     const cat = categoryOf(n);
     if (!prefs.enabled || !prefs.categories[cat]) return { sent: 0, reason: 'prefs_off', category: cat };
-    const toks = await db().collection('push_tokens').where('uid', '==', uid).limit(MAX_TOKENS).get();
+    const allToks = await db().collection('push_tokens').where('uid', '==', uid).limit(MAX_TOKENS).get();
+    // De-dup: a 1:1 chat message already reaches Android devices through pushOnChatMessage,
+    // so the notification-centre copy goes to web/other devices only (one push per device).
+    const skipAndroid = cat === 'chat' && !!n.conversationId;
+    const toks = { docs: allToks.docs.filter(x => !(skipAndroid && x.data().platform === 'android')) };
+    toks.empty = toks.docs.length === 0;
     if (toks.empty) return { sent: 0, reason: 'no_devices', category: cat };
     const tokens = toks.docs.map(x => x.data().token);
     const msg = {
@@ -158,6 +166,111 @@ async function deliver(notifId, n, sender) {
     await Promise.all(dead.map(r => r.delete()));
     return { sent, failed, pruned: dead.length, retried, category: cat };
 }
+
+async function sendNativeChatPush(event) {
+    const message = event.data && event.data.data();
+    if (!message || process.env.SKH_PUSH_ENABLED !== '1') return;
+    const senderUid = String(message.senderId || '');
+    const conversationId = String(event.params.convId || '');
+    if (!senderUid || !conversationId || !conversationId.startsWith('conv_')) return;
+    const conversationSnapshot = await db().doc('conversations/' + conversationId).get();
+    if (!conversationSnapshot.exists) return;
+    const conversation = conversationSnapshot.data() || {};
+    const participants = Array.isArray(conversation.participants) ? conversation.participants.map(String) : [];
+    if (!participants.includes(senderUid) || participants.length !== 2) return;
+    const recipientUid = participants.find(uid => uid !== senderUid);
+    if (!recipientUid) return;
+
+    const [prefsSnapshot, allTokens] = await Promise.all([
+        db().doc('push_prefs/' + recipientUid).get(),
+        db().collection('push_tokens').where('uid', '==', recipientUid).limit(MAX_TOKENS).get()
+    ]);
+    const prefs = prefsOf(prefsSnapshot.data());
+    if (conversation.muted && conversation.muted[recipientUid]) return; // muted conversation: no push
+    // Android devices only; web devices get the notification-centre push (see deliver()).
+    const tokenSnapshot = { docs: allTokens.docs.filter(doc => doc.data().platform === 'android') };
+    if (!prefs.enabled || !prefs.categories.chat || !tokenSnapshot.docs.length) return;
+    const data = {
+        type: 'chat_message',
+        category: 'chat',
+        conversationId,
+        otherUserId: senderUid
+    };
+    const response = await admin.messaging().sendEachForMulticast({
+        tokens: tokenSnapshot.docs.map(doc => doc.data().token),
+        data,
+        android: {
+            priority: 'high',
+            notification: { channelId: 'sokohai_default', tag: 'skh-chat-' + conversationId, title: 'SokoHai', body: 'Una ujumbe mpya. Fungua SokoHai kuusoma.', visibility: 'private' }
+        }
+    });
+    const dead = [];
+    response.responses.forEach((result, index) => {
+        const code = String(result.error && result.error.code || '');
+        if (!result.success && /registration-token-not-registered|invalid-registration-token/.test(code)) dead.push(tokenSnapshot.docs[index].ref);
+    });
+    if (dead.length) await Promise.all(dead.map(ref => ref.delete()));
+    console.log('[native-chat-push]', JSON.stringify({ conversationId, recipientUid, sent: response.successCount, pruned: dead.length }));
+}
+
+async function sendIncomingCallPush(event) {
+    const after = event.data && event.data.after && event.data.after.data();
+    if (!after || process.env.SKH_PUSH_ENABLED !== '1' || after.state !== 'ringing') return;
+    const callId = String(event.params.id || '');
+    const recipientUid = String(after.to || '');
+    const senderUid = String(after.from || '');
+    if (!callId || !recipientUid || !senderUid || recipientUid === senderUid || after.kind !== 'audio') return;
+    const createdAt = after.createdAt;
+    const createdMs = typeof createdAt === 'string' ? Date.parse(createdAt) : (createdAt && typeof createdAt.toMillis === 'function' ? createdAt.toMillis() : 0);
+    if (!createdMs || Date.now() - createdMs > CALL_MAX_AGE_MS) return;
+
+    const [prefsSnapshot, allTokens] = await Promise.all([
+        db().doc('push_prefs/' + recipientUid).get(),
+        db().collection('push_tokens').where('uid', '==', recipientUid).limit(MAX_TOKENS).get()
+    ]);
+    const prefs = prefsOf(prefsSnapshot.data());
+    const tokenSnapshot = { docs: allTokens.docs.filter(doc => doc.data().platform === 'android') };
+    if (!prefs.enabled || !prefs.categories.chat || !tokenSnapshot.docs.length) return;
+    const response = await admin.messaging().sendEachForMulticast({
+        tokens: tokenSnapshot.docs.map(doc => doc.data().token),
+        data: { type: 'incoming_call', category: 'chat', callId, otherUserId: senderUid },
+        android: {
+            priority: 'high',
+            ttl: CALL_MAX_AGE_MS,
+            notification: { channelId: 'sokohai_calls', tag: 'skh-call-' + callId, title: 'SokoHai', body: 'Simu ya sauti inayoingia. Fungua SokoHai ili kupokea.', visibility: 'private' }
+        }
+    });
+    const dead = [];
+    response.responses.forEach((result, index) => {
+        const code = String(result.error && result.error.code || '');
+        if (!result.success && /registration-token-not-registered|invalid-registration-token/.test(code)) dead.push(tokenSnapshot.docs[index].ref);
+    });
+    if (dead.length) await Promise.all(dead.map(ref => ref.delete()));
+    console.log('[native-call-push]', JSON.stringify({ callId, recipientUid, sent: response.successCount, pruned: dead.length }));
+}
+
+exports.pushOnChatMessage = onDocumentCreated({ document: 'conversations/{convId}/messages/{msgId}', region: REGION }, async event => {
+    try { await sendNativeChatPush(event); }
+    catch (error) { console.warn('[native-chat-push] delivery failed', error && error.message); }
+});
+
+exports.pushOnIncomingCall = onDocumentWritten({ document: 'calls/{id}', region: REGION }, async event => {
+    const before = event.data && event.data.before && event.data.before.data();
+    const after = event.data && event.data.after && event.data.after.data();
+    if (!after || after.state !== 'ringing' || (before && before.state === 'ringing')) return;
+    try { await sendIncomingCallPush(event); }
+    catch (error) { console.warn('[native-call-push] delivery failed', error && error.message); }
+});
+
+exports.pushExpireRingingCalls = onSchedule({ schedule: 'every 1 minutes', region: REGION, timeZone: 'Africa/Dar_es_Salaam' }, async () => {
+    // 105-calls.js writes createdAt with serverTimestamp(), so compare against a Timestamp.
+    const cutoff = admin.firestore.Timestamp.fromMillis(Date.now() - CALL_MAX_AGE_MS);
+    const snapshot = await db().collection('calls').where('state', '==', 'ringing').where('createdAt', '<', cutoff).limit(100).get();
+    if (snapshot.empty) return;
+    const batch = db().batch();
+    snapshot.docs.forEach(doc => batch.update(doc.ref, { state: 'missed', missedAt: new Date().toISOString() }));
+    await batch.commit();
+});
 
 exports.pushOnNotification = onDocumentCreated({ document: 'notifications/{id}', region: REGION }, async (event) => {
     const n = event.data && event.data.data();

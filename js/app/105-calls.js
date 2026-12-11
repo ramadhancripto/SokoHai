@@ -48,6 +48,12 @@
         lastRemoteOfferSdp: '',
         lobbyUnsub: null,
         lobbyBc: null,
+        lobbyGeneration: 0,
+        seenIncoming: Object.create(null),
+        callHistoryUnsub: null,
+        callHistory: [],
+        callStateUnsub: null,
+        pendingNotificationCallId: null,
         camFacing: 'user',
         state: 'idle'
     };
@@ -95,7 +101,7 @@
                 return skh.onSnapshot(ref, function (snap) {
                     var d = snap && snap.data ? snap.data() : null;
                     if (d) cb(d);
-                }, function () {});
+                }, function (error) { console.warn('[SokoHai call signaling] listener failed', error && error.code); });
             },
             close: function () {}
         };
@@ -492,6 +498,11 @@
         var partnerName = core.partnerName || 'Mawasiliano';
         // [RTC-NAT 2026-12-03] refresh short-lived TURN credentials if a config URL is set
         try { if (window.skhRtc && window.skhRtc.ensureFresh) window.skhRtc.ensureFresh(); } catch (eIce) {}
+        if (kind === 'audio') {
+            if (!window.__skhNativeAudioCallPermission) {
+                toast('SokoHai itaomba ruhusa ya kipaza sauti ili kuunganisha simu.', 'info', 4200);
+            }
+        }
         var callId = 'call_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
         var call = { id: callId, from: me(), to: partnerUid, fromName: myName(), toName: partnerName, kind: kind, role: 'caller' };
         S.call = call;
@@ -538,11 +549,21 @@
             return;
         }
         if (S.transport.mode === 'local') toast('Simu inaita (hali ya majaribio ya kivinjari kimoja).', 'info', 3600);
+        // Caller-side no-answer timeout: mark missed (same 45s window as the callee).
+        S.outgoingTimeout = setTimeout(function () {
+            if (S.call && S.call.id === callId && S.call.role === 'caller' && !S.gotAnswer && S.state !== 'connected') {
+                try { S.transport && S.transport.update({ state: 'missed', missedAt: new Date().toISOString() }).catch(function () {}); } catch (eM) {}
+                setState('missed', 'Hakujibu simu');
+                appendCallHistory({ id: callId, state: 'missed', kind: kind, from: call.from, to: call.to });
+                setTimeout(function () { cleanup(); }, 1500);
+            }
+        }, 45000);
 
         S.unwatch = S.transport.watchCall(async function (d) {
             if (!d || !S.pc) return;
-            if (d.state === 'declined') { setState('declined', 'Amekataa simu'); setTimeout(function () { cleanup(); }, 1200); return; }
-            if (d.state === 'ended' || d.state === 'failed') { setState('ended', 'Simu imekatika'); setTimeout(function () { cleanup(); }, 1000); return; }
+            if (d.state === 'declined') { setState('declined', 'Amekataa simu'); appendCallHistory(d); setTimeout(function () { cleanup(); }, 1200); return; }
+            if (d.state === 'missed') { setState('missed', 'Hakujibu simu'); appendCallHistory(d); setTimeout(function () { cleanup(); }, 1800); return; }
+            if (d.state === 'ended' || d.state === 'failed') { setState(d.state, d.state === 'failed' ? 'Simu imeshindikana' : 'Simu imekatika'); appendCallHistory(d); setTimeout(function () { cleanup(); }, 1000); return; }
             // [RTC-NAT 2026-12-03] Accept a first answer AND a re-answer produced by
             // an ICE restart (same signalling fields, new SDP). Replays are ignored.
             if (d.answer && (!window.skhRtc || !window.skhRtc.shouldApplyAnswer
@@ -575,8 +596,31 @@
         showIncoming(info);
         // Funga simu yenyewe ikiisha muda (45s)
         S.incomingTimeout = setTimeout(function () {
-            if (S.state === 'idle' || (S.call && S.call.role === 'callee' && !S.accepted)) declineIncoming();
+            if (S.state === 'idle' || (S.call && S.call.role === 'callee' && !S.accepted)) missIncoming();
         }, 45000);
+        // Stop ringing if the caller hangs up / the server marks the call missed before we answer.
+        try {
+            S.incomingUnwatch = S.incomingTransport.watchCall(function (d) {
+                if (!d || S.accepted) return;
+                if (d.state === 'ended' || d.state === 'missed' || d.state === 'failed') {
+                    appendCallHistory(d);
+                    hideIncoming();
+                    if (S.incomingTimeout) clearTimeout(S.incomingTimeout);
+                    toast(d.state === 'missed' ? 'Simu uliyokosa' : 'Mpigaji amekata simu', 'info', 2600);
+                    cleanup();
+                }
+            });
+        } catch (e) {}
+    }
+
+    function missIncoming() {
+        hideIncoming();
+        if (S.incomingTimeout) clearTimeout(S.incomingTimeout);
+        try {
+            if (S.incomingTransport) S.incomingTransport.update({ state: 'missed', missedAt: new Date().toISOString() });
+        } catch (e) {}
+        appendCallHistory({ id: S.call && S.call.id, state: 'missed', kind: S.call && S.call.kind, from: S.call && S.call.from, to: me() });
+        cleanup();
     }
 
     async function acceptIncoming() {
@@ -618,7 +662,7 @@
 
         S.unwatch = S.transport.watchCall(async function (d) {
             if (!d) return;
-            if (d.state === 'ended' || d.state === 'failed') { setState('ended', 'Simu imeisha'); setTimeout(function () { cleanup(); }, 900); return; }
+            if (d.state === 'ended' || d.state === 'failed' || d.state === 'missed') { setState(d.state, d.state === 'failed' ? 'Simu imeshindikana' : 'Simu imeisha'); appendCallHistory(d); setTimeout(function () { cleanup(); }, 900); return; }
             // [RTC-NAT 2026-12-03] A re-offer arrives when the caller restarts ICE
             // after a NAT/firewall failure. Answer it in place — no new call doc.
             var fresh = d.offer && (!window.skhRtc || !window.skhRtc.shouldApplyReoffer
@@ -696,6 +740,24 @@
         toast(S.speakerOn ? 'Spikaa imewashwa' : 'Sauti imepunguzwa', 'info', 1500);
     }
 
+    /* Call history: the calls/{id} document is the persisted record (party-scoped by rules);
+       this keeps a short in-session list and emits an event for UI surfaces. */
+    function appendCallHistory(d) {
+        if (!d || !d.id) return;
+        if (S.callHistory.some(function (h) { return h.id === d.id && h.state === d.state; })) return;
+        S.callHistory.unshift({ id: d.id, state: d.state, kind: d.kind, from: d.from, to: d.to, at: new Date().toISOString() });
+        if (S.callHistory.length > 30) S.callHistory.length = 30;
+        try { window.dispatchEvent(new CustomEvent('skh:call-history', { detail: S.callHistory.slice(0, 1)[0] })); } catch (e) {}
+    }
+    function callCreatedMs(d) {
+        var c = d && d.createdAt;
+        if (!c) return 0;
+        if (typeof c === 'string') return Date.parse(c) || 0;
+        if (typeof c.toMillis === 'function') return c.toMillis();
+        if (typeof c.seconds === 'number') return c.seconds * 1000;
+        return 0;
+    }
+
     /* ------------------------------------------------------ 9. KUFUNGA */
     function hangup(reason) {
         try {
@@ -708,8 +770,14 @@
         stopTimer();
         stopRinging();
         hideIncoming();
+        try { if (S.outgoingTimeout) clearTimeout(S.outgoingTimeout); } catch (eOt) {}
+        S.outgoingTimeout = null;
+        try { if (S.incomingTimeout) clearTimeout(S.incomingTimeout); } catch (eIt) {}
+        S.incomingTimeout = null;
         setTimeout(hideOverlay, 200);
         try { if (S.unwatch) S.unwatch(); } catch (e) {}
+        try { if (S.incomingUnwatch) S.incomingUnwatch(); } catch (eIu) {}
+        S.incomingUnwatch = null;
         try { if (S.monitor) S.monitor.stop(); } catch (e0) {}
         try { if (S.pc) { S.pc.getSenders().forEach(function (s) { try { s.track && s.track.stop(); } catch (e) {} }); S.pc.close(); } } catch (e2) {}
         try { if (S.localStream) S.localStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e3) {}
@@ -743,6 +811,11 @@
                         var d = ch.doc.data() || {};
                         if (d.state !== 'ringing' || !d.offer) return;
                         if (String(d.from) === me()) return;
+                        // Ignore stale ringing docs (e.g. app reopened long after); server marks them missed.
+                        var age = Date.now() - callCreatedMs(d);
+                        if (callCreatedMs(d) && age > 60000) return;
+                        if (S.seenIncoming[d.id]) return;
+                        S.seenIncoming[d.id] = true;
                         incomingOffer(d);
                     });
                 }, function (err) {
@@ -816,6 +889,7 @@
         accept: acceptIncoming,
         decline: declineIncoming,
         state: function () { return { state: S.state, mode: S.mode, call: S.call }; },
+        history: function () { return S.callHistory.slice(); },
         // [RTC-NAT 2026-12-03] sanitised diagnostics for device testing and bug reports:
         // never contains a TURN credential.
         diagnostics: function () {

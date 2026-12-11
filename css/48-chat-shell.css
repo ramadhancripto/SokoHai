@@ -212,13 +212,22 @@ html body #chatModal .ch-comp-field:focus-within {
     box-shadow: 0 0 0 3px rgba(24, 169, 130, .12);
 }
 html body #chatModal #chatInput {
+    --ch-input-pad-y: 10px;
+    --ch-input-pad-x: 14px;
     flex: 1 1 auto;
+    box-sizing: border-box;
     min-width: 0;
     width: 100%;
+    max-height: clamp(calc(1.35em + 2 * var(--ch-input-pad-y)), calc(var(--ch-vh, 100vh) * .30), calc(5.4em + 2 * var(--ch-input-pad-y)));
+    resize: none;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scroll-behavior: auto; /* Keep caret/scroll restoration immediate during resize. */
     border: 0 !important;
     outline: none !important;
     background: transparent !important;
-    padding: 10px 14px !important;
+    padding: var(--ch-input-pad-y) var(--ch-input-pad-x) !important;
+    font-family: inherit;
     font-size: 14.5px !important;
     line-height: 1.35 !important;
     color: #14342B !important;
@@ -296,6 +305,10 @@ html body #chatModal .ch-pop {
     padding: 8px;
     min-width: 240px;
     max-width: min(320px, calc(100vw - 24px));
+    max-height: var(--ch-pop-room, 55vh);
+    box-sizing: border-box;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
     animation: chPopIn .14s ease;
 }
 html body #chatModal .ch-pop[hidden] { display: none !important; }
@@ -370,8 +383,16 @@ html body #chatModal .ch-emoji-grid button:hover { background: #F1F8F5; }
     html body #chatModal .ch-cbtn svg { width: 18px; height: 18px; }
     html body #chatModal #chatSendBtn { width: 40px !important; height: 40px !important; }
     html body #chatModal .ch-comp-row { gap: 5px; }
-    html body #chatModal #chatInput { padding: 9px 12px !important; font-size: 14px !important; }
+    html body #chatModal #chatInput { --ch-input-pad-y: 9px; --ch-input-pad-x: 12px; font-size: 14px !important; }
     html body #chatModal .ch-emoji-grid { grid-template-columns: repeat(6, 1fr); }
+}
+
+/* Recover writing space on the narrowest screens without shrinking the controls. */
+@media (max-width: 360px) {
+    html body #chatModal #chatComposer { padding-inline: 6px !important; }
+    html body #chatModal .ch-comp-row { gap: 3px; }
+    html body #chatModal .ch-comp-field { padding-inline: 1px; }
+    html body #chatModal #chatInput { --ch-input-pad-x: 8px; }
 }
 
 /* Skrini nyembamba sana: acha vitufe vitatu tu vya muhimu vya biashara */

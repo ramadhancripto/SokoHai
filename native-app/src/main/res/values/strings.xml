@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SokoHai</string>
+    <string name="launcher_name">SokoHai</string>
+    <string name="launch_url">https://sokohai.com/index.html?source=pwa</string>
+    <string name="web_manifest_url">https://sokohai.com/sokohai-manifest.json</string>
+    <string name="full_scope_url">https://sokohai.com/</string>
+    <string name="host_name">sokohai.com</string>
+    <string name="provider_authority">com.sokohai.app.fileprovider</string>
+    <string name="fallback_type">webview</string>
+    <string name="orientation">portrait</string>
+    <string name="generator_app">bubblewrap-cli</string>
+    <string name="enable_site_settings_shortcut">true</string>
+    <string name="asset_statements">
+        [{
+            "relation": ["delegate_permission/common.handle_all_urls"],
+            "target": {
+                "namespace": "web",
+                "site": "https://sokohai.com"
+            }
+        },
+        {
+            "relation": ["delegate_permission/common.handle_all_urls"],
+            "target": {
+                "namespace": "android_app",
+                "package_name": "com.sokohai.app",
+                "sha256_cert_fingerprints": ["47:B3:45:B9:68:73:58:E6:A8:DE:6C:26:2E:D8:2C:D3:FD:9C:E0:84:6B:DF:C4:E6:6B:F8:71:E7:C8:38:E6:74"]
+            }
+        }]
+    </string>
+</resources>

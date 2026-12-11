@@ -101,12 +101,17 @@ html body #chatListModal #inboxList {
 }
 html body #chatListModal #inboxList > * { max-width: none !important; margin-left: 0 !important; margin-right: 0 !important; }
 
-/* Mazungumzo: skrini yote; ujumbe unabaki kwenye safu ya 780px katikati. */
+/* Direct chat follows the visible screen, including when a keyboard covers it. */
+html body #chatModal {
+    top: var(--ch-vtop, 0px) !important;
+    bottom: auto !important;
+    height: var(--ch-vh, 100vh) !important;
+    height: var(--ch-vh, 100dvh) !important;
+}
 html body #chatModal .chat-card {
     display: flex !important;
     flex-direction: column !important;
-    height: 100vh !important;
-    height: 100dvh !important;
+    height: 100% !important;
     border-radius: 0 !important;
     overflow: hidden !important;
 }

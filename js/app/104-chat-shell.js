@@ -59,7 +59,7 @@
         POPS.forEach(function (id) {
             if (id === exceptId) return;
             var el = document.getElementById(id);
-            if (el) { el.hidden = true; el.style.display = 'none'; }
+            if (el) el.hidden = true;
             var b = document.getElementById(BTNS[id]);
             if (b) { b.classList.remove('is-open'); b.setAttribute('aria-expanded', 'false'); }
         });
@@ -72,8 +72,7 @@
         var willOpen = !!el.hidden;
         closeAll(id);
         el.hidden = !willOpen;
-        el.style.display = willOpen ? 'flex' : 'none';
-        if (id === 'chEmojiPop') { el.style.display = willOpen ? 'block' : 'none'; buildEmojiGrid(); }
+        if (willOpen) fitPopovers();
         var b = document.getElementById(BTNS[id]);
         if (b) {
             b.classList.toggle('is-open', willOpen);
@@ -84,17 +83,31 @@
     window.skhChatPopClose = function () { closeAll(null); };
     window.skhChatToggleEmoji = function (ev) { togglePop('chEmojiPop', ev); };
     window.skhChatToggleTrade = function (ev) { togglePop('chTradePop', ev); };
+    window.skhChatTogglePlusMenu = function (ev) { togglePop('chPlusMenu', ev); };
+
+    function openPopover() {
+        for (var i = 0; i < POPS.length; i++) {
+            var pop = document.getElementById(POPS[i]);
+            if (pop && !pop.hidden) return pop;
+        }
+        return null;
+    }
 
     // Bonyeza nje au Escape → funga popovers zote.
     document.addEventListener('click', function (e) {
         var t = e.target;
-        if (!t) return;
-        if (t.closest && (t.closest('.ch-pop') || t.closest('.ch-cbtn') || t.closest('#chatPlusMenu') || t.closest('#chatPlusBtn'))) return;
+        if (!t || !openPopover() || (t.closest && t.closest('.ch-pop, #chatPlusBtn, #chatEmojiBtn, #chatTradeBtn'))) return;
         closeAll(null);
     }, true);
     document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') closeAll(null);
-    });
+        if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented || !modal || !modal.getClientRects().length) return;
+        var pop = openPopover();
+        if (!pop) return;
+        e.preventDefault(); // The navigation Back handler runs in the bubble phase.
+        var restoreFocus = pop.contains(document.activeElement);
+        closeAll(null);
+        if (restoreFocus) document.getElementById(BTNS[pop.id])?.focus();
+    }, true);
 
     /* ------------------------------ 3. KICHWA: hali ya mwenzako */
     // Hali inaandikwa na sehemu nyingine za mfumo (typing/etc); hii ni default
@@ -125,8 +138,83 @@
         recTimer = setInterval(tick, 500);
     };
 
-    /* ------------------------------------------------- 6. INIT */
-    function init() { buildEmojiGrid(); }
+    /* ----------------------------------------------- 5. COMPOSER */
+    var modal, composer, input;
+
+    function resizeInput() {
+        if (!input || !input.getClientRects().length) return;
+        var scrollTop = input.scrollTop;
+        input.style.height = 'auto'; // Shrink as well as grow; CSS caps the result.
+        if (!input.value) return; // A wrapping placeholder must not grow the empty field.
+        input.style.height = input.scrollHeight + 'px';
+        input.scrollTop = scrollTop;
+    }
+    // Draft restore, edit and send must not emit a user input event.
+    window.skhChatResizeInput = resizeInput;
+
+    function fitPopovers() {
+        if (!composer || !openPopover()) return;
+        var room = composer.getBoundingClientRect().top - modal.getBoundingClientRect().top;
+        composer.style.setProperty('--ch-pop-room', Math.max(0, room) + 'px');
+    }
+
+    function init() {
+        buildEmojiGrid();
+        modal = document.getElementById('chatModal');
+        composer = document.getElementById('chatComposer');
+        input = document.getElementById('chatInput');
+        if (!modal || !composer || !input) return;
+
+        var composing = false;
+        input.addEventListener('compositionstart', function () { composing = true; });
+        input.addEventListener('compositionend', function () { composing = false; });
+        input.addEventListener('blur', function () { composing = false; });
+        input.addEventListener('input', resizeInput);
+        input.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter' || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+            if (composing || e.isComposing || e.keyCode === 229 || typeof window.sendMessage !== 'function') return;
+            e.preventDefault();
+            if (!e.repeat) window.sendMessage();
+        });
+
+        var frame = 0;
+        var vp = window.visualViewport;
+        function syncViewport() {
+            frame = 0;
+            var keyboardViewport = vp && vp.height > 0 && vp.scale === 1;
+            if (keyboardViewport) {
+                modal.style.setProperty('--ch-vh', Math.floor(vp.height) + 'px');
+                modal.style.setProperty('--ch-vtop', Math.max(0, vp.offsetTop) + 'px');
+            } else {
+                modal.style.removeProperty('--ch-vh');
+                modal.style.removeProperty('--ch-vtop');
+            }
+            resizeInput();
+            fitPopovers();
+        }
+        function scheduleLayout() {
+            if (!frame) frame = requestAnimationFrame(syncViewport);
+        }
+        if (vp) {
+            vp.addEventListener('resize', scheduleLayout);
+            vp.addEventListener('scroll', scheduleLayout);
+        }
+        window.addEventListener('resize', scheduleLayout);
+        if (window.ResizeObserver) {
+            var width = 0;
+            var observer = new ResizeObserver(function () {
+                var nextWidth = input.offsetWidth;
+                if (nextWidth !== width) {
+                    width = nextWidth;
+                    scheduleLayout();
+                }
+                fitPopovers();
+            });
+            observer.observe(input);
+            observer.observe(modal);
+        }
+        syncViewport();
+    }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
     else init();
 })();

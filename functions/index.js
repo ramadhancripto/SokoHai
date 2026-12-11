@@ -4464,7 +4464,7 @@ const groupBuyEngine = require('./group-buy');
 ['groupBuyCommitJoin','groupBuyLeave','groupBuyCancel','groupBuySettleNow','groupBuySweep','adminGroupBuyList','adminSetGroupBuyPolicy'].forEach(n => { exports[n] = groupBuyEngine[n]; });
 // [R15] web push (FCM) on top of the in-app notification centre; sends only when SKH_PUSH_ENABLED=1
 const pushEngine = require('./push');
-['pushRegisterToken','pushUnregisterToken','pushSetPrefs','pushOnNotification'].forEach(n => { exports[n] = pushEngine[n]; });
+['pushRegisterToken','pushUnregisterToken','pushSetPrefs','pushOnNotification','pushOnChatMessage','pushOnIncomingCall','pushExpireRingingCalls'].forEach(n => { exports[n] = pushEngine[n]; });
 // Test hook (emulator only): run the auction sweep now. Not a deployed function (not an onCall/onSchedule).
 Object.defineProperty(exports, '_commerceSweepForTest', { enumerable: false, value: () => commerceModes._testing.sweepAuctions() });
 const adminAuthority = require('./admin-authority');

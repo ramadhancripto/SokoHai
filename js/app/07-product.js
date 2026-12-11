@@ -1387,7 +1387,10 @@ window.startChat = function() {
     }
 
     var input = document.getElementById('chatInput');
-    if(input) input.value = "Habari, nimevutiwa na " + greetRef + ": " + (p.title || '');
+    if(input) {
+        input.value = "Habari, nimevutiwa na " + greetRef + ": " + (p.title || '');
+        window.skhChatResizeInput?.();
+    }
 
     // Fungua moja kwa moja kupitia mfumo mpya wa skhChatOpen
     if (typeof window.skhChatOpen === 'function') {
@@ -1595,13 +1598,17 @@ window.sendMessage = async function() {
     };
 
     input.value = "";
+    window.skhChatResizeInput?.();
 
     // [OPTIMISTIC UI] Onyesha meseji papo hapo (hata kabla server haijajibu)
     const chatDiv = document.getElementById('chatMessages');
     if(chatDiv) {
         const bubble = document.createElement('div');
         bubble.className = 'chat-bubble me';
-        bubble.innerHTML = skh.skhEscape(text);
+        const message = document.createElement('span');
+        message.style.whiteSpace = 'pre-wrap';
+        message.textContent = text;
+        bubble.appendChild(message);
         chatDiv.appendChild(bubble);
         chatDiv.scrollTop = chatDiv.scrollHeight;
     }

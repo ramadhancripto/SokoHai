@@ -2343,6 +2343,7 @@ import { skh } from './00-bootstrap.js';
                 var myDraft = (conv.data && conv.data.drafts && conv.data.drafts[myUid()]) || null;
                 if (myDraft && myDraft.text && !core._draftRestored) { inp.value = myDraft.text; core._draftRestored = true; }
             } catch (e) { /* ignore */ }
+            window.skhChatResizeInput?.();
             inp.oninput = function () {
                 window.skhChatTyping();
                 if (typeof window.skhNegoIntentHint === 'function') window.skhNegoIntentHint(inp.value);
@@ -2869,6 +2870,7 @@ import { skh } from './00-bootstrap.js';
         var input = document.getElementById('chatInput');
         var send = document.getElementById('chatSendBtn');
         if (!composer || !input) return;
+        window.skhChatResizeInput?.();
         var host = document.getElementById('chatEditChip');
         if (!host) {
             host = document.createElement('div');
@@ -3911,6 +3913,7 @@ import { skh } from './00-bootstrap.js';
         }
         if (res.ok) {
             input.value = '';
+            window.skhChatResizeInput?.();
             core.replyTo = null;
             renderReplyChip();
         } else if (res.error === 'blocked') {
@@ -3994,8 +3997,10 @@ import { skh } from './00-bootstrap.js';
             greetRef = 'bidhaa hii';
         }
         var input = document.getElementById('chatInput');
-        if (input && openOpts.prefill !== false) input.value = 'Habari, nimevutiwa na ' + greetRef + ': ' + (p.title || '');
-        if (input && openOpts.prefill === false) input.value = '';
+        if (input) {
+            input.value = openOpts.prefill === false ? '' : 'Habari, nimevutiwa na ' + greetRef + ': ' + (p.title || '');
+            window.skhChatResizeInput?.();
+        }
 
         return window.skhChatOpen(sellerUid, sellerName, {
             ctx: 'p_' + p.id, type: 'direct', email: sellerEmail,
@@ -4096,19 +4101,6 @@ import { skh } from './00-bootstrap.js';
        Spec §15 (composer) na §16 (message actions). Hakuna ukuta wa vitufe:
        chaguzi zinaonekana tu baada ya kubonyeza + au long-press/right-click.
        ============================================================ */
-    window.skhChatTogglePlusMenu = function (ev) {
-        if (ev) ev.stopPropagation();
-        var m = document.getElementById('chPlusMenu');
-        if (!m) return;
-        var open = m.style.display === 'flex';
-        document.removeEventListener('click', window._skhPlusClose);
-        m.style.display = open ? 'none' : 'flex';
-        if (!open) {
-            window._skhPlusClose = function () { m.style.display = 'none'; document.removeEventListener('click', window._skhPlusClose); };
-            setTimeout(function () { document.addEventListener('click', window._skhPlusClose); }, 0);
-        }
-    };
-
     // Camera / Gallery / Document → dirisha la faili (native picker).
     window.skhChatPickMedia = function (kind) {
         var inp = document.getElementById('chatFileInput');
@@ -4117,13 +4109,13 @@ import { skh } from './00-bootstrap.js';
         if (kind === 'camera') { inp.setAttribute('capture', 'environment'); inp.setAttribute('accept', 'image/*,video/*'); }
         else if (kind === 'gallery') { inp.setAttribute('accept', 'image/*,video/*'); }
         else if (kind === 'document') { inp.setAttribute('accept', '.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,image/*'); }
-        window.skhChatTogglePlusMenu();
+        window.skhChatPopClose?.();
         inp.click();
     };
 
     // Location → geolocation (au andika jina la mahali).
     window.skhChatAttachLocation = async function () {
-        window.skhChatTogglePlusMenu();
+        window.skhChatPopClose?.();
         var core = skh.chatCore || {};
         if (!core.convId || !core.partnerUid) { alert(T('ch_open_first', 'Fungua chat kwanza.')); return; }
         var sendLoc = function (loc) {
@@ -4144,7 +4136,7 @@ import { skh } from './00-bootstrap.js';
 
     // Product → orodha ya bidhaa zako (muuzaji) kushiriki kwenye chat.
     window.skhChatAttachProduct = async function () {
-        window.skhChatTogglePlusMenu();
+        window.skhChatPopClose?.();
         var host = document.getElementById('chatAttachProductList');
         var modal = document.getElementById('chatAttachProductModal');
         if (!host || !modal) { alert(T('ch_open_first', 'Fungua chat kwanza.')); return; }
@@ -4171,7 +4163,7 @@ import { skh } from './00-bootstrap.js';
 
     // Order → orodha ya oda zako (mnunuzi) kushiriki kwenye chat.
     window.skhChatAttachOrder = async function () {
-        window.skhChatTogglePlusMenu();
+        window.skhChatPopClose?.();
         var host = document.getElementById('chatAttachOrderList');
         var modal = document.getElementById('chatAttachOrderModal');
         if (!host || !modal) { alert(T('ch_open_first', 'Fungua chat kwanza.')); return; }

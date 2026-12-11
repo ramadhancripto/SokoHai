@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <include domain="sharedpref" path="." />
+    <include domain="database" path="." />
+    <include domain="file" path="." />
+    <!-- FCM registration is per-device: never restore it onto another phone. -->
+    <exclude domain="sharedpref" path="sokohai_push_state.xml" />
+</full-backup-content>
