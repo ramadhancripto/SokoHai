@@ -416,6 +416,8 @@
         if (rv) rv.srcObject = S.remoteStream;
 
         pc.ontrack = function (ev) {
+            // a late event from a connection that was already cleaned up must not crash the page
+            if (S.pc !== pc || !S.remoteStream) return;
             (ev.streams && ev.streams[0] ? ev.streams[0].getTracks() : [ev.track]).forEach(function (t) {
                 if (!S.remoteStream.getTracks().some(function (x) { return x.id === t.id; })) S.remoteStream.addTrack(t);
             });
@@ -428,16 +430,19 @@
             watchRemoteVideo();
         };
 
+        /* [CALL FIX 2026-12-11] Local candidates are KEPT and only sent once the signalling document exists.
+           Before: the caller's first (host) candidates were written with updateDoc() BEFORE ring() created
+           calls/{id}; the write failed (not-found), the error was swallowed and ring() then wrote
+           fromCandidates: [] — the callee never learned them and ICE often failed ~12 s after "Kubali". */
+        S.localCands = [];
+        S.remoteCands = [];
+        S.candChain = Promise.resolve();
+        S.signalReady = role === 'callee';      // the callee answers an EXISTING document
         pc.onicecandidate = function (ev) {
             if (!ev.candidate) return;
-            var key = role === 'caller' ? 'fromCandidates' : 'toCandidates';
-            var patch = {}; patch[key] = { __localAppend: true, value: ev.candidate.toJSON() };
-            if (transport.mode === 'firestore') {
-                patch[key] = skh.arrayUnion(ev.candidate.toJSON());
-                transport.update(patch).catch(function () {});
-            } else {
-                transport.update(patch).catch(function () {});
-            }
+            var c = ev.candidate.toJSON();
+            S.localCands.push(c);
+            if (S.signalReady) sendLocalCandidate(transport, role, c);
         };
 
         // [RTC-NAT 2026-12-03] connection state is owned by the shared monitor:
@@ -462,12 +467,53 @@
         }, 700);
     }
 
-    async function applyRemoteCandidates(list) {
-        if (!S.pc || !Array.isArray(list)) return;
+    function sendLocalCandidate(transport, role, c) {
+        var key = role === 'caller' ? 'fromCandidates' : 'toCandidates';
+        var patch = {};
+        patch[key] = transport.mode === 'firestore' ? skh.arrayUnion(c) : { __localAppend: true, value: c };
+        return transport.update(patch).catch(function (e) {
+            try { console.warn('[call] ICE candidate not sent', e && (e.code || e.message)); } catch (e2) {}
+        });
+    }
+
+    /* [CALL FIX 2026-12-11] Remote candidates are BUFFERED until the remote description is set, and applied
+       strictly in order (one chain). Before: a candidate arriving before the answer/offer was applied threw
+       InvalidStateError, the error was swallowed and the index still advanced, so it was lost for good. */
+    function applyRemoteCandidates(list) {
+        if (Array.isArray(list)) S.remoteCands = list;
+        S.candChain = (S.candChain || Promise.resolve()).then(drainRemoteCandidates, drainRemoteCandidates);
+        return S.candChain;
+    }
+    async function drainRemoteCandidates() {
+        var pc = S.pc;
+        if (!pc || !pc.remoteDescription) return;          // kept; drained again after setRemoteDescription
+        var list = S.remoteCands || [];
         for (var i = S.appliedRemote; i < list.length; i++) {
-            try { await S.pc.addIceCandidate(new RTCIceCandidate(list[i])); } catch (e) {}
+            if (S.pc !== pc) return;
+            try { await pc.addIceCandidate(new RTCIceCandidate(list[i])); }
+            catch (e) {
+                if (!pc.remoteDescription) return;           // not consumed: retried later
+                try { console.warn('[call] remote ICE candidate rejected', e && (e.name || e.message)); } catch (e2) {}
+            }
             S.appliedRemote = i + 1;
         }
+    }
+    /* Snapshots are processed one at a time: an async handler awaiting setRemoteDescription() must not
+       overlap the next snapshot (that overlap applied candidates before the answer). */
+    function serialSignals(fn) {
+        var chain = Promise.resolve();
+        return function (d) {
+            chain = chain.then(function () { return fn(d); }).catch(function (e) {
+                try { console.warn('[call] signalling step failed', e && (e.code || e.message)); } catch (e2) {}
+            });
+            return chain;
+        };
+    }
+    function failCall(text) {
+        stopTimer();
+        setState('failed', 'Simu imeshindikana');
+        toast(text || 'Simu imeshindikana — angalia mtandao kisha ujaribu tena.', 'error', 4600);
+        setTimeout(function () { hangup('failed'); }, 1200);
     }
 
     function startTimer() {
@@ -535,11 +581,16 @@
             fromName: call.fromName, toName: call.toName,
             kind: kind, state: 'ringing', role: 'caller',
             offer: { type: pc.localDescription.type, sdp: pc.localDescription.sdp },
-            fromCandidates: [], toCandidates: [],
+            // candidates gathered while the document did not exist yet travel WITH it
+            fromCandidates: S.localCands.slice(), toCandidates: [],
             createdAt: (firestoreReady() && skh.serverTimestamp) ? skh.serverTimestamp() : new Date().toISOString()
         };
+        var sentWithRing = payload.fromCandidates.length;
         try {
             await S.transport.ring(payload);
+            // the document exists now: send what arrived meanwhile, then trickle normally
+            S.signalReady = true;
+            S.localCands.slice(sentWithRing).forEach(function (c) { sendLocalCandidate(S.transport, 'caller', c); });
         } catch (e) {
             var denied = String((e && (e.code || e.message)) || '').toLowerCase().indexOf('permission') !== -1;
             toast(denied
@@ -559,7 +610,7 @@
             }
         }, 45000);
 
-        S.unwatch = S.transport.watchCall(async function (d) {
+        S.unwatch = S.transport.watchCall(serialSignals(async function (d) {
             if (!d || !S.pc) return;
             if (d.state === 'declined') { setState('declined', 'Amekataa simu'); appendCallHistory(d); setTimeout(function () { cleanup(); }, 1200); return; }
             if (d.state === 'missed') { setState('missed', 'Hakujibu simu'); appendCallHistory(d); setTimeout(function () { cleanup(); }, 1800); return; }
@@ -571,13 +622,18 @@
                 : window.skhRtc.shouldApplyAnswer(S.pc.signalingState, S.lastAnswerSdp, d.answer))) {
                 S.gotAnswer = true;
                 S.lastAnswerSdp = d.answer.sdp || '';
+                if (S.outgoingTimeout) { clearTimeout(S.outgoingTimeout); S.outgoingTimeout = null; }
                 try {
                     await S.pc.setRemoteDescription(new RTCSessionDescription(d.answer));
+                    // "accepted" is NOT "connected": the monitor reports connected only when media flows
                     if (S.state !== 'connected') setState('connecting', 'Inaunganisha…');
-                } catch (e) {}
+                } catch (e) {
+                    try { console.warn('[call] answer could not be applied', e && (e.name || e.message)); } catch (e2) {}
+                    return failCall('Imeshindwa kuunganisha simu (jibu la mpokeaji halikukubalika).');
+                }
             }
-            applyRemoteCandidates(d.toCandidates || []);
-        });
+            await applyRemoteCandidates(d.toCandidates || []);
+        }));
     }
 
     /* ---------------------------------------------- 7. KUPOKEA SIMU */
@@ -649,18 +705,26 @@
 
         S.transport = S.incomingTransport || createTransport(S.call.id);
         var pc = makePC(S.call.id, S.transport, 'callee');
-        await pc.setRemoteDescription(new RTCSessionDescription(S.pendingOffer));
-        S.lastRemoteOfferSdp = (S.pendingOffer && S.pendingOffer.sdp) || '';
-        var answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
+        try {
+            await pc.setRemoteDescription(new RTCSessionDescription(S.pendingOffer));
+            S.lastRemoteOfferSdp = (S.pendingOffer && S.pendingOffer.sdp) || '';
+            var answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+        } catch (eSdp) {
+            try { console.warn('[call] offer could not be answered', eSdp && (eSdp.name || eSdp.message)); } catch (e2) {}
+            return failCall('Imeshindwa kupokea simu hii (taarifa za simu si sahihi).');
+        }
         try {
             await S.transport.update({
                 state: 'accepted',
                 answer: { type: pc.localDescription.type, sdp: pc.localDescription.sdp }
             });
-        } catch (e) {}
+        } catch (eAns) {
+            // the caller would never learn the answer: say so instead of "connecting" forever
+            return failCall('Imeshindwa kutuma jibu la simu. Angalia mtandao kisha ujaribu tena.');
+        }
 
-        S.unwatch = S.transport.watchCall(async function (d) {
+        S.unwatch = S.transport.watchCall(serialSignals(async function (d) {
             if (!d) return;
             if (d.state === 'ended' || d.state === 'failed' || d.state === 'missed') { setState(d.state, d.state === 'failed' ? 'Simu imeshindikana' : 'Simu imeisha'); appendCallHistory(d); setTimeout(function () { cleanup(); }, 900); return; }
             // [RTC-NAT 2026-12-03] A re-offer arrives when the caller restarts ICE
@@ -675,10 +739,12 @@
                     var reAnswer = await S.pc.createAnswer();
                     await S.pc.setLocalDescription(reAnswer);
                     await S.transport.update({ answer: { type: reAnswer.type, sdp: reAnswer.sdp } });
-                } catch (e) {}
+                } catch (e) {
+                    try { console.warn('[call] ICE-restart re-offer failed', e && (e.name || e.message)); } catch (e2) {}
+                }
             }
-            applyRemoteCandidates(d.fromCandidates || []);
-        });
+            await applyRemoteCandidates(d.fromCandidates || []);
+        }));
     }
 
     function declineIncoming(msg) {
@@ -790,6 +856,7 @@
         S.pc = null; S.localStream = null; S.remoteStream = null;
         S.call = null; S.transport = null; S.incomingTransport = null;
         S.pendingOffer = null; S.unwatch = null; S.appliedRemote = 0;
+        S.localCands = []; S.remoteCands = []; S.candChain = Promise.resolve(); S.signalReady = false;
         S.monitor = null; S.monitorState = 'new'; S.mediaVerified = false;
         S.lastAnswerSdp = ''; S.lastOfferSdp = ''; S.lastRemoteOfferSdp = '';
         S.busy = false; S.state = 'idle'; S.accepted = false; S.gotAnswer = false;
