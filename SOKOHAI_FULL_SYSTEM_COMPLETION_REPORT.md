@@ -17,6 +17,60 @@ Evidence labels used below: **PROD** (read-only request to the real production s
 | Partially completed | The release APK is **unsigned** (no keystore; you have not approved creating one), so it cannot be installed or published. |
 | Blocked | Functions deployment (Blaze and your approval), push delivery, payments, TURN, device testing, signed release, APK publishing. |
 
+## A4. SokoPay UI/UX modernization (2026-12-12, after `2ca8d2b`)
+
+Presentation only: no payment, wallet, escrow or Firebase logic was rewritten. Every action calls the same existing handler (`toggleSokoPayTab`, `openSokoPayDeposit`, `requestWithdrawal`, `spScanQr`, `openCheckout`, `openUserPaymentModal`, `doLogout`, `openNotifications`).
+
+**Files:**
+- **New:** `css/89-sokopay-ds.css` (design system, loaded last), `js/app/143-sokopay-shell.js` (drawer, collapse, active page, Miamala list), `tools/test_sokopay_ui_browser.mjs`.
+- **Changed:** `html/14-sokopay.html`, `js/app/17-hub.js`, `html/00-head.html`, `html/21-scripts.html`, `index.html` (rebuilt, byte-exact).
+- Backups are in `_source_backups/20261212-sokopay-ui/`.
+
+**Design system:**
+- **Colours:** one green (`#12946f`), white/neutral surfaces, navy-charcoal text. Blue means info, orange pending, red errors, purple only "refunded".
+- **Shapes:** cards 14px radius, buttons and inputs 10px, pills.
+- **Text:** tabular numbers for money, visible focus rings, and status badges that always carry text (never colour alone).
+- **Buttons:** `.sp-btn` with primary, secondary, tertiary, danger-ghost and link variants, 44px tall (36px small), with disabled states.
+
+**Navigation:**
+- **Desktop sidebar:** 42px items with title tooltips; the active item is solid green (it now wins over the inline colours `toggleSokoPayTab` writes).
+- **Collapsed mode:** icon-only (72px), remembered per browser.
+- **Order:** "Lipa Moja kwa Moja" moved next to "Lipa".
+- **Footer:** Settings and **Toka** (the real `doLogout`) added.
+- **Mobile/tablet (≤1024px):** the horizontal pill bar is replaced by a **left drawer** opened from a menu button. It has an overlay, closes on navigation, Escape, an outside tap or **Android/browser Back**, returns focus to the menu button, and contains every nav item plus the account card and logout.
+- **Mobile header:** menu · page title · Rudi · notifications · profile. The welcome text appears only on Muhtasari.
+
+**Dashboard:**
+- **Summary cards:** four compact clickable cards (icon, label, value, status, link to Miamala or Fuatilia). They show **"—" while loading instead of "TZS 0"**; values come only from `updateSokoPayUIBalances`.
+- **Layout:** the card grid and the action grid follow the **workspace width** (container query), so the right panel never squeezes them.
+- **Actions:** primary Lipa / Unda Linki / Skani QR / Fuatilia; secondary Lipa Moja kwa Moja / Weka Pesa / Toa Pesa. The token/QR card uses the same button system.
+- **Right panel:** its five pastel buttons are unified, and it's hidden below 1280px.
+
+**Miamala:**
+- Search, type (Nilizolipa / Nilizopokea / Duka), status (only statuses present in the data) and period filters.
+- A desktop table and compact mobile cards, with Swahili status labels and loading, empty and no-results states.
+
+**Honesty fixes:**
+- Removed the Lipa page's fake KPI row ("Ulinzi wa SokoPay: Hai 100%", "Muda wa Malipo: Papo hapo", and two permanent "—").
+- The pie chart drew invented `1000/1000/1000` with no data; it now draws nothing.
+- Undated transactions were given the time "now"; they now show "—".
+- The welcome text "Welcome back" became Swahili "Karibu tena, X!".
+
+**Bugs fixed:**
+- The sidebar help link had a broken `onclick` (quoting), so it was a dead link to `index.html#`; it's now a working button.
+- The app's fixed bottom bar (z-index 4000) covered the bottom of SokoPay on phones, and its host overlay clipped the form 77px above the bottom. Both are handled while SokoPay is open.
+- The header avatar ("Funga SokoPay") is now keyboard-operable.
+
+**Tests:**
+- `test_sokopay_ui_browser` (new, Chromium, real markup and CSS): **225 passed / 0 failed** at **320, 360, 375, 390, 430, 768, 1024, 1280, 1440 and 1920px**. It covers: no horizontal overflow or clipped controls; the bottom of the screen not covered by the app bar; the active item marked and green; KPI values exactly as written by the data layer; the grid following the workspace width; compact cards; button heights; the drawer (open, all items, logout, close on navigation, Escape, outside tap, Back); desktop collapse and expand; the Miamala table and cards with Swahili labels, the undated "—", and the type, search and date filters; buttons keeping their handlers.
+- Full `npm test` chain: **129/133** (same 4 known: 3 Windows-only + deploy-preflight env files). Related suites all pass: white-system contracts 27/18/18, wallet/escrow verification 44/0, client security 102/0, static quality 36/0, no-fabricated-activity 4/0, desktop layout 9/0, system polish 14/0, buyer dashboard 26/0, language sweep 10/0, UI text 15/0, text privacy 57/0, chat e2e 72/0, XSS/CSP audit. The Netlify build gate `build_dist --minify --check` exits 0.
+
+**Limitations:**
+- The **Lipa, Unda Linki, Fuatilia, Escrow details, Migogoro and Mipangilio forms** keep their existing structure; they get the unified inputs, radii, focus and button styles only, not a re-layout. Double-submit protection and confirmations are whatever `21-sokopay.js` already does (not changed).
+- `toggleSokoPayTab` is stood in by a DOM-equivalent in the browser test (the real one needs Firebase).
+- Not tested on the device: the phone wasn't connected, and the WebView loads the live site, so the changes need a Netlify deploy.
+- The disk was nearly full during this work (5 MB free). Only my own scratch DEX extractions were deleted (~186 MB).
+
 ## A3. Chat hub reorganization, small-phone composer and compact order summary (2026-12-12, after `31b4cd5`)
 
 **Note on the design reference:** the "approved reference screenshot" mentioned in the brief was **not included** in the message, so this implements the written specification (header, search, chips, sections, FAB, Chat · Simu · Historia, composer, compact summary) on top of the existing SokoHai visual language. Visual details may need a follow-up pass against the screenshot.

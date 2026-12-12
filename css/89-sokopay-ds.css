@@ -1,0 +1,301 @@
+/* ==== css/89-sokopay-ds.css ====  [SOKOPAY UI 2026-12-12] SokoPay design system + responsive shell.
+ * Loaded LAST. The SokoPay markup (html/14-sokopay.html) still carries many inline styles and the older
+ * css/11-sokopay-mobile.css uses !important, so selectors here are scoped under #sokopayForm and use
+ * !important only where an inline style or an older !important rule must be overridden.
+ * Tokens: one green, white/neutral surfaces, navy-charcoal text; blue = info, orange = pending,
+ * red = error/failed, purple only for "refunded". Radius: cards 14, buttons/inputs 10, pills 999.
+ */
+#sokopayForm {
+    --sp-green: #12946f; --sp-green-600: #0e7a5b; --sp-green-700: #0b6249; --sp-green-50: #eaf6f1; --sp-green-100: #d3ece2;
+    --sp-ink: #13231e; --sp-text: #1f2f2a; --sp-muted: #5b6f68; --sp-line: #e2ebe7; --sp-bg: #f6f9f8; --sp-surface: #ffffff;
+    --sp-blue: #1d4ed8; --sp-blue-50: #eaf1fe; --sp-orange: #a14d07; --sp-orange-50: #fff3e2; --sp-red: #b42318; --sp-red-50: #fdecea;
+    --sp-purple: #6b21a8; --sp-purple-50: #f4ebfd; --sp-neutral-50: #f2f5f4;
+    --sp-r-card: 14px; --sp-r-ctl: 10px; --sp-shadow: 0 1px 2px rgba(16, 40, 32, .06), 0 4px 14px rgba(16, 40, 32, .05);
+    --sp-focus: 0 0 0 3px rgba(18, 148, 111, .32);
+    font-variant-numeric: lining-nums;
+}
+#sokopayForm .sp-num, #sokopayForm [id^="spKpi"], #sokopayForm #spSidebarBalance, #sokopayForm #spSidebarBalanceTop { font-variant-numeric: tabular-nums; }
+#sokopayForm .sp-sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#sokopayForm .sp-muted { color: var(--sp-muted); font-size: 13px; line-height: 1.5; margin: 0; }
+
+/* Desktop frame: use the width (was max 1200px) */
+@media (min-width: 1025px) {
+    html body #sokopayForm { max-width: 1440px !important; width: 96% !important; border-top-width: 0 !important; border-radius: 18px !important; box-shadow: 0 30px 80px rgba(15, 23, 42, .25); }
+}
+html body #sokopayForm #sokopayMainLayout { position: relative; background: var(--sp-bg) !important; }
+
+/* ================================================================== SIDEBAR */
+html body #sokopayForm #sokopayLeftSidebar { width: 252px !important; padding: 16px 12px !important; background: #fff !important; border-right: 1px solid var(--sp-line) !important; transition: width .2s ease; }
+html body #sokopayForm #sokopayLeftSidebar .sp-sidebar-brand { flex-wrap: nowrap !important; gap: 8px !important; }
+html body #sokopayForm #sokopayLeftSidebar .sp-brand-logo { background: var(--sp-green) !important; border-radius: 9px !important; }
+html body #sokopayForm #sokopayLeftSidebar .sp-brand-name { color: var(--sp-green-700) !important; white-space: nowrap; }
+html body #sokopayForm #sokopayLeftSidebar .sp-wallet-chip { white-space: nowrap; }
+html body #sokopayForm .sp-icon-btn {
+    width: 36px; height: 36px; min-height: 0; flex: 0 0 auto; padding: 0; border: 1px solid var(--sp-line); border-radius: var(--sp-r-ctl);
+    background: #fff; color: var(--sp-green-700); display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+html body #sokopayForm .sp-icon-btn:hover { background: var(--sp-green-50); }
+html body #sokopayForm .sp-icon-btn:focus-visible { outline: none; box-shadow: var(--sp-focus); }
+html body #sokopayForm .sp-menu-btn, html body #sokopayForm .sp-drawer-close { display: none; }
+html body #sokopayForm #sokopayLeftSidebar .sp-menu-heading { color: var(--sp-muted) !important; font-size: 11px !important; letter-spacing: .08em !important; margin: 14px 0 6px 12px !important; }
+html body #sokopayForm #sokopayLeftSidebar .sp-sidebar-menu { gap: 2px !important; }
+html body #sokopayForm #sokopayLeftSidebar .sp-sidebar-link {
+    min-height: 42px; padding: 0 12px !important; gap: 12px !important; border-radius: var(--sp-r-ctl) !important; border: 0 !important;
+    font-size: 13.5px !important; font-weight: 600 !important; color: var(--sp-text) !important; background: transparent !important; box-shadow: none !important;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html body #sokopayForm #sokopayLeftSidebar .sp-sidebar-link .skh-ico { flex: 0 0 18px; width: 18px; height: 18px; }
+html body #sokopayForm #sokopayLeftSidebar .sp-sidebar-link:hover { background: var(--sp-green-50) !important; color: var(--sp-green-700) !important; }
+/* toggleSokoPayTab writes inline colours — the active item must win: solid green, white text */
+html body #sokopayForm #sokopayLeftSidebar .sp-sidebar-link.active { background: var(--sp-green) !important; color: #fff !important; font-weight: 700 !important; }
+html body #sokopayForm #sokopayLeftSidebar .sp-sidebar-link:focus-visible { outline: none; box-shadow: var(--sp-focus) !important; }
+html body #sokopayForm #sokopayLeftSidebar .sp-profile-card { border-radius: var(--sp-r-card) !important; background: var(--sp-green-50) !important; border-color: var(--sp-green-100) !important; }
+html body #sokopayForm .sp-support-link {
+    display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0 10px; border: 0; background: transparent; border-radius: var(--sp-r-ctl);
+    color: var(--sp-muted); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; text-align: left;
+}
+html body #sokopayForm .sp-support-link:hover { background: var(--sp-neutral-50); color: var(--sp-ink); }
+html body #sokopayForm .sp-account-actions { display: flex; gap: 6px; margin-top: 6px; }
+html body #sokopayForm .sp-account-actions .sp-btn { flex: 1 1 0; }
+
+/* Collapsed (desktop, icon-only) */
+@media (min-width: 1025px) {
+    html body #sokopayForm #sokopayMainLayout.sp-collapsed #sokopayLeftSidebar { width: 72px !important; padding-left: 10px !important; padding-right: 10px !important; }
+    html body #sokopayForm .sp-collapsed #sokopayLeftSidebar .sp-sidebar-brand { flex-direction: column; align-items: center; }
+    html body #sokopayForm .sp-collapsed #sokopayLeftSidebar .sp-brand-name,
+    html body #sokopayForm .sp-collapsed #sokopayLeftSidebar .sp-wallet-chip,
+    html body #sokopayForm .sp-collapsed #sokopayLeftSidebar .sp-menu-heading,
+    html body #sokopayForm .sp-collapsed #sokopayLeftSidebar .sp-profile-card,
+    html body #sokopayForm .sp-collapsed #sokopayLeftSidebar .sp-support-link,
+    html body #sokopayForm .sp-collapsed #sokopayLeftSidebar .sp-lbl,
+    html body #sokopayForm .sp-collapsed #sokopayLeftSidebar .sp-sidebar-link > span:not(.skh-ico) { display: none !important; }
+    html body #sokopayForm .sp-collapsed #sokopayLeftSidebar .sp-sidebar-link { justify-content: center; padding: 0 !important; }
+    html body #sokopayForm .sp-collapsed #sokopayLeftSidebar .sp-account-actions { flex-direction: column; }
+    html body #sokopayForm .sp-collapsed #spSidebarCollapse svg { transform: rotate(180deg); }
+}
+
+/* ================================================================== RIGHT SIDEBAR: only where it does not squeeze the workspace */
+@media (max-width: 1279px) { html body #sokopayForm #sokopayRightSidebar { display: none !important; } }
+
+/* ================================================================== WORKSPACE + HEADER */
+html body #sokopayForm #sokopayWorkspace { padding: 20px 24px !important; background: var(--sp-bg) !important; }
+html body #sokopayForm .sp-header-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 18px !important; }
+html body #sokopayForm .sp-header-left { min-width: 0; flex: 1 1 auto; }
+html body #sokopayForm .sp-page-kicker { display: block; font-size: 11.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--sp-green-700); }
+html body #sokopayForm .sp-header-title { color: var(--sp-ink) !important; font-size: 22px !important; font-weight: 800 !important; margin: 2px 0 0 !important; }
+html body #sokopayForm .sp-header-subtitle { color: var(--sp-muted) !important; font-size: 13.5px !important; margin: 2px 0 0 !important; }
+html body #sokopayForm .sp-header-btn:focus-visible, html body #sokopayForm .sp-back-btn:focus-visible { outline: none; box-shadow: var(--sp-focus); }
+html body #sokopayForm .sp-back-btn { background: var(--sp-green) !important; box-shadow: none !important; border-radius: var(--sp-r-ctl) !important; }
+html body #sokopayForm #spHeaderAvatar { cursor: pointer; }
+
+/* ================================================================== CARDS / SECTIONS */
+html body #sokopayForm .sp-card { background: var(--sp-surface); border: 1px solid var(--sp-line); border-radius: var(--sp-r-card); padding: 16px; margin: 0 0 16px; box-shadow: var(--sp-shadow); }
+html body #sokopayForm .sp-card--tint { background: var(--sp-green-50); border-color: var(--sp-green-100); box-shadow: none; }
+html body #sokopayForm .sp-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+html body #sokopayForm .sp-section-title { margin: 0 0 12px; font-size: 15px; font-weight: 800; color: var(--sp-ink); letter-spacing: 0; text-transform: none; display: flex; align-items: center; gap: 6px; }
+html body #sokopayForm .sp-section-head .sp-section-title { margin: 0; }
+html body #sokopayForm .sp-list { display: flex; flex-direction: column; gap: 10px; }
+html body #sokopayForm .sp-note { border-radius: var(--sp-r-card); padding: 12px 14px; font-size: 12.5px; line-height: 1.6; }
+html body #sokopayForm .sp-note--green { background: var(--sp-green-50); border: 1px solid var(--sp-green-100); color: var(--sp-green-700); }
+html body #sokopayForm .sp-page-head { margin-bottom: 12px; }
+html body #sokopayForm .sp-page-title { margin: 0 0 2px; font-size: 18px; font-weight: 800; color: var(--sp-ink); }
+/* unify the many inline card radii (18/20/28px) of the existing pages */
+html body #sokopayForm #sokopayWorkspace [style*="border-radius: 18px"],
+html body #sokopayForm #sokopayWorkspace [style*="border-radius: 20px"],
+html body #sokopayForm #sokopayWorkspace [style*="border-radius: 24px"] { border-radius: var(--sp-r-card) !important; }
+
+/* ================================================================== KPI CARDS */
+html body #sokopayForm .sp-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+html body #sokopayForm .sp-kpi {
+    display: grid; grid-template-columns: auto 1fr; grid-template-areas: "ico label" "value value" "foot foot"; align-items: center; column-gap: 10px; row-gap: 6px;
+    text-align: left; padding: 14px; border: 1px solid var(--sp-line); border-radius: var(--sp-r-card); background: #fff; box-shadow: var(--sp-shadow);
+    font: inherit; color: var(--sp-text); cursor: pointer; min-width: 0; transform: none !important; filter: none !important;
+}
+html body #sokopayForm .sp-kpi:hover { border-color: var(--sp-green-100); box-shadow: 0 6px 18px rgba(16, 40, 32, .09) !important; }
+html body #sokopayForm .sp-kpi:focus-visible { outline: none; box-shadow: var(--sp-focus) !important; }
+html body #sokopayForm .sp-kpi-ico { grid-area: ico; width: 32px; height: 32px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; }
+html body #sokopayForm .sp-kpi-label { grid-area: label; font-size: 12.5px; font-weight: 700; color: var(--sp-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html body #sokopayForm .sp-kpi-value { grid-area: value; font-size: 20px; font-weight: 800; color: var(--sp-ink); line-height: 1.2; overflow-wrap: anywhere; }
+html body #sokopayForm .sp-kpi-foot { grid-area: foot; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+html body #sokopayForm .sp-kpi-go { font-size: 20px; line-height: 1; color: var(--sp-muted); }
+html body #sokopayForm .sp-kpi--green .sp-kpi-ico { background: var(--sp-green-50); color: var(--sp-green-700); }
+html body #sokopayForm .sp-kpi--blue .sp-kpi-ico { background: var(--sp-blue-50); color: var(--sp-blue); }
+html body #sokopayForm .sp-kpi--orange .sp-kpi-ico { background: var(--sp-orange-50); color: var(--sp-orange); }
+html body #sokopayForm .sp-kpi--neutral .sp-kpi-ico { background: var(--sp-neutral-50); color: var(--sp-ink); }
+
+/* ================================================================== BADGES (text + colour: never colour alone) */
+html body #sokopayForm .sp-badge { display: inline-flex; align-items: center; max-width: 100%; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; line-height: 1.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body #sokopayForm .sp-badge--green { background: var(--sp-green-50); color: var(--sp-green-700); }
+html body #sokopayForm .sp-badge--blue { background: var(--sp-blue-50); color: var(--sp-blue); }
+html body #sokopayForm .sp-badge--orange { background: var(--sp-orange-50); color: var(--sp-orange); }
+html body #sokopayForm .sp-badge--red { background: var(--sp-red-50); color: var(--sp-red); }
+html body #sokopayForm .sp-badge--purple { background: var(--sp-purple-50); color: var(--sp-purple); }
+html body #sokopayForm .sp-badge--neutral { background: var(--sp-neutral-50); color: #3b4a45; }
+
+/* ================================================================== BUTTON SYSTEM */
+html body #sokopayForm .sp-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: var(--sp-r-ctl);
+    border: 1px solid transparent; font: inherit; font-size: 14px; font-weight: 700; line-height: 1.2; cursor: pointer; text-decoration: none;
+    white-space: nowrap; transform: none !important; filter: none !important; box-shadow: none; transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+html body #sokopayForm .sp-btn .skh-ico, html body #sokopayForm .sp-btn svg { flex: 0 0 auto; width: 18px; height: 18px; }
+html body #sokopayForm .sp-btn:focus-visible { outline: none; box-shadow: var(--sp-focus) !important; }
+html body #sokopayForm .sp-btn:disabled, html body #sokopayForm .sp-btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+html body #sokopayForm .sp-btn--primary { background: var(--sp-green); color: #fff; }
+html body #sokopayForm .sp-btn--primary:hover:not(:disabled) { background: var(--sp-green-600); box-shadow: none !important; }
+html body #sokopayForm .sp-btn--secondary { background: #fff; color: var(--sp-green-700); border-color: var(--sp-green); }
+html body #sokopayForm .sp-btn--secondary:hover:not(:disabled) { background: var(--sp-green-50); box-shadow: none !important; }
+html body #sokopayForm .sp-btn--tertiary { background: var(--sp-neutral-50); color: var(--sp-ink); border-color: var(--sp-line); }
+html body #sokopayForm .sp-btn--tertiary:hover:not(:disabled) { background: #e8eeec; box-shadow: none !important; }
+html body #sokopayForm .sp-btn--danger-ghost { background: #fff; color: var(--sp-red); border-color: #f3c7c2; }
+html body #sokopayForm .sp-btn--danger-ghost:hover:not(:disabled) { background: var(--sp-red-50); box-shadow: none !important; }
+html body #sokopayForm .sp-btn--link { min-height: 40px; padding: 0 8px; background: transparent; color: var(--sp-green-700); font-size: 13px; }
+html body #sokopayForm .sp-btn--link:hover { text-decoration: underline; box-shadow: none !important; }
+html body #sokopayForm .sp-btn--sm { min-height: 36px; padding: 0 10px; font-size: 12.5px; }
+html body #sokopayForm .sp-btn--tile { flex-direction: column; min-height: 80px; padding: 12px 8px; gap: 6px; white-space: normal; text-align: center; }
+html body #sokopayForm .sp-btn--tile svg { width: 22px; height: 22px; }
+html body #sokopayForm .sp-action-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+html body #sokopayForm .sp-action-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+html body #sokopayForm .sp-action-row--fill > .sp-btn { flex: 1 1 180px; }
+html body #sokopayForm .sp-token-card .sp-muted { margin-bottom: 4px; }
+
+/* ================================================================== FORMS (existing inline-styled fields) */
+html body #sokopayForm #sokopayWorkspace input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+html body #sokopayForm #sokopayWorkspace select,
+html body #sokopayForm #sokopayWorkspace textarea {
+    border-radius: var(--sp-r-ctl) !important; border: 1px solid #cbdad4 !important; min-height: 44px; box-sizing: border-box; max-width: 100%;
+    color: var(--sp-ink); background-color: #fff;
+}
+html body #sokopayForm #sokopayWorkspace input:focus, html body #sokopayForm #sokopayWorkspace select:focus, html body #sokopayForm #sokopayWorkspace textarea:focus {
+    outline: none !important; border-color: var(--sp-green) !important; box-shadow: var(--sp-focus) !important;
+}
+html body #sokopayForm #sokopayWorkspace label { color: #3b4a45 !important; }
+html body #sokopayForm .sp-input { width: 100%; padding: 0 12px; font: inherit; font-size: 14px; }
+
+/* ================================================================== MIAMALA: toolbar + table / cards */
+html body #sokopayForm .sp-toolbar { display: grid; grid-template-columns: minmax(200px, 2fr) repeat(3, minmax(130px, 1fr)); gap: 8px; margin-bottom: 12px; }
+html body #sokopayForm .sp-field { display: block; min-width: 0; }
+html body #sokopayForm .sp-tx-table { background: #fff; border: 1px solid var(--sp-line); border-radius: var(--sp-r-card); overflow: hidden; }
+html body #sokopayForm .sp-tx-row { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; align-items: center; padding: 12px 14px; border-top: 1px solid var(--sp-line); font-size: 13px; }
+html body #sokopayForm .sp-tx-head { border-top: 0; background: var(--sp-neutral-50); font-size: 11.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--sp-muted); }
+html body #sokopayForm .sp-tx-title { min-width: 0; display: flex; flex-direction: column; }
+html body #sokopayForm .sp-tx-title b { color: var(--sp-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html body #sokopayForm .sp-tx-title small { color: var(--sp-muted); font-size: 12px; }
+html body #sokopayForm .sp-tx-date { color: var(--sp-text); }
+html body #sokopayForm .sp-tx-ref code { font-size: 12px; background: var(--sp-blue-50); color: var(--sp-blue); padding: 1px 6px; border-radius: 6px; }
+html body #sokopayForm .sp-tx-amt { text-align: right; font-weight: 800; white-space: nowrap; }
+html body #sokopayForm .sp-tx-head .sp-num { text-align: right; }
+html body #sokopayForm .sp-tx-amt.is-in { color: var(--sp-green-700); }
+html body #sokopayForm .sp-tx-amt.is-out { color: var(--sp-ink); }
+html body #sokopayForm .sp-tx-count { margin-top: 8px; font-size: 12px; }
+html body #sokopayForm .sp-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 28px 16px; text-align: center; color: var(--sp-muted); font-size: 13px; background: #fff; border: 1px dashed var(--sp-line); border-radius: var(--sp-r-card); }
+html body #sokopayForm .sp-empty b { color: var(--sp-ink); font-size: 14px; }
+
+/* ================================================================== TABLET / MOBILE: drawer instead of the pill top-bar */
+@media (max-width: 1024px) {
+    html body #sokopayForm .sp-menu-btn { display: inline-flex; }
+    html body #sokopayForm #sokopayLeftSidebar .sp-collapse-btn { display: none; }
+    html body #sokopayForm #sokopayLeftSidebar .sp-drawer-close { display: inline-flex; margin-left: 4px; }
+    html body #sokopayForm #sokopayLeftSidebar {
+        position: absolute !important; top: 0; left: 0; bottom: 0; z-index: 60; width: min(300px, 86vw) !important; height: 100% !important;
+        flex-direction: column !important; align-items: stretch !important; padding: calc(14px + env(safe-area-inset-top, 0px)) 12px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+        border-right: 1px solid var(--sp-line) !important; border-bottom: 0 !important; box-shadow: 0 20px 60px rgba(15, 23, 42, .28) !important;
+        transform: translateX(-105%); visibility: hidden; transition: transform .22s ease, visibility 0s linear .22s;
+    }
+    html body #sokopayForm #sokopayMainLayout.sp-drawer-open #sokopayLeftSidebar { transform: translateX(0); visibility: visible; transition: transform .22s ease; }
+    html body #sokopayForm #sokopayLeftSidebar > div:first-child { flex-direction: column !important; gap: 0 !important; }
+    html body #sokopayForm #sokopayLeftSidebar .sp-sidebar-brand { margin-bottom: 12px !important; padding-bottom: 12px !important; border-bottom: 1px solid var(--sp-line) !important; }
+    html body #sokopayForm #sokopayLeftSidebar .sp-menu-heading { display: block !important; }
+    html body #sokopayForm #sokopayLeftSidebar .sp-bottom-section { display: block !important; }
+    html body #sokopayForm #sokopayLeftSidebar .sp-sidebar-menu { flex-direction: column !important; flex-wrap: nowrap !important; overflow-x: hidden !important; overflow-y: auto !important; padding: 0 !important; }
+    html body #sokopayForm #sokopayLeftSidebar .sp-sidebar-link { width: 100% !important; flex: 0 0 auto !important; min-height: 46px; padding: 0 12px !important; font-size: 14px !important; border-radius: var(--sp-r-ctl) !important; border: 0 !important; }
+    html body #sokopayForm #sokopayLeftSidebar .sp-sidebar-link:not(.active) { background: transparent !important; color: var(--sp-text) !important; }
+    html body #sokopayForm .sp-drawer-overlay { position: fixed; inset: 0; z-index: 55; background: rgba(15, 23, 42, .45); opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+    html body #sokopayForm:has(#sokopayMainLayout.sp-drawer-open) .sp-drawer-overlay,
+    html body #sokopayForm .sp-drawer-overlay.is-open { opacity: 1; pointer-events: auto; }
+    /* Mobile header: menu · page title · notifications · profile (welcome text only on Muhtasari) */
+    html body #sokopayForm #sokopayWorkspace { padding: 12px 14px 20px !important; }
+    html body #sokopayForm .sp-header-bar { flex-wrap: nowrap !important; position: sticky; top: -12px; z-index: 5; background: var(--sp-bg); padding: 6px 0 10px !important; margin-bottom: 10px !important; }
+    html body #sokopayForm .sp-header-controls { flex-shrink: 0; }
+    html body #sokopayForm .sp-back-btn .sp-back-label { display: none; }
+    html body #sokopayForm .sp-back-btn { width: 40px; padding: 0 !important; }
+    html body #sokopayForm .sp-page-kicker { font-size: 16px; letter-spacing: 0; text-transform: none; color: var(--sp-ink); font-weight: 800; }
+    html body #sokopayForm .sp-header-title { font-size: 15px !important; font-weight: 700 !important; color: var(--sp-muted) !important; }
+    html body #sokopayForm #sokopayMainLayout:not([data-sp-tab="overview"]) .sp-header-title,
+    html body #sokopayForm #sokopayMainLayout .sp-header-subtitle { display: none !important; }
+    html body #sokopayForm .sp-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+    html body #sokopayForm .sp-toolbar { grid-template-columns: 1fr 1fr; }
+    html body #sokopayForm .sp-field--search { grid-column: 1 / -1; }
+    html body #sokopayForm .sp-tx-head { display: none; }
+    html body #sokopayForm .sp-tx-table { background: transparent; border: 0; display: flex; flex-direction: column; gap: 8px; }
+    html body #sokopayForm .sp-tx-row {
+        grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title amt" "date status" "ref ref"; row-gap: 4px;
+        background: #fff; border: 1px solid var(--sp-line); border-radius: var(--sp-r-card); padding: 12px;
+    }
+    html body #sokopayForm .sp-tx-row > :nth-child(1) { grid-area: title; }
+    html body #sokopayForm .sp-tx-row > :nth-child(2) { grid-area: date; font-size: 12px; color: var(--sp-muted); }
+    html body #sokopayForm .sp-tx-row > :nth-child(3) { grid-area: ref; }
+    html body #sokopayForm .sp-tx-row > :nth-child(4) { grid-area: status; justify-self: end; }
+    html body #sokopayForm .sp-tx-row > :nth-child(5) { grid-area: amt; }
+    html body #sokopayForm .sp-action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+    html body #sokopayForm #sokopayWorkspace input, html body #sokopayForm #sokopayWorkspace select, html body #sokopayForm #sokopayWorkspace textarea { font-size: 16px !important; }
+    html body #sokopayForm .sp-kpi { padding: 12px; }
+    html body #sokopayForm .sp-kpi-value { font-size: 17px; }
+    html body #sokopayForm .sp-action-row > .sp-btn { flex: 1 1 calc(50% - 4px); }
+}
+@media (max-width: 340px) {
+    html body #sokopayForm .sp-kpi-grid { grid-template-columns: 1fr; }
+}
+
+/* ================================================================== polish found in screenshots (2026-12-12) */
+/* global h3 rules centred and enlarged SokoPay headings */
+html body #sokopayForm .sp-section-title, html body #sokopayForm .sp-page-title { text-align: left !important; justify-content: flex-start; }
+html body #sokopayForm .sp-section-title { font-size: 15px !important; line-height: 1.35 !important; }
+html body #sokopayForm .sp-page-title { font-size: 18px !important; line-height: 1.3 !important; }
+/* welcome text belongs to Muhtasari only (all widths) */
+html body #sokopayForm #sokopayMainLayout[data-sp-tab]:not([data-sp-tab="overview"]) .sp-header-title,
+html body #sokopayForm #sokopayMainLayout[data-sp-tab]:not([data-sp-tab="overview"]) .sp-header-subtitle { display: none !important; }
+/* desktop: the balance is in the profile card — the brand-row chip only clipped there */
+@media (min-width: 1025px) { html body #sokopayForm #sokopayLeftSidebar .sp-wallet-chip { display: none !important; } }
+/* right panel quick actions: one secondary style instead of five pastel colours */
+html body #sokopayForm #sokopayRightSidebar .sp-quick-action-btn {
+    background: #fff !important; color: var(--sp-green-700) !important; border: 1px solid var(--sp-green-100) !important; border-radius: var(--sp-r-ctl) !important;
+    min-height: 44px; font-size: 12.5px !important; font-weight: 700 !important; text-transform: none !important; letter-spacing: 0 !important; box-shadow: none !important; transform: none !important;
+}
+html body #sokopayForm #sokopayRightSidebar .sp-quick-action-btn:hover { background: var(--sp-green-50) !important; }
+html body #sokopayForm #sokopayRightSidebar .sp-quick-action-btn:focus-visible { outline: none; box-shadow: var(--sp-focus) !important; }html body #sokopayForm .sp-toolbar .sp-field { margin: 0 !important; padding: 0 !important; }
+html body #sokopayForm .sp-toolbar .sp-input { font-weight: 500 !important; height: 44px; }
+@media (max-width: 700px) { html body #sokopayForm .sp-tx-ref.is-empty { display: none; } }/* drawer: one scrolling column (no hidden inner scroll), close button always visible */
+@media (max-width: 1024px) {
+    html body #sokopayForm #sokopayLeftSidebar { overflow-y: auto !important; overscroll-behavior: contain; }
+    html body #sokopayForm #sokopayLeftSidebar > div:first-child { flex: 0 0 auto !important; overflow: visible !important; min-height: auto !important; }
+    html body #sokopayForm #sokopayLeftSidebar .sp-sidebar-menu { flex: 0 0 auto !important; overflow: visible !important; }
+    html body #sokopayForm #sokopayLeftSidebar .sp-bottom-section { margin-top: 12px !important; }
+    html body #sokopayForm #sokopayLeftSidebar .sp-wallet-chip,
+    html body #sokopayForm #sokopayLeftSidebar .sp-sidebar-brand .skh-dash-back-btn { display: none !important; }
+    html body #sokopayForm #sokopayLeftSidebar .sp-drawer-close { margin-left: auto; }
+}
+/* the app's fixed bottom bar must not cover SokoPay (class set by 143-sokopay-shell.js while the form is open) */
+body.skh-sokopay-open .bottom-area-wrapper { display: none !important; }
+@media (max-width: 1024px) {
+    /* older full-screen rules reserve 64px for the bottom bar, which is hidden while SokoPay is open */
+    html body.skh-sokopay-open #sokopayForm { height: 100vh !important; height: 100dvh !important; max-height: none !important; top: 0 !important; bottom: 0 !important; }
+    /* the host overlay (#plusMenu) stops 77px above the bottom for the app bar and clips the form there */
+    html body.skh-sokopay-open #plusMenu { bottom: 0 !important; max-height: none !important; height: 100vh !important; height: 100dvh !important; padding-bottom: 0 !important; }
+}
+
+/* KPI text must stay readable on narrow phones: wrap instead of truncating labels/status */
+html body #sokopayForm .sp-kpi-label { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; }
+html body #sokopayForm .sp-kpi-foot .sp-badge { white-space: normal; line-height: 1.3; padding-top: 3px; padding-bottom: 3px; }
+
+/* KPI + action grids follow the WORKSPACE width (sidebars take space on desktop), not the window */
+html body #sokopayForm #sokopayWorkspace { container-type: inline-size; container-name: spws; }
+html body #sokopayForm .sp-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html body #sokopayForm .sp-action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container spws (min-width: 860px) { html body #sokopayForm .sp-kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container spws (min-width: 600px) { html body #sokopayForm .sp-action-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 340px) { html body #sokopayForm .sp-kpi-grid { grid-template-columns: 1fr; } }

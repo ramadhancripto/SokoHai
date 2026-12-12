@@ -712,7 +712,7 @@ window.openSokoPay = function() {
         // [REAL DATA 2026-09] Fallback ya bandia "John Mwangi" imeondolewa —
         // tumia jina halisi la akaunti; kama halijawekwa, tumia 'Mgeni'.
         const nameToDisplay = (skh.currentUserData && (skh.currentUserData.fullName || skh.currentUserData.displayName || skh.currentUserData.name)) || skh.currentUser.displayName || (skh.currentUser.email ? skh.currentUser.email.split('@')[0] : 'Mgeni');
-        welcomeEl.innerText = `Welcome back, ${nameToDisplay}! `;
+        welcomeEl.innerText = `Karibu tena, ${nameToDisplay}!`; // [SOKOPAY UI 2026-12-12] Swahili UI (was "Welcome back")
     }
 
     // [DP-EVERYWHERE] Avatar halisi ya mtumiaji kwenye header ya SokoPay (si placeholder)
@@ -865,7 +865,8 @@ window.updateSokoPayUIBalances = function(wallet, escrow, pending, completed) {
 
 window.renderSokoPayPieChart = function(prod, serv, trans) {
     const total = prod + serv + trans;
-    const values = total > 0 ? [prod, serv, trans] : [1000, 1000, 1000]; // Weka mfano kama kila kitu ni zero
+    // [SOKOPAY UI 2026-12-12] never draw invented values: an empty grey ring when there is no data (was 1000/1000/1000).
+    const values = total > 0 ? [prod, serv, trans] : [0, 0, 0];
     
     // Inaita safe helper ya mradi wako kuzuia canvas crashes
     window.safeCreateChart('spEscrowPieChart', {
@@ -1101,7 +1102,8 @@ window.renderSokoPayTransactions = async function() {
         const rows = [];
 
         const push = (title, amount, status, date, code, role) => {
-            rows.push({ title, amount, status, date: date || new Date().toISOString(), code: code || '', role: role || '' });
+            // [SOKOPAY UI 2026-12-12] a record without a date stays undated (was given 'now' — an invented timestamp).
+            rows.push({ title, amount, status, date: date || null, code: code || '', role: role || '' });
         };
 
         snapBO.forEach(d => { const x = d.data(); push(x.itemTitle || "Order Payment", -parseFloat(x.amount || 0), x.status || 'pending', x.date || x.createdAt, x.paymentRef, 'Buyer'); });
@@ -1111,6 +1113,9 @@ window.renderSokoPayTransactions = async function() {
         snapLedger.forEach(d => { const x = d.data(); const neg = x.type === 'expense'; push(x.title || "POS Transaction", neg ? -parseFloat(x.amount || 0) : parseFloat(x.amount || 0), x.status || 'pending', x.date, '', 'Shop'); });
 
         rows.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+
+        // [SOKOPAY UI 2026-12-12] searchable / filterable table on desktop, compact cards on mobile (143-sokopay-shell.js).
+        if (typeof window.spRenderTxList === 'function') { window.__spTxRows = rows; window.spRenderTxList(); return; }
 
         if (rows.length === 0) {
             container.innerHTML = `<div style="text-align: center; padding: 25px; color: gray;"> <span style="font-size: 26px; display: block; margin-bottom: 6px;"></span> <p style="font-size:13px; margin: 0;">Hujafanya muamala wowote bado.</p> </div>`;
