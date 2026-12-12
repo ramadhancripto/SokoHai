@@ -90,7 +90,13 @@ Selected passing suites with counts: static quality 36/0, Netlify headers 7/0, A
 - **aapt:** package `com.sokohai.app`; debug `1.0.0-debug`, release `1.0.0`; versionCode 1; minSdk 24; targetSdk/compileSdk 36. Launcher `com.sokohai.app.mobile.ui.screens.MainActivity`. Permissions include CAMERA, RECORD_AUDIO, POST_NOTIFICATIONS, USE_FULL_SCREEN_INTENT, FOREGROUND_SERVICE_DATA_SYNC and fine/coarse location. AD_ID and AdServices permissions are merged in by Firebase Analytics and need declaring on Play.
 - **Signing:** the debug APK is signed with `CN=Android Debug` (SHA-256 `47b345b9…e674`). The release APK is **unsigned**: `apksigner verify` reports `DOES NOT VERIFY — Missing META-INF/MANIFEST.MF`, as expected without a keystore. No keystore was created and nothing was signed.
 - **Final release badging (aapt):** `com.sokohai.app`, versionName `1.0.0`, versionCode 1, minSdk 24, targetSdk 36, **not debuggable**.
-- **Device:** `adb devices` shows **none**; no AVD or system image is installed. **Nothing was installed or run on a device.**
+- **Device (2026-12-12 13:28–13:33):** Samsung Galaxy A16 `SM-A165F` (serial `RF8YA0LZ4NN`), Android 16 / API 36, authorised over USB.
+  - A previous `1.0.0-debug` build was already installed (13:28:23), with the same debug signer `47:B3:45:B9…E6:74`, so there was **no signing conflict**.
+  - `adb install -r native-app-debug.apk` returned **`Success`** (exit 0); app data was preserved. The on-device `base.apk` SHA-256 is **`90ad9ff6…3121`**, identical to the build; lastUpdateTime 13:30:27.
+  - Cold start: `am start -W` → `Status: ok`, `LaunchState: COLD`, `TotalTime: 2340` ms.
+  - Logcat (app pid): `FirebaseApp initialization successful`, `SokoHai: Firebase initialized successfully`, `Application started - version: 1.0.0-debug`, `FCM token refreshed on foreground: c0So4ns1…` (prefix only). **No FATAL, AndroidRuntime or uncaught JS errors.** Chromium logs many **Content-Security-Policy *Report-Only*** notices for inline handlers (known; nothing blocked). Other lines are Samsung or system noise (`libmbrainSDK`, HEIC codec).
+  - Screens checked with screenshots: the live sign-in page loads (the email was already filled in by the device); "Endelea kuvinjari bila kuingia" opens the live Services feed (real listings, e.g. "Ubungo plaza" and "Graphic designing", TSh 20,000); the **Chat** tab lists real conversations, and a conversation opened with its message history and a product card. The WebView's saved web session is signed in.
+  - **Not performed** (production writes or your account): signing in with credentials, sending a message, purchasing, calls, logout. The logout-unregister fix lives in the native `ProfileScreen`; the hybrid UI's web logout uses the web code path, so the fix still needs a manual check from the native profile screen (it also needs `pushUnregisterToken`, which is not deployed).
 
 ## F. Feature status
 
@@ -127,11 +133,23 @@ Selected passing suites with counts: static quality 36/0, Netlify headers 7/0, A
 | Deploy preflight | `test_deploy_preflight` 41/1 | Deployment is refused | Move `functions/.env` and `.env.example` out of `functions/`; create `.env.sokonet-3b847` from `env.template.txt` | **Secrets (your action)** |
 | TURN | Missing `104-ice.env.js` | Calls on mobile networks connect and then lose media or drop | TURN provider credentials | External credentials |
 | Release signing | Release output is unsigned | No installable release, no Play listing | Keystore and `SKH_RELEASE_*` | External credentials |
-| Device testing | `adb devices` is empty | No runtime or Logcat evidence | A USB-debugging phone, or a system image plus more than 8 GB RAM for an emulator | **Physical device** |
+| Remaining device tests | Install and startup verified on SM-A165F; sign-in, send, logout, calls and push not exercised | Unknown behaviour for write flows | You perform sign-in, send, logout and a call on the phone while logcat runs; push and calls also need the Functions deployment and TURN | **Your action + deployment** |
 | Windows-only test failures (3 static, 2 emulator) | §C | None for users | Run on Linux CI | CI |
 | App Check registration | Not registered | None yet (enforcement off) | Register Play Integrity with the release SHA-256, then enforce later | Approval |
 
 ## I. Git status
+
+**Push (authorised 2026-12-12):** commit **`80b38482a43f1a98729d088fc997906e1e3618e4`** ("fix(android,functions,web): release R8/ProGuard, App Check, logout push leak, comments crash, chat fixes, APK download gate"; 17 files, +582/−38) was pushed, together with the earlier unpushed `59dddd4` (calls), as a fast-forward, **without force**, to `origin/feature/system-completion-2026-12-06` (`4919660..80b3848`). `git ls-remote` confirms the remote head is `80b38482…`, equal to local HEAD. `main` was not touched and nothing was merged.
+
+Before committing:
+- Secret scan of the diff and the new files: no keys, passwords or private keys.
+- No `*.jks`, `*.keystore` or `*.p12` files in the repo.
+- `functions/.env`, `local.properties`, `native-app/build/`, `_source_backups/` and `NATIVE_*.txt` are all git-ignored and **not committed**.
+- Pre-commit checks all passed: download banner 19/0, Netlify headers 7/0, static quality 36/0, chat header 28/0, chat e2e 72/0, chat authority 32/32, client security 102/0, call signalling 20/0, public text privacy 57/0.
+
+This report update was committed and pushed afterwards (see the latest branch commit).
+
+*Earlier state, kept for the record:*
 
 Branch `feature/system-completion-2026-12-06`, HEAD `59dddd4`.
 - **Modified:** `.gitignore`, `build.gradle`, `css/48-chat-shell.css`, `functions/comments-reviews.js`, `js/10-pwa-install.js`, `js/app/34-chat-core.js`, `native-app/.../SokoHaiApplication.kt`, `.../profile/ProfileScreen.kt`, `.../profile/ProfileViewModel.kt`, `netlify.toml`, `tools/build_dist.mjs`, `tools/test_android_download_banner.mjs`, `tools/test_chat_conversations_browser.mjs`, `tools/test_chat_e2e_journey.mjs`.
@@ -154,6 +172,8 @@ Branch `feature/system-completion-2026-12-06`, HEAD `59dddd4`.
 | Push notifications | BLOCKED |
 | Audio/video calls | PARTIALLY WORKING (signalling simulation only; cross-network BLOCKED) |
 | Admin and security controls | PARTIALLY WORKING (rules verified in the emulator; live admin activation BLOCKED) |
-| Android debug APK | VERIFIED WORKING (build and inspection only; NOT TESTED on a device) |
+| Android debug APK | VERIFIED WORKING (installed on a Samsung SM-A165F, Android 16; cold start, live feed and live chat inbox shown; no crashes) |
+| Chat inbox and history on Android (read) | VERIFIED WORKING (real conversations loaded on the phone) |
+| Login, sending messages, logout on Android | NOT TESTED (your account / production writes) |
 | Android release APK | PARTIALLY WORKING (built and minified with all fixes verified in DEX/mapping; **unsigned**, so not installable; NOT TESTED on a device) |
 | APK download from the website | BLOCKED (system prepared; no signed APK and no approval to publish) |
