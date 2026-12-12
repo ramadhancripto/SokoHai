@@ -17,6 +17,58 @@ Evidence labels used below: **PROD** (read-only request to the real production s
 | Partially completed | The release APK is **unsigned** (no keystore; you have not approved creating one), so it cannot be installed or published. |
 | Blocked | Functions deployment (Blaze and your approval), push delivery, payments, TURN, device testing, signed release, APK publishing. |
 
+## A3. Chat hub reorganization, small-phone composer and compact order summary (2026-12-12, after `31b4cd5`)
+
+**Note on the design reference:** the "approved reference screenshot" mentioned in the brief was **not included** in the message, so this implements the written specification (header, search, chips, sections, FAB, Chat · Simu · Historia, composer, compact summary) on top of the existing SokoHai visual language. Visual details may need a follow-up pass against the screenshot.
+
+**Feature inventory → destination (nothing removed):**
+
+| Existing function | Source | Destination now |
+|---|---|---|
+| Conversation list, sorting (pinned first, then latest activity), unread counts, drafts, mute | `93-chat-inbox-repair.js` | **Chat** pane (unchanged data path); pinned marker + open arrow added |
+| Category filters Zote/Watu/Makundi/Oda za Makundi/Zisizosomwa/Wanunuzi/Wauzaji/Wasafirishaji (+ existing Mawakala, Kumbukumbu) | same | Chat pane chip row (horizontal scroll, green active) |
+| Sections Iliyobandikwa / Watu / Makundi / Order Groups | same | same; "Order Groups" renamed **Biashara / Oda za Makundi** |
+| Inbox search | same | Chat pane; now **debounced 150 ms**, with a clear button (existing) |
+| "+" menu: Mazungumzo mapya / Kikundi kipya / Chagua wanachama / Shiriki Bidhaa / Tangaza | `69-chat-groups.js` `skhSogaPlusMenu` | **Floating green + button** (same `#sogaPlusBtn` id and handler); removed from the header |
+| Contact picker | `69-chat-groups.js` `[data-spm="contact"]` | Header **Watu** button (same delegated handler, no new logic) |
+| Blocked users | `skhChatOpenBlockedUsers` | Header **⋮ Zaidi** menu |
+| Archive (Kumbukumbu) | inbox tab `archive` | ⋮ menu (and still a chip) |
+| Notification / push preferences | `openNotifications` + `126-push.js` panel | ⋮ menu → "Arifa na mipangilio ya push" |
+| Close Chat | `closeModals()` | ⋮ menu + **Back** when already at the Chat root |
+| Call records | `calls/{id}` (party-scoped by rules) | **Simu** tab: All / Zinazoingia / Zinazotoka / Ulizokosa, direction icon, audio/video, date/time, status, duration **only when real** (`answeredAt`→`endedAt`, newly recorded), **Piga tena** via the existing flow (open conversation → `skhChatCall(kind)`) |
+| Communication activity | inbox conversations + call records | **Historia** tab: one dated timeline (Leo/Jana/date), filters Zote/Leo/Wiki hii/Mwezi huu/**Bidhaa & Oda**, search; rows open the real conversation; **no copied messages, no new collection** |
+| Conversation header (back, avatar, name, audio, video, search, menu with profile/mute/archive/delete/block/report) | `06-modals-social.html`, `34-chat-core.js` | unchanged; compact on ≤430 px (Back label hidden, name ellipsis) |
+| Typing, read receipts, drafts, reactions, forward, voice, attachments, emoji, product/order/offer cards | `34-chat-core.js`, `104-chat-shell.js` | unchanged |
+| Product/service/transport context + Tazama/Duka/Hali ya Oda/Fuatilia + attached-product strip | `renderContextBar`, `skhRenderAttachedProduct` | **One compact summary** (see below) |
+
+**Navigation:** Back (header) = close the ⋮ menu → leave Simu/Historia → clear search → reset the filter to Zote → close Chat (to the app page underneath). Simu/Historia push one `history` entry, so **browser Back and Android Back** (WebView `goBack`) return to Chat instead of leaving. A conversation opened from Simu/Historia returns to that tab. Opening the inbox again always starts on Chat.
+
+**Composer (small phones):** the input font is 16 px and it grows to **4 lines**, then scrolls, but never above **25% of the visible height** (the Android keyboard viewport `--ch-vh`, so the last message stays visible). At ≤480 px controls are 48 px. At **≤400 px** there are **two rows**: input + send, then attach · emoji · mic · business as equal 40 px targets; nothing is hidden. Popover menus are capped to the space above the composer on their first frame (fixes a one-frame overflow found by the test).
+
+**Compact product/order summary** (`js/app/142-chat-context-summary.js`):
+- **Default:** one row with the thumbnail, name and price from the existing card, plus the **real order status + quantity** read once from `orders/{orderId}` (party-scoped rules) and an expand chevron.
+- **Expanded:** all existing actions (Tazama/Duka/Hali ya Oda/Fuatilia), plus the order fields that exist: number, product, quantity, unit price, total, payment, status, delivery fee, address. **Rows for missing fields are not shown; nothing is computed or invented.** A read failure says so.
+- **De-duplication:** if the attached-product strip is the same item, it folds into the summary with its remove (×) kept. Different items keep their own strip.
+- The scroll position is preserved on expand/collapse, and the state is remembered per conversation for the session.
+
+**Files:**
+- **New:** `js/app/141-chat-hub.js`, `js/app/142-chat-context-summary.js`, `css/88-chat-hub.css`, `tools/test_chat_hub_browser.mjs`.
+- **Changed:** `html/06-modals-social.html` (inbox shell), `html/00-head.html` and `html/21-scripts.html` (includes and cache versions), `index.html` (rebuilt, byte-exact with `build_html.py check`), `js/app/93-chat-inbox-repair.js` (debounce, read-only `skhInboxItems93`, render event, section label), `js/app/34-chat-core.js` (context card id + pair-guarded `related` handed to the summary + event), `js/app/105-calls.js` (`answeredAt`/`endedAt`), `js/app/104-chat-shell.js` (popover first-frame cap), `js/app/126-push.js` (**bug fix:** notification "Kata simu" called `hangup('notification')`, which would have written the invalid call state `notification`; now `hangup()` → `ended`), `tools/test_chat_conversations_browser.mjs` (a two-row composer contract replaces the single-row/round-button checks **only** at ≤400 px; all other checks are unchanged).
+- Backups are in `_source_backups/20261212-chat-hub/`.
+
+**Tests (actually run):**
+- `test_chat_hub_browser` (new, Chromium, real index.html + CSS, fixture data with the app's shapes): **198 passed / 0 failed** at **320, 360, 375, 390, 430 and 1280 px**. It covers: no horizontal overflow on any tab; Back placement; title; FAB above the nav; three nav items; unread badge = real total; chips + green active; pinned first; the Makundi filter; Simu filters (all/in/out/missed); the real 2:05 duration only for the answered call; Back from Simu; Historia filters/search/open; Back clears search; summary status "Njiani · Idadi 2"; collapsed by default; no duplicate product; expanded rows only for existing fields; exactly one visible "Tazama Bidhaa"; collapse.
+- `test_chat_conversations_browser`: **4/4** (320×640 incl. a 250 px keyboard inset, 390, 768, 1280).
+- Full `npm test` chain: **129/133** (unchanged; the 4 are the known Windows-only path/symlink cases and the deploy-preflight env-file finding).
+- Netlify build gate `build_dist --minify --check`: **exit 0** (JS token and CSS skeleton parity).
+- Screenshots (local): `C:\tmp\skhshim\shots\chat-hub-<width>-{chat,calls,history,order}.png`.
+
+**Not verified:**
+- On the Samsung A16: the phone was disconnected, and the app loads the **live** site, so these web changes reach the phone only after a Netlify deploy (approval needed). Real keyboard behaviour on the device is therefore not tested.
+- Live send/receive with two accounts (production writes).
+- Calls connecting (needs TURN and deployed Functions).
+- `test_chat_back_to_inbox`, `test_fullscreen_pages`, `test_chat_compact`, `test_calls_webrtc` and `test_chat_nego_cards` could not start because Playwright's bundled headless Chromium was missing; it was downloading at the time of writing (results below if completed).
+
 ## A2. Calls, push, permissions and download (2026-12-12, after commit `92cfe8f`)
 
 **Root causes found:**

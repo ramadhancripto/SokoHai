@@ -52,7 +52,7 @@
      or window.SKH_ICE_CONFIG — never from this file. -->
 <script type="module" src="js/app/104-ice-connect.js?v=20261203rtc1"></script>
 <!-- [CALLS 2026-11] Simu za mtandao (sauti + video) — WebRTC -->
-<script type="module" src="js/app/105-calls.js?v=20261203rtc1"></script>
+<script type="module" src="js/app/105-calls.js?v=20261212call2"></script>
 <!-- [BUSINESS OS 1A] shell + overview ya dashibodi (zinatumia modules zilizopo) -->
 <!-- [2026-11-06] restored: dropped by a direct index.html edit (61a3d88); without them
      the seller dashboard silently fell back to the legacy dark "ERP COCKPIT". -->
@@ -120,7 +120,7 @@
 <script type="module" src="js/app/113-sale-type-flow.js?v=20261108m1"></script><!-- [M1 2026-11-08] aina 4 za mauzo: (+) → Bidhaa Sokoni -->
 <script type="module" src="js/app/120-live-commerce-ui.js?v=20261123l10n1"></script><!-- [R13-B] Live, Mnada Live, Bei Kushuka Live -->
 <script type="module" src="js/app/125-live-video.js?v=20261118compactlive1"></script><!-- [FULL-AUCTION 2026-11-11] WebRTC live camera broadcast -->
-<script type="module" src="js/app/126-push.js?v=20261113r15"></script><!-- [R15] web push (FCM) juu ya Taarifa Zako -->
+<script type="module" src="js/app/126-push.js?v=20261212push2"></script><!-- [R15] web push (FCM) juu ya Taarifa Zako -->
 <script type="module" src="js/app/127-identity-verification.js?v=20261113r16"></script><!-- [R16] utambulisho: hati za siri + ukaguzi wa admin -->
 <script type="module" src="js/app/121-stories-ui.js?v=20261108r13f"></script><!-- [R13-B] Hali (stories) viewer -->
 <script type="module" src="js/app/122-group-soko-ui.js?v=20261108r13d"></script><!-- [R13-B] Group Soko -->
@@ -951,7 +951,9 @@
 <script src="js/app/90-chat-fixes.js" defer></script>
 <!-- [CHAT AUTH RACE FIX 2026-09-20] Tatizo kubwa la chat kushindwa kufungua: race kati ya Firebase auth na currentUser -->
 <script src="js/app/92-chat-auth-fix.js" defer></script>
-<script src="js/app/93-chat-inbox-repair.js?v=20261118chat1" defer></script>
+<script src="js/app/93-chat-inbox-repair.js?v=20261212hub1" defer></script>
+<script src="js/app/141-chat-hub.js?v=20261212hub1" defer></script><!-- [CHAT HUB 2026-12-12] Chat · Simu · Historia (real calls/{id} + existing inbox) -->
+<script src="js/app/142-chat-context-summary.js?v=20261212hub1" defer></script><!-- [CHAT COMPACT 2026-12-12] one product/order summary above the composer -->
 <script src="js/94-modal-stack.js" defer></script><!-- [FIX 2026-09-20] tabaka za modals: kadi kufunguka juu -->
 </body>
 </html>

@@ -1,0 +1,228 @@
+/* ==== css/88-chat-hub.css ====  [CHAT HUB + MOBILE COMPOSER + COMPACT CONTEXT 2026-12-12]
+ * Loaded LAST in <head> so it wins over the older chat layers without !important where possible.
+ * 1. Inbox hub: header (Back · title · Watu/Simu/Zaidi), panes, FAB, bottom nav (Chat · Simu · Historia).
+ * 2. Conversation: compact header on narrow phones, overflow guards.
+ * 3. Composer: input gets the width; 48px min height; grows to 4 lines; two rows at <= 400px.
+ * 4. Compact product/order summary above the composer (js/app/142-chat-context-summary.js).
+ */
+:root { --skh-chat-green: #12946f; --skh-chat-green-dark: #0e7a5b; --skh-chat-green-soft: #e8f6f1; --skh-chat-line: #e3ece8; }
+
+/* ---------------------------------------------------------------- 1. HUB */
+html body #chatListModal .ch-hub { position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: #fff; }
+html body #chatListModal .ch-hub-head {
+    display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px; border-bottom: 1px solid var(--skh-chat-line); background: #fff;
+}
+html body #chatListModal .ch-hub-back {
+    flex: 0 0 auto; width: 40px; height: 40px; min-height: 0; border-radius: 50%; border: 1px solid var(--skh-chat-line);
+    background: #fff; color: #13231e; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
+}
+html body #chatListModal .ch-hub-back:focus-visible,
+html body #chatListModal .ch-hub-iconbtn:focus-visible,
+html body #chatListModal .ch-hub-nav-btn:focus-visible { outline: 3px solid rgba(18, 148, 111, .35); outline-offset: 2px; }
+html body #chatListModal .ch-hub-title { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
+html body #chatListModal .ch-hub-title b { font-size: 20px; font-weight: 900; color: #13231e; letter-spacing: -.01em; text-transform: none; }
+html body #chatListModal .ch-hub-title small { font-size: 12.5px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body #chatListModal .ch-hub-actions { position: relative; display: flex; gap: 6px; flex-shrink: 0; }
+html body #chatListModal .ch-hub-iconbtn {
+    width: 40px; height: 40px; min-height: 0; border-radius: 50%; border: 1px solid var(--skh-chat-line); background: #f6faf8; color: #17604e;
+    display: inline-flex; align-items: center; justify-content: center; padding: 0; cursor: pointer;
+}
+html body #chatListModal .ch-hub-menu {
+    position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; min-width: 230px; background: #fff; border: 1px solid #e2e8f0;
+    border-radius: 14px; box-shadow: 0 14px 34px rgba(15, 23, 42, .18); padding: 6px; display: flex; flex-direction: column;
+}
+html body #chatListModal .ch-hub-menu[hidden] { display: none; }
+html body #chatListModal .ch-hub-menu button {
+    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 10px; border: 0; background: transparent;
+    border-radius: 10px; font-size: 14px; font-weight: 700; color: #1f2d28; text-align: left; cursor: pointer;
+}
+html body #chatListModal .ch-hub-menu button:hover { background: var(--skh-chat-green-soft); }
+
+html body #chatListModal .ch-hub-pane { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+html body #chatListModal .ch-hub-pane[hidden] { display: none; }
+html body #chatListModal .ch-hub-pane .ch-inbox-search { margin: 10px 14px 4px; }
+html body #chatListModal .ch-hub-pane .ch-inbox-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-bottom: 96px; }
+
+/* Category chips: one horizontal scroll row, active = SokoHai green */
+html body #chatListModal .ch-inbox-chips {
+    display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; padding: 8px 14px 10px; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+html body #chatListModal .ch-inbox-chips::-webkit-scrollbar { display: none; }
+html body #chatListModal .ch-inbox-chips .ch-tab {
+    flex: 0 0 auto; min-height: 36px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--skh-chat-line);
+    background: #fff; color: #334155; font-size: 13px; font-weight: 800; white-space: nowrap; cursor: pointer;
+}
+html body #chatListModal .ch-inbox-chips .ch-tab.active { background: var(--skh-chat-green); border-color: var(--skh-chat-green); color: #fff; }
+/* Simu / Historia chips: older global .ch-tab.active rules made them pale green with white text (unreadable) */
+html body #chatListModal .ch-hub-chips .ch-tab.active { background: var(--skh-chat-green) !important; border-color: var(--skh-chat-green) !important; color: #fff !important; opacity: 1 !important; }
+
+/* Conversation rows: pinned marker + open affordance (existing markup from 93-chat-inbox-repair.js) */
+html body #chatListModal .ch-contact { position: relative; padding-right: 30px; }
+html body #chatListModal .ch-contact::after {
+    content: ""; position: absolute; right: 12px; top: 50%; width: 8px; height: 8px; border-right: 2px solid #b6c6bf; border-top: 2px solid #b6c6bf;
+    transform: translateY(-50%) rotate(45deg); pointer-events: none;
+}
+html body #chatListModal .ch-contact.ch-pinned .ch-cc-time::before {
+    content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 4px; vertical-align: -1px;
+    background: currentColor; color: var(--skh-chat-green);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M16 3l5 5-3 1-4 4 1 5-2 2-4-4-5 5-1-1 5-5-4-4 2-2 5 1 4-4z'/%3E%3C/svg%3E") center/contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M16 3l5 5-3 1-4 4 1 5-2 2-4-4-5 5-1-1 5-5-4-4 2-2 5 1 4-4z'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+html body #chatListModal .ch-inbox-sec { padding: 12px 16px 6px; font-size: 11.5px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; color: #5b6f68; }
+
+/* Calls + Historia rows */
+html body #chatListModal .ch-hub-row {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px 14px; border: 0; border-bottom: 1px solid #f1f5f3;
+    background: #fff; text-align: left; font: inherit; color: inherit; box-sizing: border-box;
+}
+html body #chatListModal button.ch-hub-row { cursor: pointer; }
+html body #chatListModal button.ch-hub-row:hover { background: #f8fbfa; }
+html body #chatListModal .ch-hub-row .ch-cc-avatar { flex: 0 0 44px; width: 44px; height: 44px; }
+html body #chatListModal .ch-hub-row-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+html body #chatListModal .ch-hub-row-name { font-size: 15px; font-weight: 800; color: #13231e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body #chatListModal .ch-hub-row.is-missed .ch-hub-row-name { color: #c0392b; }
+html body #chatListModal .ch-hub-row-sub { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: #64748b; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body #chatListModal .ch-hub-dir { display: inline-flex; flex-shrink: 0; }
+html body #chatListModal .ch-hub-dir.is-in { color: var(--skh-chat-green); }
+html body #chatListModal .ch-hub-dir.is-out { color: #2563eb; }
+html body #chatListModal .ch-hub-dir.is-missed { color: #c0392b; }
+html body #chatListModal .ch-hub-row-side { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
+html body #chatListModal .ch-hub-callback {
+    width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 50%; border: 1px solid #cfe7dd; background: var(--skh-chat-green-soft);
+    color: var(--skh-chat-green); display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+html body #chatListModal .ch-hub-hist-ico {
+    flex: 0 0 40px; width: 40px; height: 40px; border-radius: 12px; background: #f1f6f4; color: #17604e; display: inline-flex; align-items: center; justify-content: center;
+}
+html body #chatListModal .ch-hub-hist.is-business .ch-hub-hist-ico { background: #fff4e0; color: #a16207; }
+html body #chatListModal .ch-hub-hist.is-missed .ch-hub-hist-ico { background: #fdecea; color: #c0392b; }
+html body #chatListModal .ch-hub-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 44px 20px; text-align: center; color: #64748b; font-size: 13px; }
+html body #chatListModal .ch-hub-empty b { color: #13231e; font-size: 15px; }
+html body #chatListModal .ch-hub-retry { margin-top: 8px; padding: 9px 18px; border: 0; border-radius: 10px; background: var(--skh-chat-green); color: #fff; font-weight: 800; cursor: pointer; }
+
+/* Floating + (replaces the header plus): above the bottom nav, inside safe areas */
+html body #chatListModal .ch-hub-fab {
+    position: absolute; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 20;
+    width: 58px; height: 58px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: var(--skh-chat-green); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 10px 24px rgba(18, 148, 111, .38);
+}
+html body #chatListModal .ch-hub-fab:active { transform: scale(.96); }
+html body #chatListModal .ch-hub:not([data-hub-tab="chat"]) .ch-hub-fab { display: none; }
+
+/* Bottom navigation: Chat · Simu · Historia */
+html body #chatListModal .ch-hub-nav {
+    flex-shrink: 0; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--skh-chat-line); background: #fff;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+}
+html body #chatListModal .ch-hub-nav-btn {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 54px;
+    border: 0; background: transparent; color: #64748b; font-size: 12px; font-weight: 800; cursor: pointer; border-radius: 14px;
+}
+html body #chatListModal .ch-hub-nav-btn.is-active { color: var(--skh-chat-green); background: var(--skh-chat-green-soft); }
+html body #chatListModal .ch-hub-nav-badge {
+    position: absolute; top: 4px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+    background: var(--skh-chat-green); color: #fff; font-size: 10.5px; font-style: normal; font-weight: 900; line-height: 18px; text-align: center;
+}
+html body #chatListModal .ch-hub-nav-badge[hidden] { display: none; }
+
+/* Desktop: use the width, keep controls aligned */
+@media (min-width: 900px) {
+    html body #chatListModal .ch-hub { max-width: 980px; margin: 0 auto; width: 100%; border-left: 1px solid var(--skh-chat-line); border-right: 1px solid var(--skh-chat-line); }
+    html body #chatListModal .ch-hub-nav { grid-template-columns: repeat(3, 160px); justify-content: center; gap: 12px; }
+    html body #chatListModal .ch-hub-fab { right: 24px; }
+}
+@media (max-width: 360px) {
+    html body #chatListModal .ch-hub-head { padding-left: 10px; padding-right: 10px; gap: 6px; }
+    html body #chatListModal .ch-hub-iconbtn, html body #chatListModal .ch-hub-back { width: 38px; height: 38px; }
+    html body #chatListModal .ch-hub-title b { font-size: 18px; }
+}
+
+/* ---------------------------------------------------------------- 2. CONVERSATION */
+html body #chatModal #chatMessages { overflow-x: hidden; padding-bottom: 14px; scroll-padding-bottom: 14px; }
+html body #chatModal #chatMessages > * { max-width: 100%; min-width: 0; }
+html body #chatModal #chatMessages img, html body #chatModal #chatMessages video { max-width: 100%; height: auto; }
+@media (max-width: 430px) {
+    html body #chatModal .chat-head-bar { gap: 6px; padding-left: 8px; padding-right: 6px; }
+    html body #chatModal .ch-back-lbl { display: none; }
+    html body #chatModal .ch-head-id { min-width: 0; flex: 1 1 auto; }
+    html body #chatModal .ch-head-id b, html body #chatModal .ch-head-id small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    html body #chatModal .ch-head-right { gap: 2px; flex-shrink: 0; }
+}
+
+/* ---------------------------------------------------------------- 3. COMPOSER */
+html body #chatModal #chatInput {
+    font-size: 16px;            /* no zoom-on-focus; readable */
+    line-height: 1.35;
+    /* Grows to 4 lines, then scrolls inside — but never more than 25% of the VISIBLE height (Android keyboard
+       open: 104-chat-shell.js publishes the visual viewport as --ch-vh) so the messages always stay readable. */
+    max-height: min(calc(4 * 1.35em + 2 * var(--ch-input-pad-y, 10px)), calc(var(--ch-vh, 100dvh) * 0.25));
+    overflow-y: auto;
+}
+html body #chatModal .ch-comp-field { min-width: 0; }
+@media (max-width: 480px) {
+    html body #chatModal #chatComposer { --ch-send: 48px; padding-left: 8px; padding-right: 8px; }
+    html body #chatModal .ch-comp-row { gap: 6px; }
+}
+/* Narrow phones: row 1 = input + send, row 2 = attach · emoji · mic · business (nothing hidden) */
+@media (max-width: 400px) {
+    html body #chatModal .ch-comp-row { flex-wrap: wrap; row-gap: 6px; align-items: flex-end; }
+    html body #chatModal .ch-comp-row > .ch-comp-field { order: 1; flex: 1 1 calc(100% - var(--ch-send, 48px) - 8px); }
+    html body #chatModal .ch-comp-row > #chatSendBtn { order: 2; }
+    html body #chatModal .ch-comp-row > #chatPlusBtn,
+    html body #chatModal .ch-comp-row > #chatEmojiBtn,
+    html body #chatModal .ch-comp-row > #voiceBtn,
+    html body #chatModal .ch-comp-row > #chatTradeBtn {
+        order: 3; flex: 1 1 0; width: auto; max-width: none; height: 40px; min-height: 40px; margin-bottom: 0; border-radius: 12px;
+    }
+}
+
+/* ---------------------------------------------------------------- 4. COMPACT PRODUCT / ORDER SUMMARY */
+html body #chatModal #chatContextBar.ch-ctx-compact { padding: 6px 10px 4px; background: #fff; border-top: 1px solid var(--skh-chat-line); flex-shrink: 0; }
+html body #chatModal #chatContextBar .ch-ctx-summary {
+    display: flex !important; align-items: center !important; gap: 8px !important; margin: 0 !important; padding: 6px 6px 6px 8px !important;
+    background: #f6faf8 !important; border: 1px solid #dcebe5 !important; border-radius: 12px !important; min-width: 0;
+}
+html body #chatModal #chatContextBar .ch-ctx-summary img { width: 36px !important; height: 36px !important; flex-shrink: 0; }
+html body #chatModal #chatContextBar .ch-ctx-summary > div { min-width: 0; }
+html body #chatModal #chatContextBar .ch-ctx-summary .ch-ctxbtn { padding: 6px 10px; font-size: 12px; min-height: 34px; white-space: nowrap; }
+html body #chatModal #chatContextBar .ch-ctx-sumtxt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+html body #chatModal #chatContextBar .ch-ctx-sumtxt b { font-size: 12.5px; color: #13231e; }
+html body #chatModal #chatContextBar .ch-ctx-status {
+    display: inline-block; margin-top: 2px; padding: 1px 8px; border-radius: 999px; background: var(--skh-chat-green-soft); color: var(--skh-chat-green-dark);
+    font-size: 11px; font-weight: 800; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html body #chatModal #chatContextBar .ch-ctx-attached {
+    display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 0 2px 0 8px; border-radius: 999px; background: #fff7e6; color: #92400e;
+    font-size: 11px; font-weight: 800;
+}
+html body #chatModal #chatContextBar .ch-ctx-attached button {
+    width: 24px; height: 24px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #92400e; font-size: 16px; cursor: pointer;
+}
+html body #chatModal #chatContextBar .ch-ctx-toggle {
+    flex: 0 0 auto; width: 34px; height: 34px; min-height: 0; padding: 0; border-radius: 50%; border: 1px solid #dcebe5; background: #fff; color: #17604e;
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: transform .18s ease;
+}
+html body #chatModal #chatContextBar.is-expanded .ch-ctx-toggle { transform: rotate(180deg); }
+html body #chatModal #chatContextBar .ch-ctx-chev {
+    display: block; width: 16px; height: 16px; background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") center/contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+/* the copied "Tazama …" action is only needed where the card's own button is hidden (<= 360px) */
+html body #chatModal #chatContextBar .ch-ctx-details .ch-ctx-viewclone { display: none; }
+html body #chatModal #chatContextBar .ch-ctx-details { display: none; }
+html body #chatModal #chatContextBar.is-expanded .ch-ctx-details {
+    display: block; margin-top: 6px; padding: 6px 8px; max-height: 38vh; overflow-y: auto; border: 1px solid #e8efec; border-radius: 12px; background: #fff;
+}
+html body #chatModal #chatContextBar .ch-ctx-row { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px dashed #eef2f0; font-size: 12.5px; }
+html body #chatModal #chatContextBar .ch-ctx-row:last-child { border-bottom: 0; }
+html body #chatModal #chatContextBar .ch-ctx-row span { color: #64748b; }
+html body #chatModal #chatContextBar .ch-ctx-row b { color: #13231e; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+html body #chatModal #chatContextBar .ch-ctx-row.is-muted span { color: #94a3b8; }
+html body #chatModal #chatContextBar .ch-ctx-details .ch-ctxbar { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0 2px; }
+html body #chatModal #chatAttachedProduct.ch-attach-merged { display: none !important; }
+@media (max-width: 360px) {
+    html body #chatModal #chatContextBar .ch-ctx-summary .ch-ctxbtn { display: none; } /* still available in the expanded details */
+    html body #chatModal #chatContextBar .ch-ctx-details .ch-ctx-viewclone { display: inline-flex; }
+}

@@ -156,6 +156,10 @@
         if (!composer || !openPopover()) return;
         var room = composer.getBoundingClientRect().top - modal.getBoundingClientRect().top;
         composer.style.setProperty('--ch-pop-room', Math.max(0, room) + 'px');
+        // [MOBILE COMPOSER 2026-12-12] Also cap the open popover directly: Chrome may lay out the first frame of the
+        // open animation with the previous inherited --ch-pop-room, briefly drawing the menu above the screen.
+        var openPop = openPopover();
+        if (openPop) openPop.style.maxHeight = Math.max(0, room) + 'px';
     }
 
     function init() {

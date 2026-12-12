@@ -2151,7 +2151,7 @@ import { skh } from './00-bootstrap.js';
                     var modeLbl = { auction: 'Mnada', group_buy: 'Group Buy', price_drop: 'Bei Kushuka', wholesale: 'Jumla' }[related.productSaleMode];
                     if (modeLbl) modeChip = ' <span style="background:#fff3cd;color:#8a6d00;border-radius:6px;padding:1px 6px;font-size:10px;font-weight:900;">' + esc(modeLbl) + '</span>';
                 }
-                card = '<div class="ch-ctxcard" data-ctx-kind="' + ck + '" style="display:flex;align-items:center;gap:8px;background:#f0f7fc;border:1px solid #d7e9f5;border-radius:10px;padding:6px 10px;margin-bottom:4px;">'
+                card = '<div class="ch-ctxcard" data-ctx-kind="' + ck + '" data-ctx-id="' + esc(cid) + '" style="display:flex;align-items:center;gap:8px;background:#f0f7fc;border:1px solid #d7e9f5;border-radius:10px;padding:6px 10px;margin-bottom:4px;">'
                     + (cimg ? '<img src="' + esc(cimg) + '" alt="" style="width:34px;height:34px;border-radius:8px;object-fit:cover;">' : '')
                     + '<div style="flex:1;min-width:0;">'
                     + '<div style="font-weight:800;font-size:12px;color:var(--primary-dark,#0B4F7A);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'
@@ -2170,9 +2170,12 @@ import { skh } from './00-bootstrap.js';
         }
         if (related && related.orderId) btns.push(b('' + (window.skhNavIcon?window.skhNavIcon('package',14):'') + '' + T('ch_order_status', 'Hali ya Oda'), 'if(window.openBuyerOrdersModal)window.openBuyerOrdersModal()'));
         if (related && related.deliveryId) btns.push(b('' + (window.skhNavIcon?window.skhNavIcon('truck',14):'') + '' + T('ch_track', 'Fuatilia'), 'if(window.openMyDeliveries)window.openMyDeliveries()'));
-        if (!card && !btns.length) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
+        // [CHAT COMPACT 2026-12-12] pair-guarded context for the compact summary (142-chat-context-summary.js).
+        bar.__skhRelated = (card || btns.length) ? (related || null) : null;
+        if (!card && !btns.length) { bar.style.display = 'none'; bar.innerHTML = ''; try { document.dispatchEvent(new CustomEvent('skh:chat-context')); } catch (eCx) {} return; }
         bar.style.display = 'block';
         bar.innerHTML = card + (btns.length ? '<div class="ch-ctxbar">' + btns.join('') + '</div>' : '');
+        try { document.dispatchEvent(new CustomEvent('skh:chat-context')); } catch (eCx2) {}
     }
 
     function attachConversation(conv, partnerUid, partnerName, opts) {

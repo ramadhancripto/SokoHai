@@ -32,7 +32,7 @@ if (NATIVE && typeof NATIVE.addEventListener === 'function') {
         const waiters = nativeWaiters[msg.type] || []; nativeWaiters[msg.type] = [];
         waiters.forEach(f => { try { f(msg); } catch (e) {} });
         if (msg.type === 'push:token' && msg.rotated && msg.token && skh.currentUser) registerNativeToken(msg.token).catch(() => {});
-        if (msg.type === 'call:hangup' && window.skhCall && typeof window.skhCall.hangup === 'function') { try { window.skhCall.hangup('notification'); } catch (e) {} }
+        if (msg.type === 'call:hangup' && window.skhCall && typeof window.skhCall.hangup === 'function') { try { window.skhCall.hangup(); } catch (e) {} }
     });
 }
 window.skhNative = NATIVE ? {

@@ -342,13 +342,17 @@
             var orders = recent.filter(isOrderGroup93);
             if (people.length) html += '<div class="ch-inbox-sec">Watu</div>' + people.map(rowHtml93).join('');
             if (groups.length) html += '<div class="ch-inbox-sec is-group">Makundi</div>' + groups.map(rowHtml93).join('');
-            if (orders.length) html += '<div class="ch-inbox-sec is-order">Order Groups</div>' + orders.map(rowHtml93).join('');
+            if (orders.length) html += '<div class="ch-inbox-sec is-order">Biashara / Oda za Makundi</div>' + orders.map(rowHtml93).join('');
         } else if (recent.length) {
             if (pinned.length) html += '<div class="ch-inbox-sec">Hivi Karibuni</div>';
             html += recent.map(rowHtml93).join('');
         }
         list.innerHTML = html;
+        try { document.dispatchEvent(new CustomEvent('skh:inbox-rendered', { detail: { tab: tab93, count: rows.length } })); } catch (eEv) {}
     }
+    /* [CHAT HUB 2026-12-12] read-only snapshot of the loaded inbox for Historia / nav badge (no second listener). */
+    window.skhInboxItems93 = function () { return items93.slice(); };
+    window.skhInboxActiveTab93 = function () { return tab93; };
 
     /* ---------------- OPEN ---------------- */
     function showModal93() {
@@ -468,7 +472,9 @@
         var i = document.getElementById('inboxSearchInput');
         if (i && !i.__skh93wired) {
             i.__skh93wired = true;
-            i.addEventListener('input', function () { query93 = (i.value || '').trim(); renderInbox93(); });
+            // [CHAT HUB 2026-12-12] debounce: a long inbox is not re-rendered on every keystroke.
+            var t93 = null;
+            i.addEventListener('input', function () { clearTimeout(t93); t93 = setTimeout(function () { query93 = (i.value || '').trim(); renderInbox93(); }, 150); });
         }
         var c = document.getElementById('inboxSearchClear');
         if (c && !c.__skh93wired) {

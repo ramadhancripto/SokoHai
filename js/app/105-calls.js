@@ -738,6 +738,7 @@
         try {
             await S.transport.update({
                 state: 'accepted',
+                answeredAt: new Date().toISOString(), // [CALLS UI 2026-12-12] real start time -> duration in the Calls tab
                 answer: { type: pc.localDescription.type, sdp: pc.localDescription.sdp }
             });
         } catch (eAns) {
@@ -848,7 +849,7 @@
     /* ------------------------------------------------------ 9. KUFUNGA */
     function hangup(reason) {
         try {
-            if (S.transport) S.transport.update({ state: reason || 'ended' }).catch(function () {});
+            if (S.transport) S.transport.update({ state: reason || 'ended', endedAt: new Date().toISOString() }).catch(function () {});
         } catch (e) {}
         cleanup();
     }

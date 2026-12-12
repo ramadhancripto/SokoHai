@@ -115,6 +115,25 @@ async function assertComposerAlignment(page, label) {
       buttons: ['#chatPlusBtn', '#chatEmojiBtn', '#voiceBtn', '#chatTradeBtn'].map(box).filter(b => b.width > 0) };
   });
   const mid = b => b.top + b.height / 2;
+  // [MOBILE COMPOSER 2026-12-12] Narrow phones (<= 400px): row 1 = input + send, row 2 = attach/emoji/mic/business.
+  const twoRow = r.buttons.length && r.buttons.every(b => b.top >= r.field.bottom - 1);
+  if (twoRow) {
+    const vw = await page.evaluate(() => innerWidth);
+    assert(vw <= 400, label + ' two-row composer only on narrow phones (' + vw + 'px) ' + JSON.stringify(r));
+    assert.equal(r.buttons.length, 4, label + ' all four secondary controls are visible');
+    assert(Math.abs(r.send.bottom - r.field.bottom) <= 1 && r.send.left >= r.field.right, label + ' send sits beside the input on row 1 ' + JSON.stringify(r));
+    assert(r.field.width >= 0.7 * (r.send.right - r.field.left), label + ' the input gets most of row 1 ' + JSON.stringify(r));
+    assert(r.field.height >= 48 - 0.5 && r.send.width >= 44, label + ' comfortable input height and send target ' + JSON.stringify(r));
+    const top0 = r.buttons[0].top;
+    r.buttons.forEach((b, i) => {
+      assert(Math.abs(b.top - top0) <= 1 && b.height >= 40 && b.width >= 40, label + ' row-2 control ' + i + ' is a comfortable target on one line ' + JSON.stringify(r));
+      if (i) assert(b.left >= r.buttons[i - 1].right - 0.5, label + ' row-2 controls do not overlap ' + JSON.stringify(r));
+      assert(b.left >= r.field.left - 0.5 && b.right <= r.send.right + 0.5, label + ' row-2 controls stay inside the composer ' + JSON.stringify(r));
+    });
+    const icons2 = await page.evaluate(() => [...document.querySelectorAll('#chatSendBtn svg')].filter(s => s.getBoundingClientRect().width > 0).length);
+    assert.equal(icons2, 1, label + ' send button draws ONE icon');
+    return r;
+  }
   const single = r.field.height <= r.send.height + 1;
   if (single) assert(Math.abs(r.field.height - r.send.height) <= 1, label + ' single-line field == send height ' + JSON.stringify(r));
   assert(Math.abs(r.send.bottom - r.field.bottom) <= 1, label + ' send button sits on the last line of the field ' + JSON.stringify(r));
