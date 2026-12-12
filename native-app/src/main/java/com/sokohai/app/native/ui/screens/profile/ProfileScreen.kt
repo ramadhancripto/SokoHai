@@ -76,7 +76,7 @@ fun ProfileScreen(
                 actions = {
                     IconButton(
                         onClick = {
-                            if (uiState.userProfile != null) onLogout()
+                            if (uiState.userProfile != null) viewModel.logout(onSignedOut = onLogout)
                             else onNavigateToAuth()
                         }
                     ) {
@@ -162,7 +162,7 @@ fun ProfileScreen(
 
             Button(
                 onClick = {
-                    if (uiState.userProfile != null) onLogout()
+                    if (uiState.userProfile != null) viewModel.logout(onSignedOut = onLogout)
                     else onNavigateToAuth()
                 },
                 modifier = Modifier

@@ -98,10 +98,19 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
-    fun logout() {
+    /**
+     * [LOGOUT FIX 2026-12-12] Unregister this device's FCM token for the CURRENT user before signing out,
+     * otherwise the previous account keeps receiving notifications on this device. A failed unregister
+     * (offline / server unavailable) is reported but never blocks the sign-out itself.
+     */
+    fun logout(onSignedOut: () -> Unit = {}) {
         viewModelScope.launch {
-            androidPushRepository.disableForCurrentUser()
+            androidPushRepository.disableForCurrentUser().exceptionOrNull()?.let { error ->
+                android.util.Log.w("SokoHaiLogout", "Push token unregister failed; signing out anyway", error)
+                _uiState.update { it.copy(pushError = error.message) }
+            }
             authRepository.signOut()
+            onSignedOut()
         }
     }
 

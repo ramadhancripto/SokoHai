@@ -48,7 +48,19 @@
         var copy = document.createElement('div');
         copy.className = 'skh-inst-txt';
         var heading = document.createElement('b'); heading.textContent = 'SokoHai kwa Android';
-        var note = document.createElement('small'); note.textContent = 'APK ya majaribio/debug — si toleo la kutolewa.';
+        // [APK DOWNLOAD 2026-12-12] Version/size/build come from the meta tag written from
+        // downloads/sokohai-android.json (tools/prepare_android_download.mjs). Without data-build="release"
+        // the APK is always labelled as a test/debug build.
+        var meta = document.querySelector('meta[name="skh-android-apk-url"]');
+        var ver = meta && String(meta.getAttribute('data-version') || '').replace(/[^0-9A-Za-z._-]/g, '').slice(0, 32);
+        var bytes = meta ? Number(meta.getAttribute('data-size')) : NaN;
+        var isRelease = !!meta && meta.getAttribute('data-build') === 'release';
+        var facts = [];
+        if (ver) facts.push('Toleo ' + ver);
+        if (isFinite(bytes) && bytes > 0) facts.push((bytes / 1048576).toFixed(1) + ' MB');
+        var note = document.createElement('small');
+        note.textContent = (isRelease ? '' : 'APK ya majaribio/debug — si toleo la kutolewa.') + (facts.length ? (isRelease ? '' : ' · ') + facts.join(' · ') : '');
+        if (!note.textContent) note.textContent = 'Programu ya Android';
         copy.appendChild(heading);
         copy.appendChild(note);
 

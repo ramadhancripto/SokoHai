@@ -1646,9 +1646,13 @@ import { skh } from './00-bootstrap.js';
         // Ikiwa tayari ni 0, hakuna haja ya kuandika tena Firestore
         if ((unread[me] || 0) === 0 && lastReadAt[me]) return;
         
-        unread[me] = 0;
-        lastReadAt[me] = nowIso();
-        skh.updateDoc(skh.doc(skh.db, 'conversations', convId), { unread: unread, lastReadAt: lastReadAt }).catch(function () {});
+        /* [CHAT READ FIX 2026-12-11] Field paths za uid YANGU tu. Kuandika map nzima ya unread/lastReadAt kutoka
+           snapshot iliyopitwa na wakati kungerudisha thamani ya zamani ya mwenzangu — na rules (convUnreadOk /
+           convSelfMapsOk) zingekataa write nzima, kwa hiyo "nimesoma" (✓✓ za bluu) isingefika kimya kimya. */
+        var readPatch = {};
+        readPatch['unread.' + me] = 0;
+        readPatch['lastReadAt.' + me] = nowIso();
+        skh.updateDoc(skh.doc(skh.db, 'conversations', convId), readPatch).catch(function () {});
 
         // Sasisha mara moja beji ya chini au ya juu ya chat
         var badge = document.getElementById('chatBadge');
@@ -1683,9 +1687,18 @@ import { skh } from './00-bootstrap.js';
         core.subEl = el;
         // [CHAT HEADER v2] Jina tu kawaida; "anaandika…" huonekana kwa maandishi
         // madogo tu wakati mwenzawe anaandika (km. sekunde 8 za mwisho).
-        var typingFresh = conv.typing && conv.typing.at && ((Date.now() - new Date(conv.typing.at).getTime()) < 8000);
+        var typingAge = conv.typing && conv.typing.at ? (Date.now() - new Date(conv.typing.at).getTime()) : Infinity;
+        var typingFresh = typingAge < 8000;
+        clearTimeout(core.typingExpire);
         if (conv.typing && conv.typing.uid && conv.typing.uid === core.partnerUid && typingFresh) {
             el.innerHTML = '<span class="ch-typing-dots"><i></i><i></i><i></i></span> ' + T('ch_typing', 'anaandika…');
+            // [CHAT FIX 2026-12-11] "anaandika…" isibaki milele kama write ya kusafisha ya mwenzangu ilipotea
+            // (mtandao/app kufungwa): kagua upya alama inapopitwa na wakati.
+            var convIdNow = core.convId;
+            core.typingExpire = setTimeout(function () {
+                var c2 = skh.chatCore || {};
+                if (c2.convId === convIdNow && c2.conv) updateHeaderSub(c2.conv);
+            }, Math.max(250, 8000 - Math.max(0, typingAge)) + 50);
             return;
         }
         el.textContent = partnerSubtitleState || core.partnerSubtitle || '';
@@ -2889,8 +2902,9 @@ import { skh } from './00-bootstrap.js';
                 send.setAttribute('aria-label', T('ch_send', 'Tuma ujumbe'));
                 var si = send.querySelector('.ch-send-icon');
                 var sv = send.querySelector('.ch-save-icon');
-                if (si) si.hidden = false;
-                if (sv) sv.hidden = true;
+                // SVG elements have no .hidden property (HTMLElement only) — toggle the ATTRIBUTE, which CSS hides.
+                if (si) si.removeAttribute('hidden');
+                if (sv) sv.setAttribute('hidden', '');
             }
             return;
         }
@@ -2905,8 +2919,8 @@ import { skh } from './00-bootstrap.js';
             send.setAttribute('aria-label', T('ch_save', 'Hifadhi'));
             var sendIcon = send.querySelector('.ch-send-icon');
             var saveIcon = send.querySelector('.ch-save-icon');
-            if (sendIcon) sendIcon.hidden = true;
-            if (saveIcon) saveIcon.hidden = false;
+            if (sendIcon) sendIcon.setAttribute('hidden', '');
+            if (saveIcon) saveIcon.removeAttribute('hidden');
         }
     }
 
@@ -3114,14 +3128,40 @@ import { skh } from './00-bootstrap.js';
     };
 
     /* ---------- TYPING ---------- */
+    /* [CHAT PERF 2026-12-11] Hapo awali KILA herufi iliandika conversations/{id} (typing) — Firestore write moja kwa
+       kila mguso wa kibodi, na kila write ilizindua snapshot ya conversation (header + markRead) kwa pande ZOTE mbili.
+       Hiyo ndiyo ilifanya uandishi kuwa mzito (lag) na kula quota. Sasa: "anaandika" huandikwa mara moja kila
+       TYPING_SEND_MS kwa mazungumzo, na husafishwa baada ya TYPING_IDLE_MS ya kimya, uga ukiwa mtupu, au ujumbe
+       ukitumwa — na husafishwa TU kama alama iliyopo ni YANGU (sifuti "anaandika" ya mwenzangu). */
+    var TYPING_SEND_MS = 3000, TYPING_IDLE_MS = 4000;
+    function typingStop(core) {
+        core = core || skh.chatCore;
+        if (!core) return;
+        clearTimeout(core.typingClear);
+        core.typingClear = null;
+        var convId = core.typingConv;
+        core.typingConv = null;
+        core.typingSentAt = 0;
+        if (!convId) return;
+        var cur = core.convId === convId && core.conv ? core.conv.typing : null;
+        if (cur && cur.uid && cur.uid !== myUid()) return;        // mwenzangu anaandika sasa — usimfute
+        skh.updateDoc(skh.doc(skh.db, 'conversations', convId), { typing: null }).catch(function () {});
+    }
+    window.skhChatTypingStop = function () { typingStop(skh.chatCore); };
     window.skhChatTyping = function () {
         var core = skh.chatCore; if (!core || !core.convId) return;
-        var me = myUid();
+        var me = myUid(); if (!me) return;
+        var inp = document.getElementById('chatInput');
+        if (inp && !String(inp.value || '').trim()) { typingStop(core); return; }
+        if (core.typingConv && core.typingConv !== core.convId) typingStop(core);
+        var now = Date.now();
+        if (core.typingConv !== core.convId || now - (core.typingSentAt || 0) >= TYPING_SEND_MS) {
+            core.typingConv = core.convId;
+            core.typingSentAt = now;
+            skh.updateDoc(skh.doc(skh.db, 'conversations', core.convId), { typing: { uid: me, at: nowIso() } }).catch(function () {});
+        }
         clearTimeout(core.typingClear);
-        skh.updateDoc(skh.doc(skh.db, 'conversations', core.convId), { typing: { uid: me, at: nowIso() } }).catch(function () {});
-        core.typingClear = setTimeout(function () {
-            skh.updateDoc(skh.doc(skh.db, 'conversations', core.convId), { typing: null }).catch(function () {});
-        }, 3500);
+        core.typingClear = setTimeout(function () { typingStop(core); }, TYPING_IDLE_MS);
     };
 
     /* ---------- INBOX (override) ---------- */
@@ -3794,19 +3834,36 @@ import { skh } from './00-bootstrap.js';
         var me = myUid();
         if (!core.convId || !me) return;
         clearTimeout(draftTimer);
+        var convId = core.convId;
+        /* [CHAT DRAFT FIX 2026-12-11] (1) Field-path update ya drafts.<uid> yangu tu — hakuna getDoc kabla ya kila
+           rasimu, wala kuandika upya map nzima (ambayo ingeweza kufuta rasimu ya mwenzangu au kukataliwa na rules).
+           (2) Timer husoma thamani ya SASA ya uga: ujumbe ukitumwa ndani ya 600 ms, rasimu ya zamani haifufuki tena
+           (awali ilifufuka na kurudi kwenye uga mazungumzo yakifunguliwa — hatari ya kutuma mara mbili). */
         draftTimer = setTimeout(function () {
-            var t = String(text == null ? '' : text);
+            draftTimer = null;
+            var live = skh.chatCore || {};
+            if (live.convId !== convId || myUid() !== me) return;
+            var inp = document.getElementById('chatInput');
+            var t = String(inp ? inp.value : (text == null ? '' : text)).trim() ? String(inp ? inp.value : text) : '';
+            if (live._draftSavedConv === convId && live._draftSaved === t) return;
+            var patch = {};
+            if (t) patch['drafts.' + me] = { text: t.slice(0, 2000), updatedAt: nowIso() };
+            else if (typeof skh.deleteField === 'function') patch['drafts.' + me] = skh.deleteField();
+            else return;
+            live._draftSavedConv = convId;
+            live._draftSaved = t;
             try {
-                var ref = skh.doc(skh.db, 'conversations', core.convId);
-                skh.getDoc(ref).then(function (s) {
-                    var d = (s && s.exists && s.exists()) ? s.data() : {};
-                    var drafts = Object.assign({}, d.drafts || {});
-                    if (t) drafts[me] = { text: t.slice(0, 2000), updatedAt: nowIso() };
-                    else delete drafts[me];
-                    skh.updateDoc(ref, { drafts: drafts }).catch(function () {});
-                }).catch(function () {});
+                skh.updateDoc(skh.doc(skh.db, 'conversations', convId), patch).catch(function () { live._draftSaved = null; });
             } catch (e) { /* ignore */ }
         }, 600);
+    };
+    // Ujumbe umetumwa: rasimu imefutwa na send yenyewe (drafts.<uid> = deleteField) — zuia timer isiifufue.
+    window.skhChatDraftSent = function () {
+        clearTimeout(draftTimer);
+        draftTimer = null;
+        var core = skh.chatCore || {};
+        core._draftSavedConv = core.convId;
+        core._draftSaved = '';
     };
 
     // [REACTIONS 2026-09] Kipande cha reactions kwenye bubble (spec §4).
@@ -3913,6 +3970,8 @@ import { skh } from './00-bootstrap.js';
         }
         if (res.ok) {
             input.value = '';
+            window.skhChatDraftSent?.();
+            window.skhChatTypingStop?.();
             window.skhChatResizeInput?.();
             core.replyTo = null;
             renderReplyChip();

@@ -5,6 +5,10 @@
  */
 'use strict';
 
+// [FIX 2026-12-12] Was missing after extraction from index.js: on Node 22 the global `crypto` is WebCrypto
+// (no createHash), so commentsPublish threw TypeError -> 'internal' on every call.
+const crypto = require('crypto');
+
 module.exports = function registerCommentsReviews(deps) {
   const { onCall, HttpsError, REGION, db, admin, FieldValue, requireAuth, authz, logBestEffort } = deps;
   const exports = {};

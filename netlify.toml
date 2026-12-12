@@ -33,6 +33,19 @@
     Content-Security-Policy-Report-Only = "default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://res.cloudinary.com https://firebasestorage.googleapis.com https://*.googleusercontent.com; font-src 'self' data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.cloudfunctions.net wss://*.firebaseio.com https://api.cloudinary.com https://res.cloudinary.com https://pay.pesapal.com https://cybqa.pesapal.com; media-src 'self' blob: https://res.cloudinary.com; frame-src 'self' https://pay.pesapal.com https://cybqa.pesapal.com https://*.firebaseapp.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
 
 [[headers]]
+  # [APK DOWNLOAD 2026-12-12] Binary APK, downloaded (not rendered), revalidated so a new build is never stale.
+  for = "/downloads/*.apk"
+  [headers.values]
+    Content-Type = "application/vnd.android.package-archive"
+    Content-Disposition = "attachment; filename=\"SokoHai.apk\""
+    Cache-Control = "no-cache, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/downloads/sokohai-android.json"
+  [headers.values]
+    Cache-Control = "no-cache, max-age=0, must-revalidate"
+
+[[headers]]
   for = "/index.html"
   [headers.values]
     Cache-Control = "no-store, max-age=0"
@@ -157,6 +170,14 @@
 
 [[redirects]]
   from = "/chapa/*"
+  to = "/404.html"
+  status = 404
+
+# [APK DOWNLOAD 2026-12-12] /downloads/* must never fall through to the SPA (it used to return index.html with
+# HTTP 200 for /downloads/sokohai.apk). A real file published by tools/build_dist.mjs is served first (not forced);
+# anything else is an honest 404.
+[[redirects]]
+  from = "/downloads/*"
   to = "/404.html"
   status = 404
 

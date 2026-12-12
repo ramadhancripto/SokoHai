@@ -106,6 +106,26 @@ async function assertGeometry(page, width, top, height) {
   assert(send.right <= width + 1 && send.bottom <= top + height + 1 && sendHit, JSON.stringify(rects));
 }
 
+// [CHAT COMPOSER 2026-12-11] One control height: a single-line field is exactly as tall as the send button, every
+// control is vertically centred on it, and with several lines the controls stay on the LAST line (field bottom).
+async function assertComposerAlignment(page, label) {
+  const r = await page.evaluate(() => {
+    const box = s => document.querySelector(s).getBoundingClientRect().toJSON();
+    return { field: box('.ch-comp-field'), send: box('#chatSendBtn'),
+      buttons: ['#chatPlusBtn', '#chatEmojiBtn', '#voiceBtn', '#chatTradeBtn'].map(box).filter(b => b.width > 0) };
+  });
+  const mid = b => b.top + b.height / 2;
+  const single = r.field.height <= r.send.height + 1;
+  if (single) assert(Math.abs(r.field.height - r.send.height) <= 1, label + ' single-line field == send height ' + JSON.stringify(r));
+  assert(Math.abs(r.send.bottom - r.field.bottom) <= 1, label + ' send button sits on the last line of the field ' + JSON.stringify(r));
+  const lastLine = { top: r.field.bottom - r.send.height, height: r.send.height };
+  for (const b of r.buttons) assert(Math.abs(mid(b) - mid(lastLine)) <= 1.5, label + ' button centred on the last line ' + JSON.stringify(r));
+  const icons = await page.evaluate(() => [...document.querySelectorAll('#chatSendBtn svg')].filter(s => s.getBoundingClientRect().width > 0).length);
+  assert.equal(icons, 1, label + ' send button draws ONE icon (send arrow and edit check were overlapping)');
+  for (const b of r.buttons.concat([r.send])) assert(Math.abs(b.width - b.height) <= 1, label + ' round buttons are circles, not ovals ' + JSON.stringify(r));
+  return r;
+}
+
 async function exerciseComposer(page, width, height) {
   const input = page.locator('#chatInput');
   const send = page.locator('#chatSendBtn');
@@ -119,6 +139,7 @@ async function exerciseComposer(page, width, height) {
   await page.keyboard.insertText('Mstari mbili');
   assert.equal(await input.inputValue(), 'Mstari moja\nMstari mbili');
   assert((await input.boundingBox()).height > singleLineHeight + 10, 'second line grows composer');
+  await assertComposerAlignment(page, 'multiline');
   assert.deepEqual(await page.evaluate(() => composerProbe.sent), []);
   await input.evaluate(el => {
     const key = options => el.dispatchEvent(new KeyboardEvent('keydown', {
@@ -252,6 +273,7 @@ try {
       }));
       assert(stream.scroll <= stream.client + 1 && stream.mine !== stream.theirs, JSON.stringify(stream));
       await assertGeometry(page, width, 0, height);
+      await assertComposerAlignment(page, width + 'px');
       if (width === 320) await exerciseComposer(page, width, height);
       await page.evaluate(() => {
         document.querySelector('#chatModal').style.display = 'none';

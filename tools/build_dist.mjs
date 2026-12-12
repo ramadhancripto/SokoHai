@@ -98,6 +98,34 @@ for (const f of FILES) count += copyFile(f);
 for (const f of fs.readdirSync(path.join(ROOT, 'fonts'))) {
   if (FONT_EXT.has(path.extname(f).toLowerCase())) count += copyFile(path.join('fonts', f));
 }
+
+// [APK DOWNLOAD 2026-12-12] The Android APK is published ONLY through a manifest written by
+// tools/prepare_android_download.mjs (which validates package, signature and build type). The file must match the
+// manifest's size + SHA-256 exactly, otherwise nothing is published (never a half-valid download).
+const APK_MANIFEST = 'downloads/sokohai-android.json';
+function apkReleaseFromManifest() {
+  const mPath = path.join(ROOT, APK_MANIFEST);
+  if (!fs.existsSync(mPath)) return null;
+  let m; try { m = JSON.parse(fs.readFileSync(mPath, 'utf8')); } catch (e) { throw new Error('[dist] invalid ' + APK_MANIFEST + ': ' + e.message); }
+  if (m.packageName !== 'com.sokohai.app') throw new Error('[dist] APK manifest packageName must be com.sokohai.app');
+  if (!/^downloads\/[A-Za-z0-9._-]+\.apk$/.test(String(m.file || ''))) throw new Error('[dist] APK manifest file must be downloads/<name>.apk');
+  const apk = path.join(ROOT, m.file);
+  if (!fs.existsSync(apk)) throw new Error('[dist] APK listed in manifest is missing: ' + m.file);
+  const buf = fs.readFileSync(apk);
+  const sha = crypto.createHash('sha256').update(buf).digest('hex');
+  if (buf.length !== m.sizeBytes || sha !== m.sha256) throw new Error('[dist] APK does not match its manifest (size/sha256) — rerun tools/prepare_android_download.mjs');
+  if (buf.readUInt32LE(0) !== 0x04034b50) throw new Error('[dist] APK is not a ZIP/APK file');
+  return m;
+}
+const APK_RELEASE = apkReleaseFromManifest();
+if (APK_RELEASE) {
+  for (const rel of [APK_RELEASE.file, APK_MANIFEST]) {
+    fs.mkdirSync(path.dirname(path.join(OUT, rel)), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, rel), path.join(OUT, rel));
+    count++;
+  }
+  console.log('[dist] Android APK published:', APK_RELEASE.file, APK_RELEASE.versionName, APK_RELEASE.buildType, APK_RELEASE.sizeBytes + ' B');
+}
 console.log(`[dist] ${count} files -> ${path.relative(ROOT, OUT)}/`);
 
 /* ------------------------------------------------------------------ *
@@ -198,10 +226,23 @@ if (process.argv.includes('--check')) {
         if (forbiddenTop.includes(rel.split(path.sep)[0])) bad.push(rel);
         if (rel === path.join('fonts', 'js') || rel === path.join('fonts', 'functions') || rel === path.join('assets', 'functions')) bad.push(rel);
         walk(abs);
+      } else if (APK_RELEASE && rel.split(path.sep).join('/') === APK_RELEASE.file) {
+        /* manifest-validated APK (see apkReleaseFromManifest) */
       } else if (denied(rel) || /seed-|firestore\.rules|firebase\.json|\.firebaserc/.test(rel)) bad.push(rel);
     }
   })(OUT);
   if (!fs.existsSync(path.join(OUT, 'index.html'))) bad.push('index.html missing');
+  // [APK DOWNLOAD 2026-12-12] Never advertise an APK that is not actually published in this build.
+  {
+    const idx = fs.existsSync(path.join(OUT, 'index.html')) ? fs.readFileSync(path.join(OUT, 'index.html'), 'utf8') : '';
+    const mm = idx.match(/<meta\s+name="skh-android-apk-url"\s+content="([^"]*)"/);
+    const advertised = mm ? mm[1].trim() : '';
+    if (advertised) {
+      let u = null; try { u = new URL(advertised); } catch (e) { /* invalid */ }
+      const rel = u && u.protocol === 'https:' && u.hostname === 'sokohai.com' ? u.pathname.replace(/^\//, '') : null;
+      if (!APK_RELEASE || rel !== APK_RELEASE.file || !fs.existsSync(path.join(OUT, rel))) bad.push('skh-android-apk-url advertises an APK that is not published: ' + advertised);
+    }
+  }
   if (bad.length) { console.error('[dist] FORBIDDEN or missing:', bad); process.exit(1); }
   console.log('[dist] check OK: only public files are present.');
 

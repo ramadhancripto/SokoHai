@@ -154,8 +154,10 @@ html body #chatModal #chatComposer {
 
 /* Mstari MMOJA: attach · emoji · [maandishi] · sauti · biashara · tuma */
 html body #chatModal .ch-comp-row {
+    /* [CHAT COMPOSER 2026-12-11] One control height (--ch-send) for the field and the send button; the side
+       buttons sit on the last line when the text grows (like every messenger) instead of floating mid-field. */
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     gap: 6px;
     width: 100%;
     min-width: 0;
@@ -165,6 +167,10 @@ html body #chatModal .ch-cbtn {
     flex: 0 0 auto;
     width: 38px;
     height: 38px;
+    /* css/12 gives every #chatModal button min-height:42px — that turned these circles into 32x42 ovals on phones
+       and made the row taller than the field. Size comes from width/height here. */
+    min-height: 0;
+    margin-bottom: 3px; /* (--ch-send - button) / 2: centred on a single-line field */
     border-radius: 50%;
     border: 1px solid #E1EBE7;
     background: #F4F8F6;
@@ -198,6 +204,8 @@ html body #chatModal #voiceBtn.is-recording {
 html body #chatModal .ch-comp-field {
     flex: 1 1 auto;
     min-width: 0;
+    box-sizing: border-box;
+    min-height: var(--ch-send, 44px);
     display: flex;
     align-items: center;
     background: #F7FAF9;
@@ -212,7 +220,8 @@ html body #chatModal .ch-comp-field:focus-within {
     box-shadow: 0 0 0 3px rgba(24, 169, 130, .12);
 }
 html body #chatModal #chatInput {
-    --ch-input-pad-y: 10px;
+    /* single line + padding + field border (2px) == --ch-send, whatever the font size (16px on phones) */
+    --ch-input-pad-y: max(4px, calc((var(--ch-send, 44px) - 2px - 1.35em) / 2));
     --ch-input-pad-x: 14px;
     flex: 1 1 auto;
     box-sizing: border-box;
@@ -236,10 +245,12 @@ html body #chatModal #chatInput {
 }
 html body #chatModal #chatInput::placeholder { color: #90A79E; }
 
+html body #chatModal #chatComposer { --ch-send: 44px; }
 html body #chatModal #chatSendBtn {
     flex: 0 0 auto;
-    width: 44px !important;
-    height: 44px !important;
+    width: var(--ch-send, 44px) !important;
+    height: var(--ch-send, 44px) !important;
+    min-height: 0;
     border-radius: 50% !important;
     background: #18A982 !important;
     color: #fff !important;
@@ -253,6 +264,9 @@ html body #chatModal #chatSendBtn {
 }
 html body #chatModal #chatSendBtn:active { transform: scale(.95); }
 html body #chatModal #chatSendBtn svg { width: 21px; height: 21px; }
+/* [CHAT COMPOSER 2026-12-11] `hidden` on an <svg> is not hidden by the UA sheet: the send arrow and the edit
+   check mark were drawn on top of each other. */
+html body #chatModal #chatSendBtn svg[hidden] { display: none !important; }
 
 /* Chip ya kurekodi */
 html body #chatModal .ch-rec-chip {
@@ -381,9 +395,9 @@ html body #chatModal .ch-emoji-grid button:hover { background: #F1F8F5; }
     html body #chatModal #chatSearchBtn { display: none !important; }
     html body #chatModal .ch-cbtn { width: 34px; height: 34px; }
     html body #chatModal .ch-cbtn svg { width: 18px; height: 18px; }
-    html body #chatModal #chatSendBtn { width: 40px !important; height: 40px !important; }
+    html body #chatModal #chatComposer { --ch-send: 40px; }
     html body #chatModal .ch-comp-row { gap: 5px; }
-    html body #chatModal #chatInput { --ch-input-pad-y: 9px; --ch-input-pad-x: 12px; font-size: 14px !important; }
+    html body #chatModal #chatInput { --ch-input-pad-x: 12px; font-size: 14px !important; }
     html body #chatModal .ch-emoji-grid { grid-template-columns: repeat(6, 1fr); }
 }
 
@@ -399,7 +413,7 @@ html body #chatModal .ch-emoji-grid button:hover { background: #F1F8F5; }
 @media (max-width: 380px) {
     html body #chatModal .ch-head-right #chatSearchBtn { display: none !important; }
     html body #chatModal .ch-cbtn { width: 32px; height: 32px; }
-    html body #chatModal #chatSendBtn { width: 38px !important; height: 38px !important; }
+    html body #chatModal #chatComposer { --ch-send: 38px; }
 }
 
 /* ============================================================================

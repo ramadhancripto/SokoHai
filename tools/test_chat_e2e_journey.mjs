@@ -283,7 +283,7 @@ console.log('\n[J3b] Hariri ujumbe ndani ya composer â€” message ileile, si
   const msgId = row && row[0].split('/').pop();
   await window.skhChatEdit(msgId);
   ok('edit mode ina preview na composer', !!$('#chatEditChip') && !$('#chatEditChip').hidden && $('#chatInput').value === 'Hujambo, bado inapatikana?');
-  ok('send imebadilika kuwa save', !!$('#chatSendBtn .ch-save-icon') && !$('#chatSendBtn .ch-save-icon').hidden);
+  ok('send imebadilika kuwa save (attribute, SVG haina .hidden)', !!$('#chatSendBtn .ch-save-icon') && !$('#chatSendBtn .ch-save-icon').hasAttribute('hidden') && $('#chatSendBtn .ch-send-icon').hasAttribute('hidden'));
   $('#chatInput').value = 'Hujambo, bado bidhaa inapatikana?';
   await window.sendMessage();
   await tick(10);
@@ -291,7 +291,7 @@ console.log('\n[J3b] Hariri ujumbe ndani ya composer â€” message ileile, si
   const edited = after.filter(([pp, d]) => pp.endsWith('/' + msgId) && d.text === 'Hujambo, bado bidhaa inapatikana?' && d.editedAt);
   ok('ujumbe uleule umehaririwa', edited.length === 1);
   ok('edit haijatengeneza duplicate', after.length === before.length);
-  ok('edit mode imefungwa baada ya save', $('#chatEditChip').hidden && $('#chatInput').value === '');
+  ok('edit mode imefungwa baada ya save', $('#chatEditChip').hidden && $('#chatInput').value === '' && !$('#chatSendBtn .ch-send-icon').hasAttribute('hidden') && $('#chatSendBtn .ch-save-icon').hasAttribute('hidden'));
 }
 
 console.log('\n[J3c] Search ya conversation â€” header control halisi');
@@ -304,6 +304,47 @@ console.log('\n[J3c] Search ya conversation â€” header control halisi');
   ok('search inaonyesha ujumbe unaolingana', (($('#chatMessages') || {}).textContent || '').includes('Hujambo, bado bidhaa inapatikana?'));
   window.skhChatToggleSearch(false);
   ok('kufunga search kunarudisha stream kamili', $('#chatSearchBar').hidden && (($('#chatMessages') || {}).textContent || '').includes('Kiatu cha Ngozi'));
+}
+
+console.log('\n[J3d] Composer: typing/draft writes throttled, sent text never returns as a draft, read receipts by field path');
+{
+  // [CHAT PERF 2026-12-11] Before: one Firestore write of conversations/{id}.typing PER KEYSTROKE (lag + quota),
+  // a getDoc + whole-map rewrite per draft, and a 600 ms draft timer that resurrected the text just sent.
+  const writes = [];
+  const orig = skh.updateDoc;
+  skh.updateDoc = async (ref, patch) => { writes.push([ref._path, Object.keys(patch)]); return orig(ref, patch); };
+  const keys = (pred) => writes.filter(([p, k]) => p === 'conversations/' + convId && k.some(pred));
+  const inp = $('#chatInput');
+  inp.value = '';
+  const phrase = 'Bei ya mwisho ni ngapi';
+  for (const ch of phrase) { inp.value += ch; inp.oninput(); }
+  await tick(3);
+  ok(phrase.length + ' keystrokes -> exactly 1 typing write', keys((k) => k === 'typing').length === 1);
+  ok('no draft write during the typing burst (debounced)', keys((k) => k.startsWith('drafts')).length === 0);
+  await new Promise((r) => setTimeout(r, 700));
+  const dW = keys((k) => k.startsWith('drafts'));
+  ok('one draft write, field path drafts.<my uid> only', dW.length === 1 && dW[0][1].length === 1 && dW[0][1][0] === 'drafts.buyer_1');
+  ok('draft text stored', ((store.get('conversations/' + convId).drafts || {}).buyer_1 || {}).text === phrase);
+  inp.value += '?'; inp.oninput();               // keystroke, then send before the 600 ms draft timer fires
+  await window.sendMessage(); await tick(10);
+  await new Promise((r) => setTimeout(r, 700));
+  const conv = store.get('conversations/' + convId);
+  ok('sent text is NOT resurrected as a draft after send', !(conv.drafts && conv.drafts.buyer_1));
+  ok('typing indicator cleared on send', conv.typing == null);
+  ok('message sent once', msgsIn(convId).filter(([pp, d]) => d.text === phrase + '?').length === 1);
+  writes.length = 0;
+  await skh.updateDoc(skh.doc(skh.db, 'conversations', convId), { 'unread.buyer_1': 2 });   // partner's message arrives
+  await tick(5);
+  const rW = keys((k) => k.startsWith('unread') || k.startsWith('lastReadAt')).filter(([p, k]) => !k.includes('unread.buyer_1') || k.length > 1);
+  ok('markRead writes field paths of my uid only (no whole-map rewrite)', rW.length === 1 && rW[0][1].sort().join() === 'lastReadAt.buyer_1,unread.buyer_1');
+  ok('my unread back to 0', store.get('conversations/' + convId).unread.buyer_1 === 0);
+  // partner typing that is never cleared (their app was killed) must not stay on screen forever
+  await orig(skh.doc(skh.db, 'conversations', convId), { typing: { uid: 'seller_2', at: new Date(Date.now() - 7800).toISOString() } });
+  await tick(3);
+  ok('partner typing shows in the header', /anaandika/.test(($('#chatSub') || {}).textContent || ''));
+  await new Promise((r) => setTimeout(r, 450));
+  ok('stale partner typing disappears by itself (8 s window)', !/anaandika/.test(($('#chatSub') || {}).textContent || ''));
+  skh.updateDoc = orig;
 }
 
 console.log('\n[J4] Toa Ofa kutoka chat â€” fomu inafunguka NDANI ya chat');

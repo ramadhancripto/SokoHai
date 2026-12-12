@@ -57,6 +57,14 @@ class SokoHaiApplication : Application() {
     private fun initializeFirebase() {
         try {
             FirebaseApp.initializeApp(this)
+            // App Check: callables may run with enforceAppCheck (functions/.env APP_CHECK_ENFORCE).
+            // Release builds attest with Play Integrity; debug/sideloaded builds cannot pass Play
+            // Integrity, so they skip installation and rely on enforcement being off for development.
+            if (!BuildConfig.DEBUG) {
+                com.google.firebase.appcheck.FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
+                    com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory.getInstance()
+                )
+            }
             Log.d("SokoHai", "Firebase initialized successfully")
         } catch (e: Exception) {
             Log.e("SokoHai", "Firebase initialization failed", e)

@@ -8,6 +8,8 @@ buildscript {
     }
     dependencies {
         // Android Gradle Plugin - must be compatible with Gradle 8.11.1
+        // R8 pinned: AGP 8.9.1 bundled R8 cannot parse Kotlin 2.2 metadata (minified release may break reflection/serialization)
+        classpath 'com.android.tools:r8:8.13.25'
         classpath 'com.android.tools.build:gradle:8.9.1'
         // Kotlin Gradle Plugin
         classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.20"

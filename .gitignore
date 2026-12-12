@@ -144,3 +144,7 @@ functions/README.txt
 /admin/MANIFEST_NA_MAELEKEZO_GITHUB.md
 /admin/SHA256SUMS.txt
 /admin/sokohai-all-changes-from-c331cdd.patch
+
+# [APK DOWNLOAD 2026-12-12] Binary + its local manifest are build artefacts (prepared by tools/prepare_android_download.mjs)
+/downloads/*.apk
+/downloads/sokohai-android.json

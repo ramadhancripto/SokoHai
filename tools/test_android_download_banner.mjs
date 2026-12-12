@@ -10,8 +10,8 @@ const ANDROID = 'Mozilla/5.0 (Linux; Android 14; SM-A165F) AppleWebKit/537.36 Ch
 let pass = 0, fail = 0;
 const check = (n, c) => { if (c) { pass++; console.log('PASS  ' + n); } else { fail++; console.log('FAIL  ' + n); } };
 
-async function page({ url = 'https://sokohai.com/', apk = 'https://sokohai.com/downloads/sokohai.apk', ua = ANDROID, session = null } = {}) {
-  const meta = apk === null ? '' : `<meta name="skh-android-apk-url" content="${apk}">`;
+async function page({ url = 'https://sokohai.com/', apk = 'https://sokohai.com/downloads/sokohai.apk', ua = ANDROID, session = null, attrs = '' } = {}) {
+  const meta = apk === null ? '' : `<meta name="skh-android-apk-url" content="${apk}"${attrs ? ' ' + attrs : ''}>`;
   const dom = new JSDOM(`<!doctype html><html><head>${meta}</head><body><div class="sticky-top-section"><div id="hdr"></div></div><main id="content"></main></body></html>`,
     { url, runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window;
@@ -46,6 +46,18 @@ check('plain http URL refused', !(await shown({ apk: 'http://sokohai.com/x.apk' 
 check('foreign host refused (e.g. old TWA mirror)', !(await shown({ apk: 'https://evil.example/x.apk' })));
 check('inside the Android app WebView (?source=android-hybrid) -> not shown', !(await shown({ url: 'https://sokohai.com/index.html?source=android-hybrid' })));
 check('desktop browser -> not shown', !(await shown({ ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131' })));
+
+// [APK DOWNLOAD 2026-12-12] version / size / build labelling from the manifest-derived meta attributes.
+{
+  const note = async (attrs) => (await page({ attrs })).document.querySelector('#skhPwaInstallBanner small')?.textContent || '';
+  check('no build metadata -> labelled as test/debug APK', /majaribio\/debug/.test(await note('')));
+  const rel = await note('data-version="1.0.0" data-size="4867680" data-build="release"');
+  check('release metadata -> version + size shown, no debug label', rel === 'Toleo 1.0.0 · 4.6 MB');
+  const dbg = await note('data-version="1.0.0-debug" data-size="29837051" data-build="debug"');
+  check('debug metadata -> still labelled debug, plus version + size', /majaribio\/debug/.test(dbg) && dbg.includes('Toleo 1.0.0-debug') && dbg.includes('28.5 MB'));
+  const inj = await note('data-version="<img src=x onerror=1>" data-build="release"');
+  check('version attribute is sanitised (text only, no markup)', !/[<>]/.test(inj));
+}
 
 console.log(`ANDROID DOWNLOAD BANNER: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
