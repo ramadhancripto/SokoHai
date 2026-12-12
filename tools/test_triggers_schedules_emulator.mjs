@@ -128,6 +128,9 @@ await test('pushOnChatMessage: only the OTHER participant of a 1:1 conversation 
   // De-dup: the notification-centre copy of the SAME chat message must skip B's Android device (already pushed above).
   const nd = []; const r = await push._testing.deliver('nd' + T, { userId: B, type: 'chat', title: 'Ujumbe Mpya', conversationId: C }, async (m) => { nd.push(m); return { successCount: m.tokens.length, failureCount: 0, responses: m.tokens.map(() => ({ success: true })) }; });
   eq(JSON.stringify(nd[0].tokens), JSON.stringify(['tokB-web']), 'notification-centre chat push -> web only (no double push on Android) ' + JSON.stringify(r));
+  ok(nd[0].android && nd[0].android.notification.channelId === 'sokohai_default' && nd[0].android.notification.tag === 'skh-notif-nd' + T && nd[0].android.priority === 'high', 'android channel + per-item tag (no duplicates) + high priority for chat');
+  const od = []; await push._testing.deliver('od' + T, { userId: B, type: 'order_update', title: 'Oda' }, async (m) => { od.push(m); return { successCount: m.tokens.length, failureCount: 0, responses: m.tokens.map(() => ({ success: true })) }; });
+  ok(od[0] && od[0].android.priority === 'normal' && od[0].tokens.includes('tokB-ok'), 'order notification reaches Android at normal priority');
   delete admin.messaging; delete process.env.SKH_PUSH_ENABLED;
 });
 await test('pushOnIncomingCall + pushExpireRingingCalls: fresh audio ring pushes the callee once; stale ringing becomes missed', async () => {
@@ -137,9 +140,20 @@ await test('pushOnIncomingCall + pushExpireRingingCalls: fresh audio ring pushes
   process.env.SKH_PUSH_ENABLED = '1';
   const ring = async (id, data) => { const ref = db.doc('calls/' + id); const before = await ref.get(); await ref.set(data); await fns.pushOnIncomingCall.run({ data: { before, after: await ref.get() }, params: { id } }); };
   await ring('k1' + T, { from: A, to: B, kind: 'audio', state: 'ringing', createdAt: admin.firestore.Timestamp.now() });
-  eq(sent.length, 1, 'callee pushed'); eq(sent[0].data.callId, 'k1' + T, 'call id'); eq(sent[0].android.notification.channelId, 'sokohai_calls', 'call channel');
+  eq(sent.length, 1, 'callee pushed'); eq(sent[0].data.callId, 'k1' + T, 'call id');
+  // [CALLS 2026-12-12] data-only + high priority so the app always draws the ringing UI (Accept/Decline, full-screen)
+  eq(sent[0].data.type, 'incoming_call', 'incoming_call type'); eq(sent[0].data.kind, 'audio', 'call kind');
+  ok(!sent[0].notification && !(sent[0].android && sent[0].android.notification), 'no system-drawn notification block');
+  eq(sent[0].android.priority, 'high', 'high priority'); eq(JSON.stringify(sent[0].tokens), JSON.stringify(['tokK-ok']), 'callee android device only');
   await ring('k1' + T, { from: A, to: B, kind: 'audio', state: 'ringing', createdAt: admin.firestore.Timestamp.now() });
   eq(sent.length, 1, 'no duplicate push on re-write while ringing');
+  await ring('k1' + T, { from: A, to: B, kind: 'audio', state: 'accepted', createdAt: admin.firestore.Timestamp.now() });
+  eq(sent.length, 2, 'leaving ringing sends one call_state push'); eq(sent[1].data.type, 'call_state', 'call_state type'); eq(sent[1].data.state, 'accepted', 'state carried'); eq(sent[1].data.callId, 'k1' + T, 'same call');
+  ok(!sent[1].notification && !(sent[1].android && sent[1].android.notification), 'call_state is data-only');
+  await ring('k3' + T, { from: A, to: B, kind: 'video', state: 'ringing', createdAt: admin.firestore.Timestamp.now() });
+  eq(sent.length, 3, 'video call rings the callee too'); eq(sent[2].data.kind, 'video', 'video kind');
+  await ring('k3' + T, { from: A, to: B, kind: 'video', state: 'missed', createdAt: admin.firestore.Timestamp.now() });
+  eq(sent[3] && sent[3].data.state, 'missed', 'missed -> call_state missed'); eq(sent[3].android.priority, 'normal', 'missed is not high priority');
   await db.doc('calls/k2' + T).set({ from: A, to: B, kind: 'audio', state: 'ringing', createdAt: admin.firestore.Timestamp.fromMillis(Date.now() - 5 * 60000) });
   await fns.pushExpireRingingCalls.run({}); eq((await get('calls/k2' + T)).state, 'missed', 'stale ring marked missed');
   delete admin.messaging; delete process.env.SKH_PUSH_ENABLED;

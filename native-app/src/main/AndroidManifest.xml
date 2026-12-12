@@ -14,9 +14,11 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
-    <!-- Used by the existing notification foreground service when explicitly started for native sync. -->
+    <!-- [CALLS 2026-12-12] Ongoing-call foreground service only (started while a call is active).
+         The former never-started dataSync service and FOREGROUND_SERVICE_DATA_SYNC were removed. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
@@ -90,10 +92,9 @@
         </service>
 
         <service
-            android:name="com.sokohai.app.mobile.notifications.NotificationForegroundService"
+            android:name="com.sokohai.app.mobile.notifications.CallForegroundService"
             android:exported="false"
-            android:foregroundServiceType="dataSync"
-            android:permission="android.permission.FOREGROUND_SERVICE" />
+            android:foregroundServiceType="microphone|camera" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

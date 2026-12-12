@@ -52,6 +52,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.app.ActivityCompat
+import android.app.Activity
+import android.provider.Settings
+import com.sokohai.app.mobile.notifications.NativeBridgeEvent
+import com.sokohai.app.mobile.notifications.NativeBridgeEvents
+import org.json.JSONObject
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -60,7 +66,8 @@ private const val DEFAULT_MARKETPLACE_URL = "https://sokohai.com/index.html?sour
 
 /**
  * Live SokoHai marketplace hosted inside the native Compose application.
- * No JavaScript interface is exposed. Web-to-native media permissions are granted only
+ * No addJavascriptInterface is exposed. A narrow origin-locked message channel (SokoHaiWebBridge) handles
+ * push-token registration and ongoing-call state only. Web-to-native media permissions are granted only
  * for trusted HTTPS SokoHai origins and only after Android runtime permission succeeds.
  */
 @Composable
@@ -84,6 +91,37 @@ fun WebMarketplaceScreen(
     var pendingRuntimeResult by remember { mutableStateOf<((Map<String, Boolean>) -> Unit)?>(null) }
     var permissionExplanation by remember { mutableStateOf<String?>(null) }
     var pendingPermissions by remember { mutableStateOf<List<String>>(emptyList()) }
+    // [PERMISSIONS 2026-12-12] permanently denied -> explain and offer the app's Settings page.
+    var settingsHint by remember { mutableStateOf<String?>(null) }
+    var pendingNotificationResult by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val callback = pendingNotificationResult
+        pendingNotificationResult = null
+        callback?.invoke(granted)
+    }
+    val bridge = remember(context) {
+        SokoHaiWebBridge(context) { onResult ->
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            ) {
+                onResult(true)
+            } else {
+                pendingNotificationResult?.invoke(false)
+                pendingNotificationResult = onResult
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+    LaunchedEffect(bridge) {
+        NativeBridgeEvents.flow.collect { event ->
+            when (event) {
+                is NativeBridgeEvent.PushToken -> bridge.post(JSONObject().put("type", "push:token").put("token", event.token).put("rotated", true))
+                NativeBridgeEvent.HangUpCall -> bridge.post(JSONObject().put("type", "call:hangup"))
+            }
+        }
+    }
 
     val runtimePermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -91,6 +129,17 @@ fun WebMarketplaceScreen(
         val callback = pendingRuntimeResult
         pendingRuntimeResult = null
         callback?.invoke(result)
+        val activity = context as? Activity
+        val permanentlyDenied = result.filterValues { !it }.keys.filter { permission ->
+            activity != null && !ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
+        }
+        if (permanentlyDenied.isNotEmpty()) {
+            settingsHint = when {
+                permanentlyDenied.any { it == Manifest.permission.RECORD_AUDIO || it == Manifest.permission.CAMERA } ->
+                    "Ruhusa ya kipaza sauti/kamera imezuiwa. Ili kupiga au kupokea simu, iwashe kwenye Mipangilio > Ruhusa."
+                else -> "Ruhusa ya eneo imezuiwa. Unaweza kuiwasha kwenye Mipangilio > Ruhusa."
+            }
+        }
     }
     val singleDocumentLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -259,6 +308,25 @@ fun WebMarketplaceScreen(
                         pendingMediaRequest = null
                     }) { Text("Sio sasa") }
                 }
+            )
+        }
+        if (settingsHint != null) {
+            AlertDialog(
+                onDismissRequest = { settingsHint = null },
+                title = { Text("Ruhusa imezuiwa") },
+                text = { Text(settingsHint.orEmpty()) },
+                confirmButton = {
+                    Button(onClick = {
+                        settingsHint = null
+                        try {
+                            context.startActivity(
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        } catch (_: ActivityNotFoundException) { }
+                    }) { Text("Fungua Mipangilio") }
+                },
+                dismissButton = { Button(onClick = { settingsHint = null }) { Text("Sio sasa") } }
             )
         }
         AndroidView(
@@ -497,6 +565,7 @@ fun WebMarketplaceScreen(
                         ): Boolean = false
                     }
 
+                    bridge.install(this)
                     webView = this
                     loadUrl(requestedUrl?.takeIf(::isTrustedSokoHaiUrl) ?: DEFAULT_MARKETPLACE_URL)
                 }

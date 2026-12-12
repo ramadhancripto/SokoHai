@@ -10,12 +10,75 @@ const MSG_URL = 'https://www.gstatic.com/firebasejs/10.8.1/firebase-messaging.js
 const LABELS = { orders: 'Oda', services: 'Huduma', payments: 'Malipo na SokoPay', delivery: 'Usafirishaji', chat: 'Ujumbe na maoni', auctions: 'Minada', promotions: 'Ofa na matangazo' };
 const LS_TOKEN = 'skh_push_token';
 
+/* [CALLS/PUSH 2026-12-12] Android app (hybrid WebView): the native layer owns FCM. `SokoHaiNative` is injected
+ * by androidx.webkit addWebMessageListener ONLY for https://sokohai.com main frames (SokoHaiWebBridge.kt).
+ * The token is registered by THIS signed-in web session (its own auth) as platform 'android', re-registered
+ * when FCM rotates it, and unregistered on logout. Ordinary browsers never see SokoHaiNative. */
+const NATIVE = (typeof window.SokoHaiNative === 'object' && window.SokoHaiNative && typeof window.SokoHaiNative.postMessage === 'function') ? window.SokoHaiNative : null;
+const nativeWaiters = {};
+function nativeAsk(type, expect, extra, timeoutMs) {
+    return new Promise((resolve) => {
+        if (!NATIVE) return resolve(null);
+        const t = setTimeout(() => { nativeWaiters[expect] = (nativeWaiters[expect] || []).filter(f => f !== done); resolve(null); }, timeoutMs || 15000);
+        function done(msg) { clearTimeout(t); resolve(msg); }
+        (nativeWaiters[expect] = nativeWaiters[expect] || []).push(done);
+        try { NATIVE.postMessage(JSON.stringify(Object.assign({ type }, extra || {}))); } catch (e) { clearTimeout(t); resolve(null); }
+    });
+}
+if (NATIVE && typeof NATIVE.addEventListener === 'function') {
+    NATIVE.addEventListener('message', (ev) => {
+        let msg = null; try { msg = JSON.parse(ev.data); } catch (e) { return; }
+        if (!msg || typeof msg.type !== 'string') return;
+        const waiters = nativeWaiters[msg.type] || []; nativeWaiters[msg.type] = [];
+        waiters.forEach(f => { try { f(msg); } catch (e) {} });
+        if (msg.type === 'push:token' && msg.rotated && msg.token && skh.currentUser) registerNativeToken(msg.token).catch(() => {});
+        if (msg.type === 'call:hangup' && window.skhCall && typeof window.skhCall.hangup === 'function') { try { window.skhCall.hangup('notification'); } catch (e) {} }
+    });
+}
+window.skhNative = NATIVE ? {
+    post(obj) { try { NATIVE.postMessage(JSON.stringify(obj)); } catch (e) {} },
+    ask: nativeAsk
+} : null;
+const LS_NATIVE_UID = 'skh_push_native_uid';
+async function registerNativeToken(token) {
+    if (!skh.currentUser || !token) return false;
+    await callable('pushRegisterToken', { token, platform: 'android', ua: 'SokoHai Android app' });
+    try { localStorage.setItem(LS_TOKEN, token); localStorage.setItem(LS_NATIVE_UID, skh.currentUser.uid); } catch (e) {}
+    return true;
+}
+async function nativeEnable(interactive) {
+    let hello = await nativeAsk('hello', 'hello', null, 5000);
+    let perm = hello && hello.permission;
+    if (perm !== 'granted') {
+        if (!interactive && perm !== 'default') return false;
+        if (perm === 'blocked') throw new Error('Arifa za SokoHai zimezimwa kwenye simu hii. Bonyeza "Fungua Mipangilio" kuziwasha.');
+        const r = await nativeAsk('push:request-permission', 'push:permission', null, 120000);
+        perm = r && r.permission;
+        if (perm !== 'granted') throw new Error('Ruhusa ya arifa haikutolewa. Utaona taarifa ndani ya app pekee.');
+    }
+    const t = await nativeAsk('push:token', 'push:token', null, 20000);
+    if (!t || !t.token) throw new Error('Imeshindikana kupata kitambulisho cha kifaa. Angalia mtandao kisha ujaribu tena.');
+    return registerNativeToken(t.token);
+}
+/* Auto: signed in inside the Android app -> make sure this device receives this account's push.
+ * The Android permission dialog is shown at most once automatically; afterwards only from the panel. */
+function nativeAutoRegister() {
+    let asked = false; try { asked = localStorage.getItem('skh_native_push_asked') === '1'; } catch (err) {}
+    setTimeout(() => {
+        nativeEnable(!asked).catch(err => console.info('[push] android:', err && err.message));
+        try { localStorage.setItem('skh_native_push_asked', '1'); } catch (err) {}
+    }, 2500);
+}
+document.addEventListener('skh:auth-ready', (e) => { if (NATIVE && e && e.detail && e.detail.user) nativeAutoRegister(); });
+if (NATIVE && skh.currentUser) nativeAutoRegister(); // already signed in when this module loaded
+
 function vapid() {
     if (window.SKH_FCM_VAPID) return String(window.SKH_FCM_VAPID);
     const m = document.querySelector('meta[name="skh-fcm-vapid"]');
     return m ? String(m.content || '').trim() : '';
 }
 async function support() {
+    if (NATIVE) return { ok: true, native: true };
     if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) return { ok: false, why: 'Kivinjari hiki hakitumi arifa za push.' };
     if (!vapid()) return { ok: false, why: 'Arifa za simu bado hazijawekwa kwenye SokoHai. Taarifa zako zote zinaonekana hapa chini.' };
     const reg = window.__skhSwReg || await navigator.serviceWorker.getRegistration().catch(() => null);
@@ -33,6 +96,7 @@ function tokenSaved() { try { return localStorage.getItem(LS_TOKEN) || ''; } cat
 
 async function enable() {
     if (!skh.currentUser) throw new Error('Ingia kwanza.');
+    if (NATIVE) return nativeEnable(true);
     const s = await support(); if (!s.ok) throw new Error(s.why);
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') throw new Error(perm === 'denied' ? 'Umezuia arifa kwenye kivinjari. Ziruhusu kwenye mipangilio ya kivinjari kisha ujaribu tena.' : 'Ruhusa haikutolewa.');
@@ -48,6 +112,7 @@ async function disable() {
     const token = tokenSaved();
     if (!token) return; // kifaa hiki hakijawahi kuwasha push
     try { await callable('pushUnregisterToken', { token }); } catch (e) {}
+    if (NATIVE) { try { localStorage.removeItem(LS_TOKEN); localStorage.removeItem(LS_NATIVE_UID); } catch (e) {} return; } // FCM token stays with the device; only this account is detached
     try { const { m, inst } = await messaging(); await m.deleteToken(inst); } catch (e) {}
     try { localStorage.removeItem(LS_TOKEN); } catch (e) {}
 }
@@ -72,12 +137,20 @@ function panelHtml(state, p) {
 async function renderPanel() {
     const list = document.getElementById('notifList'); if (!list || !skh.currentUser) return;
     const s = await support();
-    const on = s.ok && Notification.permission === 'granted' && !!tokenSaved();
+    let nativePerm = null;
+    if (NATIVE) { const h = await nativeAsk('hello', 'hello', null, 5000); nativePerm = h && h.permission; }
+    const on = NATIVE ? (nativePerm === 'granted' && !!tokenSaved()) : (s.ok && Notification.permission === 'granted' && !!tokenSaved());
     const old = document.getElementById('skhPushPanel'); if (old) old.remove();
     const wrap = document.createElement('div'); wrap.innerHTML = panelHtml(on ? 'on' : 'off', on ? await prefs() : null);
     const panel = wrap.firstChild; list.parentNode.insertBefore(panel, list);
     const btn = panel.querySelector('#skhPushBtn'), msg = panel.querySelector('#skhPushMsg');
     if (!s.ok && !on) { btn.disabled = true; btn.style.opacity = '.5'; btn.style.cursor = 'not-allowed'; msg.textContent = s.why; }
+    if (NATIVE && nativePerm === 'blocked' && !on) {
+        msg.textContent = 'Arifa za SokoHai zimezimwa kwenye simu hii. Ziwashe kwenye Mipangilio ili upate ujumbe, oda na simu zinazoingia.';
+        btn.textContent = 'Fungua Mipangilio';
+        btn.onclick = () => { NATIVE.postMessage(JSON.stringify({ type: 'push:open-settings' })); };
+        return;
+    }
     btn.onclick = async () => {
         btn.disabled = true;
         try { if (on) await disable(); else await enable(); await renderPanel(); }

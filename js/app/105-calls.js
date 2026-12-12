@@ -53,7 +53,10 @@
         callHistoryUnsub: null,
         callHistory: [],
         callStateUnsub: null,
-        pendingNotificationCallId: null,
+        // [CALLS 2026-12-12] Android notification: index.html?callId=<id>&callAction=accept|decline|open
+        pendingNotificationCallId: (function () { try { var v = new URLSearchParams(location.search).get('callId'); return /^[A-Za-z0-9_-]{1,128}$/.test(v || '') ? v : null; } catch (e) { return null; } })(),
+        pendingNotificationAction: (function () { try { var v = new URLSearchParams(location.search).get('callAction'); return v === 'accept' || v === 'decline' ? v : null; } catch (e) { return null; } })(),
+        nativeActive: false,
         camFacing: 'user',
         state: 'idle'
     };
@@ -232,8 +235,20 @@
         if (photo) el.innerHTML = '<img src="' + String(photo).replace(/"/g, '&quot;') + '" alt="">';
         else el.textContent = initials(name);
     }
+    /* [CALLS 2026-12-12] Android app: keep the call alive in the background (ongoing-call foreground service)
+     * only while a call is actually in progress. No-op in normal browsers (window.skhNative is null). */
+    var NATIVE_ACTIVE = { outgoing: 1, connecting: 1, connected: 1 };
+    function nativeCallState(state) {
+        var n = window.skhNative;
+        if (!n) return;
+        var active = !!NATIVE_ACTIVE[state];
+        if (S.nativeActive === active) return;
+        S.nativeActive = active;
+        n.post({ type: 'call:state', state: active ? 'active' : 'ended', kind: (S.call && S.call.kind) === 'video' ? 'video' : 'audio' });
+    }
     function setState(state, text) {
         S.state = state;
+        nativeCallState(state);
         var st = ui('skhCallStatus'), ast = ui('skhCallArtState');
         if (st) st.textContent = text;
         if (ast) ast.textContent = text;
@@ -650,6 +665,12 @@
         S.pendingOffer = info.offer;
         S.incomingTransport = createTransport(info.id);
         showIncoming(info);
+        // [CALLS 2026-12-12] Accept / Decline was already pressed on the Android notification for THIS call.
+        if (S.pendingNotificationCallId && S.pendingNotificationCallId === info.id && S.pendingNotificationAction) {
+            var act = S.pendingNotificationAction;
+            S.pendingNotificationCallId = null; S.pendingNotificationAction = null;
+            setTimeout(function () { if (act === 'accept') acceptIncoming(); else if (act === 'decline') declineIncoming(); }, 0);
+        }
         // Funga simu yenyewe ikiisha muda (45s)
         S.incomingTimeout = setTimeout(function () {
             if (S.state === 'idle' || (S.call && S.call.role === 'callee' && !S.accepted)) missIncoming();
@@ -833,6 +854,7 @@
     }
 
     function cleanup() {
+        nativeCallState('idle');
         stopTimer();
         stopRinging();
         hideIncoming();

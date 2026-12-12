@@ -108,6 +108,8 @@ function apkReleaseFromManifest() {
   if (!fs.existsSync(mPath)) return null;
   let m; try { m = JSON.parse(fs.readFileSync(mPath, 'utf8')); } catch (e) { throw new Error('[dist] invalid ' + APK_MANIFEST + ': ' + e.message); }
   if (m.packageName !== 'com.sokohai.app') throw new Error('[dist] APK manifest packageName must be com.sokohai.app');
+  // [APK DOWNLOAD 2026-12-12] public downloads are signed RELEASE builds only (never debug / test-signed).
+  if (m.buildType !== 'release' || /CN=Android Debug/.test(String(m.signerDn || ''))) throw new Error('[dist] refusing to publish a non-release APK (' + m.buildType + ')');
   if (!/^downloads\/[A-Za-z0-9._-]+\.apk$/.test(String(m.file || ''))) throw new Error('[dist] APK manifest file must be downloads/<name>.apk');
   const apk = path.join(ROOT, m.file);
   if (!fs.existsSync(apk)) throw new Error('[dist] APK listed in manifest is missing: ' + m.file);

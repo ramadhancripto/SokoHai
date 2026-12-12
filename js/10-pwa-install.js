@@ -58,6 +58,8 @@
         var facts = [];
         if (ver) facts.push('Toleo ' + ver);
         if (isFinite(bytes) && bytes > 0) facts.push((bytes / 1048576).toFixed(1) + ' MB');
+        var date = meta && String(meta.getAttribute('data-date') || '');
+        if (/^\d{4}-\d{2}-\d{2}$/.test(date)) facts.push(date.split('-').reverse().join('/'));
         var note = document.createElement('small');
         note.textContent = (isRelease ? '' : 'APK ya majaribio/debug — si toleo la kutolewa.') + (facts.length ? (isRelease ? '' : ' · ') + facts.join(' · ') : '');
         if (!note.textContent) note.textContent = 'Programu ya Android';
@@ -67,7 +69,7 @@
         var download = document.createElement('a');
         download.className = 'skh-inst-go';
         download.href = apkUrl;
-        download.textContent = 'Download App';
+        download.textContent = 'Download SokoHai App';
         download.setAttribute('rel', 'noopener');
         download.setAttribute('aria-label', 'Pakua APK ya Android ya SokoHai');
 

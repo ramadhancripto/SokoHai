@@ -17,6 +17,42 @@ Evidence labels used below: **PROD** (read-only request to the real production s
 | Partially completed | The release APK is **unsigned** (no keystore; you have not approved creating one), so it cannot be installed or published. |
 | Blocked | Functions deployment (Blaze and your approval), push delivery, payments, TURN, device testing, signed release, APK publishing. |
 
+## A2. Calls, push, permissions and download (2026-12-12, after commit `92cfe8f`)
+
+**Root causes found:**
+1. In the hybrid app the user signs in **inside the WebView**, so native `FirebaseAuth` has no user and the Android FCM token was **never registered** (native registration needs auth; web push does not run in a WebView). Android devices therefore received no pushes at all.
+2. `sendIncomingCallPush` skipped **video** calls (`kind !== 'audio'`).
+3. Incoming-call pushes carried a `notification` block, so in the background **Android drew a plain notification itself**: no Accept/Decline and no full-screen UI. The app code never ran.
+4. Nothing told the callee's phone that a call was **answered, cancelled or missed**, so ringing could not be stopped and there was no missed-call notification.
+5. Notification-centre pushes (orders, payments, alerts) had **no Android channel or tag**: they went to Android's "Miscellaneous" channel and a re-send could duplicate.
+6. The web app ignored `callId`/notification taps (`pendingNotificationCallId` existed but was never used).
+7. There was **no foreground service for ongoing calls** (Android stops background mic/camera). The only declared FGS (`dataSync`) was never started, so its permission was unneeded.
+8. Permanently denied camera, microphone or location permissions had no route to Settings. The notification permission prompt component was never used.
+
+**Implemented:**
+
+| Area | Files | What |
+|---|---|---|
+| Web↔native bridge | `native-app/.../ui/web/SokoHaiWebBridge.kt` (new), `WebMarketplaceScreen.kt`, `native-app/build.gradle` (`androidx.webkit:webkit:1.12.1`) | `WebViewCompat.addWebMessageListener` object `SokoHaiNative`, injected **only** into main frames of `https://sokohai.com` / `https://www.sokohai.com`, with the origin re-checked per message and a 2 KB size cap. Only these messages exist: `hello`, `push:token`, `push:request-permission`, `push:open-settings`, `call:state`. Still no `addJavascriptInterface`. |
+| Token register / refresh / unregister | `js/app/126-push.js`, `SokoHaiFirebaseMessagingService.kt`, `NativeBridgeEvents.kt` (new) | In the Android app the signed-in web session registers the native FCM token with **its own auth** (`pushRegisterToken`, platform `android`). This happens on sign-in and on load if already signed in. The Android 13+ permission dialog is shown **automatically once**, afterwards only from the "Arifa za simu" panel. `onNewToken` → bridge → web re-registers. Logout calls `pushUnregisterToken` for this account. Permission states are granted/default/denied/blocked; "blocked" shows a **Fungua Mipangilio** button that opens the app's notification settings. |
+| Incoming calls | `CallNotifications.kt` (new), `SokoHaiFirebaseMessagingService.kt`, `MainActivity.kt`, `SokoHaiNavHost.kt`, `js/app/105-calls.js` | A data-only `incoming_call` (audio **and** video) shows a ringing notification on the new channel `sokohai_incoming_calls` (ringtone, vibration, private on the lock screen, 60 s timeout, insistent). It has **Pokea / Kataa** actions. On Android 14+ a **full-screen intent + `CallStyle`** is used only when `canUseFullScreenIntent()` is true; otherwise a heads-up notification with actions, plus a fallback if an OEM rejects `CallStyle`. Actions open `index.html?callId=…&callAction=accept|decline`, and the web call code answers or declines **that** call as soon as its offer arrives. `MainActivity` uses `setShowWhenLocked`/`setTurnScreenOn` only for call launches. `call_state` stops the ringing; `missed` posts a "Simu uliyokosa" notification (`sokohai_missed_calls`). |
+| Ongoing call | `CallForegroundService.kt` (new, replaces `NotificationForegroundService.kt`), `AndroidManifest.xml` | Started only when the web call reports `active` (outgoing, connecting or connected) and stopped on end or cleanup. Type `microphone` (+`camera` for video when CAMERA is granted). It won't start without RECORD_AUDIO. The ongoing notification has **Kata simu**, which hangs up through the bridge. Manifest: `FOREGROUND_SERVICE_MICROPHONE` and `FOREGROUND_SERVICE_CAMERA` added; **`FOREGROUND_SERVICE_DATA_SYNC` and the dataSync service removed** (least privilege). |
+| Permissions | `WebMarketplaceScreen.kt` | After a runtime request, any permission denied with `shouldShowRequestPermissionRationale=false` (permanently denied) shows an explanation and **Fungua Mipangilio** (app details settings). |
+| Server push (not deployed) | `functions/push.js`, `tools/test_triggers_schedules_emulator.mjs` | Incoming call: data-only, `priority: high`, TTL 60 s, `kind`. New `sendCallStatePush` when a call leaves `ringing` (high priority, except `missed`, which is normal). Notification-centre pushes now carry `android.notification.channelId='sokohai_default'` and `tag='skh-notif-<id>'`; priority `high` only for chat, payments and delivery, `normal` otherwise. Chat stays tag `skh-chat-<conv>`, and the foreground handler reuses the server tag, so there are no duplicates. |
+| Download | `tools/prepare_android_download.mjs`, `tools/build_dist.mjs`, `js/10-pwa-install.js`, `tools/test_android_download_banner.mjs` | The APK file is **versioned** (`downloads/sokohai-<version>-<code>.apk`), and the manifest includes `releaseDate`. The meta tag gets `data-date`. The banner reads **"Download SokoHai App"** with `Toleo X · N MB · dd/mm/yyyy`. `build_dist` now **refuses any non-release or debug-signed APK**. |
+
+**Evidence:**
+- Debug build `assembleDebug` exit 0 (BUILD SUCCESSFUL in 13m 44s). `native-app-debug.apk`: 29,936,128 B, 2026-12-12 14:07:56, SHA-256 `73810604e36af78fe9ba32f8e8944da08b5582718925314d38a453c4b4bddb86`.
+- Emulator `test_triggers_schedules_emulator`: **22 passed / 0 failed**. New assertions: data-only + high priority incoming call; video rings; `call_state` on accepted and missed; Android channel, tag and priority; order pushes reach Android at normal priority.
+- Download banner **21/0**; call signalling 20/0; chat e2e 72/0; chat authority 32/32; chat header 28/0; client security 102/0; static quality 36/0; text privacy 57/0; Netlify headers 7/0; UI text 15/0; callable names OK (78 vs 202 exports); XSS/CSP audit pass; Netlify build gate `build_dist --minify --check` exit 0.
+- A debug APK manifest given to `build_dist` → exit 1, "refusing to publish a non-release APK".
+
+**Not verified (truthfully):**
+- **Physical device:** the phone was **disconnected** (`adb devices` empty) when the new APK was ready, so the new build is **not installed** and none of the new call, notification or permission behaviour has been run on a device.
+- **Real FCM delivery and two-account calls:** they need the deployed Functions (`pushRegisterToken`, `pushOnIncomingCall`, `pushOnChatMessage`, `pushOnNotification`) with `SKH_PUSH_ENABLED=1`, a **second account and device**, and TURN for calls across networks.
+- **Signed APK download/install:** there's no keystore, so no signed release exists.
+- **Samsung background restrictions:** One UI can put apps in "Sleeping/Deep sleeping apps", which delays FCM. High-priority data messages are delivered while the app is not in "Deep sleeping". Users should set SokoHai to **Unrestricted** (Settings > Apps > SokoHai > Battery). The app does not request `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, because Play policy restricts it for non-VoIP-core apps.
+
 ## B. Implementation record
 
 | File | Change | Why | Verified by |

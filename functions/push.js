@@ -31,6 +31,8 @@ const MAX_TOKENS = 10;
 const CALL_MAX_AGE_MS = 60_000;
 const CALL_SWEEP_MS = 30_000;
 const CATEGORIES = ['orders', 'services', 'payments', 'delivery', 'chat', 'auctions', 'promotions'];
+// [PUSH 2026-12-12] user-visible and time-sensitive: a buyer/seller is waiting on these.
+const HIGH_PRIORITY_CATEGORIES = new Set(['chat', 'payments', 'delivery']);
 const DEFAULT_PREFS = { orders: true, services: true, payments: true, delivery: true, chat: true, auctions: true, promotions: false };
 
 function needUser(req) {
@@ -139,6 +141,12 @@ async function deliver(notifId, n, sender) {
         notification: { title: cut(scrubPushText(n.title || 'SokoHai'), 80), body: cut(scrubPushText(n.body || n.message || ''), 160) },
         data: { notifId: String(notifId), category: cat, url: '/?notif=' + encodeURIComponent(String(notifId)) },
         // [BRAND 2026-11-28] the old blue-green "S" (sokohai-app-192-v2) was still the push icon: same app icon as sokohai-sw.js now
+        // [PUSH 2026-12-12] Android: own channel + per-notification tag (a re-send replaces instead of duplicating);
+        // high priority only for genuinely time-sensitive categories.
+        android: {
+            priority: HIGH_PRIORITY_CATEGORIES.has(cat) ? 'high' : 'normal',
+            notification: { channelId: 'sokohai_default', tag: 'skh-notif-' + String(notifId), visibility: 'private' }
+        },
         webpush: { fcmOptions: { link: '/?notif=' + encodeURIComponent(String(notifId)) }, notification: { icon: '/assets/img/brand/sokohai-icon-192.png', badge: '/assets/img/brand/sokohai-icon-96.png', tag: 'skh-' + cat, renotify: true } }
     };
     const res = await sender(msg);
@@ -219,7 +227,9 @@ async function sendIncomingCallPush(event) {
     const callId = String(event.params.id || '');
     const recipientUid = String(after.to || '');
     const senderUid = String(after.from || '');
-    if (!callId || !recipientUid || !senderUid || recipientUid === senderUid || after.kind !== 'audio') return;
+    // [CALLS 2026-12-12] video calls ring too (was audio-only).
+    const kind = after.kind === 'video' ? 'video' : (after.kind === 'audio' ? 'audio' : '');
+    if (!callId || !recipientUid || !senderUid || recipientUid === senderUid || !kind) return;
     const createdAt = after.createdAt;
     const createdMs = typeof createdAt === 'string' ? Date.parse(createdAt) : (createdAt && typeof createdAt.toMillis === 'function' ? createdAt.toMillis() : 0);
     if (!createdMs || Date.now() - createdMs > CALL_MAX_AGE_MS) return;
@@ -233,12 +243,11 @@ async function sendIncomingCallPush(event) {
     if (!prefs.enabled || !prefs.categories.chat || !tokenSnapshot.docs.length) return;
     const response = await admin.messaging().sendEachForMulticast({
         tokens: tokenSnapshot.docs.map(doc => doc.data().token),
-        data: { type: 'incoming_call', category: 'chat', callId, otherUserId: senderUid },
-        android: {
-            priority: 'high',
-            ttl: CALL_MAX_AGE_MS,
-            notification: { channelId: 'sokohai_calls', tag: 'skh-call-' + callId, title: 'SokoHai', body: 'Simu ya sauti inayoingia. Fungua SokoHai ili kupokea.', visibility: 'private' }
-        }
+        // [CALLS 2026-12-12] DATA-ONLY + high priority: the app's FirebaseMessagingService always runs (foreground,
+        // background, closed) and shows the ringing notification with Accept/Decline + full-screen UI. A
+        // `notification` block would make Android draw a plain notification itself in the background instead.
+        data: { type: 'incoming_call', category: 'chat', callId, kind, otherUserId: senderUid },
+        android: { priority: 'high', ttl: CALL_MAX_AGE_MS }
     });
     const dead = [];
     response.responses.forEach((result, index) => {
@@ -249,6 +258,29 @@ async function sendIncomingCallPush(event) {
     console.log('[native-call-push]', JSON.stringify({ callId, recipientUid, sent: response.successCount, pruned: dead.length }));
 }
 
+/* [CALLS 2026-12-12] The call left "ringing" (answered, declined, cancelled by the caller, missed): tell the
+ * callee's Android devices to stop ringing; "missed" also produces a missed-call notification there. */
+async function sendCallStatePush(callId, call, state) {
+    if (process.env.SKH_PUSH_ENABLED !== '1') return { sent: 0, reason: 'disabled' };
+    const recipientUid = String(call.to || '');
+    if (!callId || !recipientUid) return { sent: 0, reason: 'no_recipient' };
+    const allTokens = await db().collection('push_tokens').where('uid', '==', recipientUid).limit(MAX_TOKENS).get();
+    const docs = allTokens.docs.filter(doc => doc.data().platform === 'android');
+    if (!docs.length) return { sent: 0, reason: 'no_devices' };
+    const response = await admin.messaging().sendEachForMulticast({
+        tokens: docs.map(doc => doc.data().token),
+        data: { type: 'call_state', callId, state: String(state), kind: call.kind === 'video' ? 'video' : 'audio' },
+        android: { priority: state === 'missed' ? 'normal' : 'high', ttl: 5 * 60_000 }
+    });
+    const dead = [];
+    response.responses.forEach((result, index) => {
+        const code = String(result.error && result.error.code || '');
+        if (!result.success && /registration-token-not-registered|invalid-registration-token/.test(code)) dead.push(docs[index].ref);
+    });
+    if (dead.length) await Promise.all(dead.map(ref => ref.delete()));
+    return { sent: response.successCount, pruned: dead.length };
+}
+
 exports.pushOnChatMessage = onDocumentCreated({ document: 'conversations/{convId}/messages/{msgId}', region: REGION }, async event => {
     try { await sendNativeChatPush(event); }
     catch (error) { console.warn('[native-chat-push] delivery failed', error && error.message); }
@@ -257,6 +289,13 @@ exports.pushOnChatMessage = onDocumentCreated({ document: 'conversations/{convId
 exports.pushOnIncomingCall = onDocumentWritten({ document: 'calls/{id}', region: REGION }, async event => {
     const before = event.data && event.data.before && event.data.before.data();
     const after = event.data && event.data.after && event.data.after.data();
+    if (before && before.state === 'ringing' && after && after.state !== 'ringing') {
+        try {
+            const r = await sendCallStatePush(String(event.params.id || ''), after, after.state);
+            console.log('[native-call-state]', JSON.stringify({ callId: event.params.id, state: after.state, sent: r.sent || 0 }));
+        } catch (error) { console.warn('[native-call-state] delivery failed', error && error.message); }
+        return;
+    }
     if (!after || after.state !== 'ringing' || (before && before.state === 'ringing')) return;
     try { await sendIncomingCallPush(event); }
     catch (error) { console.warn('[native-call-push] delivery failed', error && error.message); }
@@ -300,4 +339,4 @@ exports.pushOnNotification = onDocumentCreated({ document: 'notifications/{id}',
     } catch (e) { console.warn('[push] imeshindikana', e && e.message); }
 });
 
-exports._testing = { deliver, categoryOf, prefsOf, tokenId, scrubPushText, DEFAULT_PREFS };
+exports._testing = { sendCallStatePush, HIGH_PRIORITY_CATEGORIES, deliver, categoryOf, prefsOf, tokenId, scrubPushText, DEFAULT_PREFS };

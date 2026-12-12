@@ -96,6 +96,8 @@ fun SokoHaiNavHost(
             val query = buildList {
                 add("source=android-hybrid")
                 callId?.takeIf(String::isNotBlank)?.let { add("callId=${android.net.Uri.encode(it)}") }
+                // [CALLS 2026-12-12] Accept/Decline pressed on the incoming-call notification.
+                notificationRoute.getString("callAction")?.takeIf { it in setOf("accept", "decline", "open") }?.let { add("callAction=$it") }
                 conversationId?.takeIf(String::isNotBlank)?.let { add("conversationId=${android.net.Uri.encode(it)}") }
                 otherUserId?.takeIf(String::isNotBlank)?.let { add("otherUserId=${android.net.Uri.encode(it)}") }
                 notifId?.takeIf(String::isNotBlank)?.let { add("notif=${android.net.Uri.encode(it)}") }

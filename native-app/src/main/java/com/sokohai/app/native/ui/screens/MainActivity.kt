@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
         pendingDeepLink = intent?.data
         pendingNotificationRoute = intent?.extras?.let { android.os.Bundle(it) }
         pendingNotificationRouteVersion = if (pendingNotificationRoute == null) 0 else 1
+        applyCallWindowFlags(intent)
         enableEdgeToEdge()
 
         setContent {
@@ -82,6 +83,7 @@ class MainActivity : ComponentActivity() {
         pendingDeepLink = intent.data
         pendingNotificationRoute = intent.extras?.let { android.os.Bundle(it) }
         pendingNotificationRouteVersion += 1
+        applyCallWindowFlags(intent)
     }
 
     override fun onDestroy() {
@@ -90,6 +92,18 @@ class MainActivity : ComponentActivity() {
         }
         authListener = null
         super.onDestroy()
+    }
+
+    /**
+     * [CALLS 2026-12-12] An incoming-call notification (full-screen intent or Accept) must show the call over
+     * the lock screen and wake the display; every other launch keeps the normal secure behaviour.
+     */
+    private fun applyCallWindowFlags(intent: android.content.Intent?) {
+        val isCall = intent?.getStringExtra("callId") != null && intent.getStringExtra("type") == "incoming_call"
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(isCall)
+            setTurnScreenOn(isCall)
+        }
     }
 
     private fun enableEdgeToEdge() {

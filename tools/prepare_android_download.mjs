@@ -9,7 +9,7 @@
  *   - a debuggable or "CN=Android Debug"-signed APK is REFUSED unless --allow-debug (it is then labelled debug);
  *   - unsigned APKs are always refused (Android cannot install them).
  * Output (local only — nothing is uploaded or deployed):
- *   downloads/sokohai.apk               the APK copied byte-for-byte
+ *   downloads/sokohai-<versionName>-<versionCode>.apk   versioned (a new release = a new URL, never a stale cache)
  *   downloads/sokohai-android.json      { packageName, versionName, versionCode, buildType, sizeBytes, sha256, ... }
  * tools/build_dist.mjs publishes these two files into dist/ only if size + sha256 still match.
  * The website shows the banner only after the owner sets, in index.html:
@@ -72,21 +72,24 @@ if (buildType === 'debug' && !ALLOW_DEBUG) fail('debug build (debuggable=' + deb
 
 const manifest = {
   packageName, versionName, versionCode: Number(versionCode), buildType,
-  file: 'downloads/sokohai.apk',
+  file: `downloads/sokohai-${String(versionName).replace(/[^0-9A-Za-z._-]/g, '')}-${Number(versionCode)}.apk`,
   sizeBytes: buf.length,
   sha256: crypto.createHash('sha256').update(buf).digest('hex'),
   signerSha256, signerDn: dn,
   minSdk: Number((badging.match(/^sdkVersion:'(\d+)'/m) || [])[1] || 0) || null,
-  preparedAt: new Date().toISOString()
+  preparedAt: new Date().toISOString(),
+  releaseDate: new Date().toISOString().slice(0, 10)
 };
 console.log(JSON.stringify(manifest, null, 2));
 if (DRY) { console.log('\n--dry-run: nothing written.'); process.exit(0); }
 
 fs.mkdirSync(path.join(ROOT, 'downloads'), { recursive: true });
+// keep only the current APK locally (older versioned files would otherwise linger in downloads/)
+for (const f of fs.readdirSync(path.join(ROOT, 'downloads'))) if (/^sokohai.*\.apk$/.test(f) && 'downloads/' + f !== manifest.file) fs.rmSync(path.join(ROOT, 'downloads', f));
 fs.copyFileSync(apk, path.join(ROOT, manifest.file));
 fs.writeFileSync(path.join(ROOT, 'downloads', 'sokohai-android.json'), JSON.stringify(manifest, null, 2) + '\n');
 const mb = (manifest.sizeBytes / 1048576).toFixed(1);
 console.log(`\nWrote ${manifest.file} and downloads/sokohai-android.json (local only; nothing deployed).`);
 console.log('To advertise it (owner approval required — goes live with the next site deploy), set in index.html:');
-console.log(`  <meta name="skh-android-apk-url" content="https://sokohai.com/${manifest.file}" data-version="${versionName}" data-size="${manifest.sizeBytes}" data-build="${buildType}">`);
-console.log(`(${mb} MB, ${buildType}). tools/build_dist.mjs --check refuses a build whose meta points at an APK it did not publish.`);
+console.log(`  <meta name="skh-android-apk-url" content="https://sokohai.com/${manifest.file}" data-version="${versionName}" data-size="${manifest.sizeBytes}" data-build="${buildType}" data-date="${manifest.releaseDate}">`);
+console.log(`(${mb} MB, ${buildType}). tools/build_dist.mjs publishes ONLY a signed release and refuses a meta that points at an APK it did not publish.`);
