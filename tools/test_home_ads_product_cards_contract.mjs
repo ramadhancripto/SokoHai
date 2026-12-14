@@ -2,11 +2,11 @@ import fs from 'node:fs';
 const r=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const market=r('js/app/00-bootstrap.js'), cardCss=r('css/37-product-card-visual.css'), adCss=r('css/38-home-ad-manager.css'), top=r('html/16-topnav.html'), ad=r('js/06-announcement.js'), admin=r('js/app/16-pos-admin-jobs.js'), basic=r('js/app/creative/basic-ad-creative.js'), adsRules=r('shared/ads-design-rules.js'), advanced=r('js/app/95-creative-studio.js'), engine=r('js/app/09-feed-announcements.js'), rules=r('firestore.rules'), upload=r('js/11-uploads.js'), adv=r('html/03-modals-core.html');
 let pass=0,fail=0;function t(n,v){if(v){pass++;console.log('PASS '+n)}else{fail++;console.error('FAIL '+n)}}
-const product=market.slice(market.indexOf('skh.ProductPostCard'),market.indexOf('skh.ServicePostCard'));
+const product=market.slice(market.indexOf('skh.ProductPostCard'),market.indexOf('skh.ServicePostCard')),listingCardCss=r('css/70-product-card.css');
 t('product front card keeps image/title/price/location',product.includes('skh.cardImage')&&product.includes('skh-title')&&product.includes("cardPriceHtml(data, 'products')")&&product.includes("cardPinLocation(data, 'products')"));
 t('product front card omits seller details',!product.includes('cardSellerMini')&&!/\bcardRating\(/.test(product)); // [2026-11-20] only the compact REAL rating (cardRatingCompact) is allowed — owner card style
 t('product front card omits mode/detail controls',!product.includes('cardModeSignalLine')&&!product.includes('description'));
-t('product image has stable wide aspect ratio',cardCss.includes('aspect-ratio:4/3')&&cardCss.includes('object-fit:cover!important'));
+t('product listing image keeps natural ratio without crop',listingCardCss.includes('aspect-ratio: auto !important')&&listingCardCss.includes('height: auto !important')&&listingCardCss.includes('object-fit: contain !important'));
 t('product title uses readable two-line clamp',cardCss.includes('-webkit-line-clamp:2')&&cardCss.includes('font-size:15px!important'));
 t('desktop card grid uses wide minimum',cardCss.includes('minmax(min(100%,220px),1fr)'));
 t('small phone uses balanced compact grid',cardCss.includes('@media(max-width:360px)')&&(cardCss.includes('grid-template-columns:repeat(2,minmax(0,1fr))!important')||cardCss.includes('grid-template-columns:1fr!important')));

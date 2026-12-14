@@ -17,10 +17,6 @@
         border-color: #c7d6e6;
         z-index: 2;
     }
-    /* Picha inakuwa kidogo (zoom) bila kuvunja mwonekano */
-    .feed-card-box:hover .feed-img-box img {
-        transform: scale(1.05);
-    }
 }
 .feed-card-box:active { transform: scale(.975); }
 
@@ -203,14 +199,26 @@
     box-shadow: 0 1px 3px rgba(15,23,42,.05);
 }
 .feed-img-box {
+    display: block;
     position: relative;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    aspect-ratio: auto;
+    overflow: visible;
+    padding: 0;
     border-radius: 0;
 }
 .feed-img-box img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
     display: block;
+    width: 100%;
+    height: auto;
+    max-width: 100%;
+    max-height: none;
+    aspect-ratio: auto;
+    object-fit: contain;
+    object-position: center;
 }
 .feed-info-box {
     padding: 10px 11px 11px;

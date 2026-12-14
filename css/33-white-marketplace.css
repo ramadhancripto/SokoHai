@@ -111,12 +111,14 @@ button.secondary {
 .skh-market-slide-card > .feed-card-box.skh-card {
   width: 100% !important;
   min-width: 0 !important;
-  height: 100%;
+  height: auto !important;
+  aspect-ratio: auto !important;
   border: 0 !important;
   border-radius: 0 !important;
   box-shadow: none !important;
 }
-.skh-market-slide-card .skh-img { aspect-ratio: 4 / 3 !important; }
+.skh-market-slide-card .skh-img { height:auto !important; aspect-ratio:auto !important; }
+.skh-market-slide-card .skh-img > img { width:100% !important; height:auto !important; max-height:none !important; object-fit:contain !important; }
 .skh-market-distance {
   display: flex;
   align-items: center;

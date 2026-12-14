@@ -1,0 +1,181 @@
+/* SokoHai responsive content layout layer (2026-12)
+   Final geometry guard for real feed cards, media and discovery rails.
+   This is presentation-only: renderers, ordering, discovery and handlers remain untouched. */
+:root { --skh-content-gap: clamp(10px, 1.4vw, 18px); }
+
+/* Shared feed cards: allow long names/prices to wrap rather than widen the page. */
+html body #mainFeed > .feed-card-box,
+html body #mainFeed > .skh-huru,
+html body #mainFeed > .skh-lazy,
+html body .feed-grid > .feed-card-box,
+html body .feed-grid > .skh-huru {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+html body .feed-card-box .skh-body,
+html body .skh-oc .skh-oc-body,
+html body .feed-card-box .skh-oc-body,
+html body .feed-card-box .skh-title,
+html body .skh-oc .skh-oc-title,
+html body .skh-market-card-price,
+html body .skh-price,
+html body .skh-huru-price {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow-wrap: anywhere !important;
+}
+html body .feed-card-box .skh-actions,
+html body .feed-card-box .skh-card-actions,
+html body .skh-oc .skh-actions,
+html body .skh-oc .skh-card-actions {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  flex-wrap: wrap !important;
+}
+
+/* Discovery carousels stay true one-row rails at every breakpoint. Native overflow
+   keeps touch swipe, mouse wheel, trackpad and keyboard interaction available. */
+html body .search-strategy .item-slider,
+html body #skhHomePopular .shp-row,
+html body .shx-rail-row,
+html body [data-skh-horizontal-rail] {
+  display: flex !important;
+  flex-flow: row nowrap !important;
+  align-items: stretch !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+html body .search-strategy .item-slider > *,
+html body #skhHomePopular .shp-row > *,
+html body .shx-rail-row > *,
+html body [data-skh-horizontal-rail] > * {
+  flex-shrink: 0 !important;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+html body .search-strategy .item-slider:focus-visible,
+html body #skhHomePopular .shp-row:focus-visible,
+html body .shx-rail-row:focus-visible,
+html body [data-skh-horizontal-rail]:focus-visible {
+  outline: 2px solid #18a982;
+  outline-offset: 2px;
+}
+html body .search-strategy .skh-market-slide-card,
+html body #skhHomePopular .shp-card {
+  align-self: stretch !important;
+  min-width: 0 !important;
+}
+
+/* Recommendations and discovery product posts are listing media, not avatar tiles.
+   Their source dimensions determine height; the card body stays outside the image. */
+html body .rm-img {
+  flex: 0 0 78px !important;
+  width: 78px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+}
+html body .rm-img img {
+  display: block !important;
+  width: 100% !important;
+  height: auto !important;
+  max-width: 100% !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
+  object-fit: contain !important;
+}
+html body #skhDiscoverFeed .skh-df-updates .skh-df-uc.is-post {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+}
+html body #skhDiscoverFeed .skh-df-updates .skh-df-uc.is-post .skh-df-uc-media {
+  position: relative !important;
+  inset: auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  flex: 0 0 auto !important;
+  aspect-ratio: auto !important;
+  overflow: visible !important;
+}
+html body #skhDiscoverFeed .skh-df-updates .skh-df-uc.is-post .skh-df-uc-media img {
+  display: block !important;
+  position: static !important;
+  width: 100% !important;
+  height: auto !important;
+  max-width: 100% !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
+  object-fit: contain !important;
+}
+
+/* Ads and editorial posts: source ratio stays intact instead of cover-cropping. */
+html body .skh-home-ad .skh-ann-media > img,
+html body .skh-home-ad .skh-ann-media > video,
+html body .skh-home-ad .skh-ann-video,
+html body .skh-ad-slot-inline .skh-ann-media-main,
+html body .skh-ad-slot-inline .skh-ann-video,
+html body .skh-ad-cell .skh-ann-media-main,
+html body .skh-ad-cell .skh-ann-video,
+html body .skh-ann-slideshow .skh-ann-slide img,
+html body .skh-df-media img,
+html body #skhDiscoverFeed .skh-df-uc.is-overlay .skh-df-uc-media img {
+  object-fit: contain !important;
+  object-position: center !important;
+  background: #101816 !important;
+}
+html body .skh-home-ad .skh-ann-media {
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+html body .skh-home-ad .skh-ann-copy { min-width: 0 !important; overflow-wrap: anywhere; }
+
+/* Group/community conversation content and shared-media views. */
+html body #skhGroupSogaModal .gsg-msg-row,
+html body #skhGroupSogaModal .gsg-mwrap,
+html body #skhGroupSogaModal .gsg-bubble,
+html body #skhGroupSogaModal .gsg-media { min-width: 0 !important; max-width: 100% !important; }
+html body #skhGroupSogaModal .gsg-bubble { overflow-wrap: anywhere !important; word-break: normal !important; }
+html body #skhGroupSogaModal .gsg-bubble img,
+html body #skhGroupSogaModal .gsg-bubble video,
+html body #skhGroupSogaModal .gsg-media img,
+html body #skhGroupSogaModal .gsg-media video {
+  display: block !important;
+  width: auto !important;
+  height: auto !important;
+  max-width: 100% !important;
+  max-height: min(62vh, 560px) !important;
+  object-fit: contain !important;
+  object-position: center !important;
+  margin-inline: auto;
+}
+html body #skhGroupSogaModal .gsg-media-chips { max-width: 100% !important; flex-wrap: nowrap !important; }
+
+/* Regular feed columns adapt without affecting the carousel rails. */
+@media (max-width: 359px) {
+  html body .main-feed { padding-inline: 8px !important; }
+  html body #mainFeed.feed-grid:not(.skh-waterfall) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+}
+@media (min-width: 600px) and (max-width: 899px) {
+  html body #mainFeed.feed-grid:not(.skh-waterfall) { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: var(--skh-content-gap) !important; }
+}
+@media (min-width: 900px) and (max-width: 1199px) {
+  html body #mainFeed.feed-grid:not(.skh-waterfall) { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: var(--skh-content-gap) !important; }
+}
+@media (min-width: 1200px) {
+  html body #mainFeed.feed-grid:not(.skh-waterfall) { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: var(--skh-content-gap) !important; }
+}
+@media (max-width: 600px) {
+  html body .skh-home-ad .skh-ann-card { grid-template-columns: minmax(0, 1fr) !important; }
+  html body .skh-home-ad .skh-ann-media { aspect-ratio: 16 / 9; min-height: 0 !important; }
+  html body .skh-home-ad .skh-ann-media > img,
+  html body .skh-home-ad .skh-ann-media > video,
+  html body .skh-home-ad .skh-ann-video { min-height: 0 !important; height: 100% !important; }
+  html body .skh-home-ad:not(.is-overlay) .skh-ann-copy { padding: 16px !important; }
+}

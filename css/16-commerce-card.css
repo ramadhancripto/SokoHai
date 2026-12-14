@@ -35,18 +35,20 @@
 
 /* ---------- 2) PICHA: uwiano thabiti + placeholder ---------- */
 .feed-card-box.skh-card .skh-img {
-    aspect-ratio: 1 / 1;
-    background: linear-gradient(135deg, #eef3f8 0%, #e4ecf4 100%);
     position: relative;
+    display: block;
+    width: 100%; height: auto; min-height: 0; max-height: none;
+    aspect-ratio: auto;
+    overflow: visible;
+    background: linear-gradient(135deg, #eef3f8 0%, #e4ecf4 100%);
 }
 .feed-card-box.skh-card .skh-img img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: center;
     display: block;
+    width: 100%; height: auto; max-width: 100%; max-height: none;
+    aspect-ratio: auto;
+    object-fit: contain; object-position: center;
     background: #f4f7fa;
-    transition: transform .3s var(--skh-ease, ease-out);
+    transition: none;
 }
 @media (hover: hover) {
     .feed-card-box.skh-card:hover .skh-img img { transform: scale(1.04); }
@@ -514,7 +516,11 @@
 
 /* Picha ya mazingira ya juu — mraba-pana, picha ionekane zaidi */
 .feed-card-box.skh-card .skh-img {
-    aspect-ratio: 4 / 3;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    aspect-ratio: auto !important;
+    overflow: visible !important;
     background: #eef4f9;
     border-bottom: 1px solid #eef3f8;
 }
@@ -1011,8 +1017,8 @@
     /* Badges: mpya ndezya — lady size inaonvel balbally */
     .skh-badge { font-size: 10.5px; padding: 3px 7px; }
 
-    /* Image isiqri'nit ki kerir — lazima aspect kulaqdis */
-    .feed-card-box.skh-card .skh-img img { object-fit: cover; }
+    /* Listing media stays at its intrinsic source ratio on compact screens. */
+    .feed-card-box.skh-card .skh-img img { height: auto !important; aspect-ratio: auto !important; object-fit: contain !important; }
 }
 
 /* 360px — ukungui wa kypeu: gfururi mbili zilizobaraku */

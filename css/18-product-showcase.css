@@ -77,20 +77,46 @@
 /* ---------- HERO MEDIA ---------- */
 .pm-hero {
     position: relative;
-    height: clamp(300px, 42vh, 380px);
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    max-height: none;
     background: #0f172a;
     flex: 0 0 auto;
-    overflow: hidden;
+    overflow: visible;
 }
 .pm-image-slider {
     display: flex;
-    height: 100%;
+    align-items: flex-start;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    max-height: none;
     overflow-x: auto;
+    overflow-y: visible;
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
 }
 .pm-image-slider::-webkit-scrollbar { display: none; }
-.pm-image-slider > div { scroll-snap-align: center; }
+.pm-image-slider > div {
+    flex: 0 0 100%;
+    width: 100%;
+    height: auto !important;
+    min-height: 0;
+    align-self: flex-start;
+    scroll-snap-align: center;
+}
+.pm-image-slider > div > img,
+.pm-image-slider > div > video {
+    display: block;
+    width: 100%;
+    height: auto !important;
+    max-width: 100%;
+    max-height: none;
+    aspect-ratio: auto;
+    object-fit: contain;
+    object-position: center;
+}
 
 .pm-hero-top {
     position: absolute;
@@ -576,11 +602,15 @@
 .pm-rel-img {
     display: block;
     position: relative;
-    height: 96px;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    aspect-ratio: auto;
     background: #f1f5f9;
-    overflow: hidden;
+    overflow: visible;
 }
-.pm-rel-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pm-rel-img img { display:block; width:100%; height:auto; max-width:100%; max-height:none; aspect-ratio:auto; object-fit:contain; object-position:center; }
 .pm-rel-img--ph img { display: none; }
 .pm-rel-body {
     display: flex;

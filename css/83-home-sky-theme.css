@@ -283,9 +283,9 @@ html body #skhHomeHero #shcCarousel .shc-slide, html body #skhHomeHero #shcCarou
   html body #skhHomeHero #shcCarousel .shc-slide, html body #skhHomeHero #shcCarousel .shh-banner, html body #skhHomeHero #shcCarousel .shc-escrow { min-height: 128px !important; }
 }
 
-/* cards: more room for the picture (square frame, centred; the whole product stays inside for upright photos) */
-html body .skh-oc.skh-oc .feed-img-box { aspect-ratio: 1 / 1 !important; height: auto !important; }
-html body .skh-oc.skh-oc .feed-img-box > img { width: 100% !important; height: 100% !important; object-fit: cover !important; object-position: center !important; }
+/* Listing media uses its own intrinsic dimensions. Keep this theme layer visual-only. */
+html body .skh-oc.skh-oc > .feed-img-box { height: auto !important; max-height: none !important; aspect-ratio: auto !important; overflow: visible !important; }
+html body .skh-oc.skh-oc > .feed-img-box > img { display: block !important; width: 100% !important; height: auto !important; max-height: none !important; object-fit: contain !important; object-position: center !important; }
 /* information rows: readable route and service rows (icons were 12 px, the car was squeezed) */
 html body .skh-oc .skh-oc-info { padding: 6px 8px !important; gap: 4px !important; background: #e3f6ee !important; }
 html body .skh-oc .skh-oc-info b { font-size: 11.5px !important; font-weight: 700 !important; }

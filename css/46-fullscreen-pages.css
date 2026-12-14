@@ -182,10 +182,14 @@ html body #cartModal .scart-body { grid-template-columns: minmax(0, 1.7fr) minma
 /* Picha ya bidhaa kwenye ukurasa kamili: mandhari nyepesi (sio shimo jeusi)
    na picha inaonekana yote (contain), ikijaa urefu wote wa safu. */
 html body #productModal .pm-hero { background: #EEF3F1 !important; }
-html body #productModal .pm-image-slider > div { height: 100% !important; }
+html body #productModal .pm-image-slider > div { height: auto !important; min-height: 0 !important; }
 html body #productModal .pm-image-slider img {
+    display: block !important;
     width: 100% !important;
-    height: 100% !important;
+    height: auto !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    aspect-ratio: auto !important;
     /* [2026-11-06] Agizo la mwenye mfumo (Master audit §5.1): picha ya bidhaa
        ISIKATWE — contain juu ya mandhari nyepesi (bidhaa inaonekana yote). */
     object-fit: contain !important;

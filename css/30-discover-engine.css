@@ -96,9 +96,9 @@
 .skh-de-card--online { border: 1px solid #dbe5ef; }
 .skh-de-card--service { border-left: 3.5px solid #2B82BD; }
 .skh-de-card--transport { border-left: 3.5px solid #18A982; }
-/* [PRODUCT CARD STANDARD v1] square 1:1 + contain — bidhaa haikatwi */
-.skh-de-card-img { position: relative; width: 100%; aspect-ratio: 1 / 1; background: #F7FAF9; overflow: hidden; padding: 10px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; }
-.skh-de-card-img img { width: 100%; height: 100%; object-fit: contain; object-position: center; display: block; }
+/* Listing-card media takes its height from the source image's intrinsic ratio. */
+.skh-de-card-img { position: relative; display:block; width:100%; height:auto; min-height:0; max-height:none; aspect-ratio:auto; background:#F7FAF9; overflow:visible; padding:0; }
+.skh-de-card-img img { display:block; width:100%; height:auto; max-width:100%; max-height:none; aspect-ratio:auto; object-fit:contain; object-position:center; }
 .skh-de-card-badge {
   position: absolute; top: 8px; left: 8px; font-size: 9.5px; font-weight: 900;
   padding: 4px 8px; border-radius: 8px; background: #fff; border: 1px solid #e2e8f0; color: #334155;
@@ -161,8 +161,8 @@
 
 /* --- Product Detail --- */
 .skh-de-detail { background: #fff; border-radius: 20px; overflow: hidden; }
-.skh-de-detail-hero { position: relative; width: 100%; aspect-ratio: 1.1; background: #f1f5f9; }
-.skh-de-detail-hero img { width: 100%; height: 100%; object-fit: cover; }
+.skh-de-detail-hero { position: relative; display:block; width:100%; height:auto; min-height:0; max-height:none; aspect-ratio:auto; background:#f1f5f9; overflow:visible; }
+.skh-de-detail-hero img { display:block; width:100%; height:auto; max-width:100%; max-height:none; aspect-ratio:auto; object-fit:contain; object-position:center; }
 .skh-de-detail-body { padding: 16px; }
 .skh-de-detail-title { font-size: 18px; font-weight: 900; color: #0f172a; margin: 0 0 6px; }
 .skh-de-detail-price { font-size: 18px; font-weight: 900; color: #0B4F7A; }
@@ -353,14 +353,9 @@
   pointer-events: none;
 }
 
-/* --- Card Hover Enhancement --- */
-.skh-de-card:hover .skh-de-card-img img {
-  transform: scale(1.03);
-  transition: transform 0.3s ease;
-}
-.skh-de-card-img img {
-  transition: transform 0.3s ease;
-}
+/* Listing media is not enlarged on hover; its full source frame stays visible. */
+.skh-de-card:hover .skh-de-card-img img,
+.skh-de-card-img img { transform:none; transition:none; }
 
 /* --- Mobile-specific fixes --- */
 @media (max-width: 380px) {

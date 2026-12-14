@@ -954,9 +954,14 @@
 @media (min-width: 901px) {
     html body #productModal .pm-image-slider img,
     html body #productModal .pm-image-slider video {
+        display: block !important;
         width: 100% !important;
-        height: 100% !important;
-        object-fit: contain !important; /* [2026-11-06] picha haikatwi (§5.1) */
+        height: auto !important;
+        max-width: 100% !important;
+        max-height: none !important;
+        aspect-ratio: auto !important;
+        object-fit: contain !important;
+        object-position: center !important;
         background: #EEF3F1 !important;
     }
 }
@@ -1000,9 +1005,11 @@ html body #productModal .pm-hero {
     width: 100% !important;
     max-width: none !important;
     min-height: 0 !important;
-    height: min(46vh, 420px) !important;
-    max-height: 420px !important;
+    height: auto !important;
+    max-height: none !important;
+    aspect-ratio: auto !important;
     align-self: stretch !important;
+    overflow: visible !important;
 }
 html body #productModal .pm-scroll {
     flex: 0 0 auto !important;
@@ -1014,9 +1021,11 @@ html body #productModal .pm-scroll {
 }
 @media (max-width: 900px) {
     html body #productModal .pm-hero {
-        height: 36vh !important;
-        height: 36dvh !important;
-        max-height: 330px !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        aspect-ratio: auto !important;
+        overflow: visible !important;
     }
 }
 /* Skrini kubwa: maudhui yasienea kupita kiasi — safu moja iliyokaa katikati */
@@ -1057,17 +1066,22 @@ html body #productModal .pm-scroll {
 
 /* ---------- 1. PICHA: uwiano wa kawaida wa bidhaa (4:3), si mraba mrefu ---------- */
 .feed-card-box.skh-card--product .feed-img-box.skh-img {
-    aspect-ratio: 4 / 3 !important;
-    max-height: 152px !important;
-    min-height: 96px !important;
-    overflow: hidden !important;
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    aspect-ratio: auto !important;
+    overflow: visible !important;
     background: #F7FCF9 !important;
 }
 .feed-card-box.skh-card--product .feed-img-box.skh-img > img {
-    width: 100% !important;
-    height: 100% !important;
-    object-fit: cover !important;
     display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    aspect-ratio: auto !important;
+    object-fit: contain !important;
 }
 
 /* ---------- 2. MWILI: urefu unaofanana + bei inaonekana ---------- */
@@ -1144,8 +1158,14 @@ html body #productModal .pm-scroll {
 /* ---------- 4. SIMU: picha isiwe ndefu kupita kiasi ---------- */
 @media (max-width: 420px) {
     .feed-card-box.skh-card--product .feed-img-box.skh-img {
-        aspect-ratio: 4 / 3 !important;
-        max-height: 132px !important;
+        height: auto !important;
+        max-height: none !important;
+        aspect-ratio: auto !important;
+        overflow: visible !important;
+    }
+    .feed-card-box.skh-card--product .feed-img-box.skh-img > img {
+        width: 100% !important; height: auto !important; max-height: none !important;
+        aspect-ratio: auto !important; object-fit: contain !important;
     }
     .feed-card-box.skh-card--product .feed-info-box.skh-body {
         min-height: 88px !important;

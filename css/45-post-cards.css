@@ -63,29 +63,31 @@
    Picha haigusi kingo (padding 10px) — bidhaa yote inaonekana. */
 .feed-card-box.skh-card .feed-img-box {
     position: relative !important;
+    display: block !important;
     flex: 0 0 auto !important;
     width: 100% !important;
-    aspect-ratio: 1 / 1 !important;
     height: auto !important;
     min-height: 0 !important;
-    padding: 10px !important;
+    max-height: none !important;
+    aspect-ratio: auto !important;
+    padding: 0 !important;
     box-sizing: border-box !important;
-    overflow: hidden !important;
+    overflow: visible !important;
     background: #F7FAF9 !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
 }
 .feed-card-box.skh-card .feed-img-box img {
+    display: block !important;
     width: 100% !important;
-    height: 100% !important;
+    height: auto !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    aspect-ratio: auto !important;
     object-fit: contain !important;
     object-position: center !important;
-    display: block !important;
-    border-radius: 8px !important;
-    transition: transform .4s cubic-bezier(.22, .61, .36, 1) !important;
+    border-radius: 0 !important;
+    transition: none !important;
 }
-.feed-card-box.skh-card:hover .feed-img-box img { transform: scale(1.02) !important; }
+.feed-card-box.skh-card:hover .feed-img-box img { transform: none !important; }
 
 /* Hakuna scrim ya giza: vibandiko vina background yao wenyewe, picha
    inabaki safi na bidhaa haififii. */

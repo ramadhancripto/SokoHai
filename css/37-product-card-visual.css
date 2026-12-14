@@ -9,12 +9,12 @@
 .feed-card-box.skh-card .skh-img,
 .feed-card-box.skh-card--product .skh-img,
 .feed-card-box.skh-card--service .skh-img,
-.feed-card-box.skh-card--transport .skh-img{width:100%;height:auto!important;min-height:0!important;aspect-ratio:4/3;background:#F0F4F2;overflow:hidden;position:relative}
+.feed-card-box.skh-card--transport .skh-img{display:block;width:100%;height:auto!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important;background:#F0F4F2;overflow:visible;position:relative}
 
 .feed-card-box.skh-card .skh-img img,
 .feed-card-box.skh-card--product .skh-img img,
 .feed-card-box.skh-card--service .skh-img img,
-.feed-card-box.skh-card--transport .skh-img img{width:100%;height:100%!important;min-height:0!important;object-fit:cover!important;object-position:center;display:block}
+.feed-card-box.skh-card--transport .skh-img img{display:block;width:100%;height:auto!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important;object-fit:contain!important;object-position:center}
 
 .feed-card-box.skh-card .skh-body,
 .feed-card-box.skh-card--product .skh-body,

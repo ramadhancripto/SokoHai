@@ -1002,10 +1002,11 @@ body.gsg-open { overflow: hidden !important; }
     display: flex; flex-direction: column; box-shadow: 0 1px 2px rgba(15,42,34,.04);
 }
 #skhGroupSogaModal .gsg-biz-th {
-    height: 74px; background: linear-gradient(135deg,#E9F8F2,#D6EDE3);
-    display: flex; align-items: center; justify-content: center; color: #4E7A6E; border-bottom: 1px solid #E6EFEA;
+    height: auto; min-height: 0; max-height: none; aspect-ratio: auto;
+    background: linear-gradient(135deg,#E9F8F2,#D6EDE3);
+    display: block; color: #4E7A6E; border-bottom: 1px solid #E6EFEA; overflow: visible;
 }
-#skhGroupSogaModal .gsg-biz-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#skhGroupSogaModal .gsg-biz-th img { width: 100%; height: auto; max-width: 100%; max-height: none; aspect-ratio: auto; object-fit: contain; object-position: center; display: block; }
 #skhGroupSogaModal .gsg-biz-bd { padding: 8px 9px 9px; display: flex; flex-direction: column; gap: 3px; }
 #skhGroupSogaModal .gsg-biz-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 16px; }
 #skhGroupSogaModal .gsg-biz-badge {

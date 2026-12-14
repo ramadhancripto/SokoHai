@@ -25,24 +25,25 @@ html body .skh-oc.skh-oc.skh-oc {
 }
 html body .skh-oc.skh-oc.skh-oc > .skh-oc-img.skh-oc-img {
   position: relative !important;
-  flex: none !important;
+  display: block !important;
+  flex: 0 0 auto !important;
   width: 100% !important;
   height: auto !important;
   min-height: 0 !important;
   max-height: none !important;
-  aspect-ratio: 4 / 3 !important;
+  aspect-ratio: auto !important;
   margin: 0 !important;
   padding: 0 !important;
   border-radius: 0 !important;
   background: #F2F5F4 !important;
-  overflow: hidden !important;
+  overflow: visible !important;
 }
 html body .skh-oc.skh-oc.skh-oc > .skh-oc-img.skh-oc-img > img {
-  position: absolute !important;
-  inset: 0 !important;
+  position: static !important;
+  display: block !important;
   width: 100% !important;
-  height: 100% !important;
-  max-width: none !important;
+  height: auto !important;
+  max-width: 100% !important;
   max-height: none !important;
   object-fit: contain !important;
   object-position: center !important;

@@ -6,24 +6,29 @@
   min-width: 0 !important;
 }
 .skh-huru .skh-img {
-  flex: 0 0 79% !important;
+  flex: 0 0 auto !important;
   position: relative !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  overflow: hidden !important;
+  display: block !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
+  overflow: visible !important;
   box-sizing: border-box !important;
 }
 .skh-huru .skh-img > img {
   display: block !important;
+  position: static !important;
   width: 100% !important;
-  height: 100% !important;
+  height: auto !important;
   max-width: 100% !important;
-  max-height: 100% !important;
+  max-height: none !important;
   object-fit: contain !important;
   object-position: center !important;
+  aspect-ratio: auto !important;
   transform: none !important;
-  padding: 7% !important;
+  padding: 0 !important;
   box-sizing: border-box !important;
 }
 

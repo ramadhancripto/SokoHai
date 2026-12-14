@@ -94,6 +94,26 @@ window.skhNormalizeImages = function (p) {
     return out;
 };
 
+/* Actual shared media renderer for product, service and transport detail views.
+   The image's intrinsic ratio sets its height; widths only scale it down. */
+window.skhRenderProductGalleryMedia = function (slider, sourcePics) {
+    if (!slider) return [];
+    var pics = Array.isArray(sourcePics) ? sourcePics.filter(function (p) { return p && !/ui-avatars\.com/.test(String(p)); }) : [];
+    if (!pics.length) pics = [window.SKH_PLACEHOLDER_IMG || (window.skhAvatarUrl || function () { return ''; })('Soko', 'f1f5f9')];
+    var isVid = function (u) { return /\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i.test(String(u)) || /\/video\/upload\//.test(String(u)); };
+    var zoomImgs = pics.filter(function (u) { return !isVid(u); });
+    window.skhZoomImages = zoomImgs.length ? zoomImgs : pics;
+    slider.innerHTML = pics.map(function (pic) {
+        if (isVid(pic)) {
+            return `<div style="flex:0 0 100%;width:100%;height:auto;min-height:0;display:block;scroll-snap-align:start;background:#0f172a;"><video src="${skh.skhEscape(pic)}" controls muted playsinline preload="metadata" style="display:block;width:100%;height:auto;max-width:100%;object-fit:contain;"></video></div>`;
+        }
+        var zIdx = window.skhZoomImages.indexOf(pic);
+        return `<div onclick="window.openImageZoom(window.skhZoomImages,${zIdx >= 0 ? zIdx : 0})" style="flex:0 0 100%;width:100%;height:auto;min-height:0;display:block;scroll-snap-align:start;cursor:zoom-in;"><img src="${skh.skhEscape(skh.getOptimizedImageUrl(pic))}" style="display:block;width:100%;height:auto;max-width:100%;object-fit:contain;pointer-events:none;" onerror="this.onerror=null;this.src=window.SKH_PLACEHOLDER_IMG||window.skhAvatarUrl('Soko','f1f5f9')"></div>`;
+    }).join('');
+    window.skhZoomIndex = 0;
+    return pics;
+};
+
 window.openProduct = async function(id, manualCollection = null) {
     // [FIX 2026-09-20] id tupu (mf. kipengee cha Saved kisicho na productId) ilifanya skh.doc(...)
     // itupe hitilafu isiyoonekana — kadi haikufunguka na hakukuwa na ujumbe.
@@ -214,26 +234,10 @@ window.openProduct = async function(id, manualCollection = null) {
         // A. Jaza Picha (Ulinzi uliodhibitiwa dhidi ya picha tupu)
         const slider = document.getElementById('pmImageSlider');
         let pics = window.skhNormalizeImages(found);
-        pics = pics.filter(p => p && !/ui-avatars\.com/.test(String(p))); // [PHASE 5.7] chuja na avatar za zamani za DB
-        if (pics.length === 0) {
-            pics = [window.SKH_PLACEHOLDER_IMG || (window.skhAvatarUrl || (() => ''))('Soko', 'f1f5f9')]; // [PHASE 5.7] tile ya SOKOHAI
-        }
-
-        // [SHOWCASE 39] Tenga video na picha; viewer ya zoom hupokea picha tu.
-        const _isVid = (u) => /\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i.test(String(u)) || /\/video\/upload\//.test(String(u));
-        const _zoomImgs = pics.filter(u => !_isVid(u));
-        window.skhZoomImages = _zoomImgs.length ? _zoomImgs : pics;
-        slider.innerHTML = pics.map((pic) => {
-            if (_isVid(pic)) {
-                return `<div style="min-width:100%; height:100%; display:flex; align-items:center; justify-content:center; scroll-snap-align:start; background:#0f172a;"> <video src="${skh.skhEscape(pic)}" controls muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:contain;"></video> </div>`;
-            }
-            const zIdx = window.skhZoomImages.indexOf(pic);
-            return `
-            <div onclick="window.openImageZoom(window.skhZoomImages, ${zIdx >= 0 ? zIdx : 0})" style="min-width:100%; height:100%; display:flex; align-items:center; justify-content:center; scroll-snap-align:start; cursor:zoom-in;"> <img src="${skh.skhEscape(skh.getOptimizedImageUrl(pic))}" style="width:100%; height:100%; object-fit:contain; pointer-events:none;" onerror="this.src=window.SKH_PLACEHOLDER_IMG||window.skhAvatarUrl('Soko', 'f1f5f9')"> </div>`;
-        }).join('');
+        // One real detail-media renderer is shared by product, service and transport.
+        pics = window.skhRenderProductGalleryMedia(slider, pics);
 
         // [ZOOM] Index ya sasa kwa viewer ya kugusa (26-image-zoom.js)
-        window.skhZoomIndex = 0;
 
         // [FIX 2026-09] Mishale (prev/next) + counter ya kuslide picha (zaidi ya 1)
         const hasMany = pics.length > 1;
@@ -1053,7 +1057,7 @@ window.openCart = function() {
 
                 html += `
                     <div class="list-item" style="display:flex;align-items:center;gap:12px;padding:10px;border-bottom:1px solid #f1f5f9;">
-                        <img src="${skh.getOptimizedImageUrl(item.image || 'https://via.placeholder.com/150')}" alt="item" style="width:48px;height:48px;border-radius:8px;object-fit:cover;background:#f8fafc;">
+                        <img src="${skh.getOptimizedImageUrl(item.image || 'https://via.placeholder.com/150')}" alt="item" style="width:48px;height:48px;border-radius:8px;object-fit:contain;background:#f8fafc;">
                         <div class="list-info" style="flex:1;min-width:0;">
                             <b style="font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${skh.skhEscape(item.title || 'Bidhaa')}</b>
                             ${variantInfo}
@@ -1235,7 +1239,7 @@ window.skhRenderAttachedProduct = function() {
         try { window.skhChatRestoreNegoCard('product', String(p.id)); } catch (eR) {}
     }
     wrap.innerHTML = '<div class="chat-attached">'
-        + (img ? '<img src="' + skh.skhEscape(skh.getOptimizedImageUrl(img)) + '" alt="" style="width:38px;height:38px;border-radius:8px;object-fit:cover;background:#f1f5f9;flex-shrink:0;" onerror="this.onerror=null;this.src=window.SKH_PLACEHOLDER_IMG||\'\';">' : '')
+        + (img ? '<img src="' + skh.skhEscape(skh.getOptimizedImageUrl(img)) + '" alt="" style="width:38px;height:38px;border-radius:8px;object-fit:contain;background:#f1f5f9;flex-shrink:0;" onerror="this.onerror=null;this.src=window.SKH_PLACEHOLDER_IMG||\'\';">' : '')
         + '<div style="min-width:0;flex:1;"><b style="font-size:12px;color:#0f172a;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + skh.skhEscape(title) + '</b>'
         + '<small style="font-size:12.5px;color:#b45309;font-weight:700;">' + attachLabel + '</small></div>'
         + '<button class="ca-remove" onclick="window.skhClearAttachedProduct()" title="' + (window.skhTF?window.skhTF('attach_remove','Ondoa'):'Ondoa') + '">&times;</button>'

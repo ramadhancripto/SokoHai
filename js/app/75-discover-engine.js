@@ -1075,14 +1075,14 @@ import { parseDiscoverQuery, validLocationContext, publicProfileProjection, cata
     if (imgUrl && typeof imgUrl === 'string') {
       // Cloudinary auto-transform if URL contains cloudinary
       if (imgUrl.includes('cloudinary.com')) {
-        imgUrl = imgUrl.replace('/upload/', '/upload/w_320,h_240,c_fill,q_auto,f_auto/');
+        imgUrl = imgUrl.replace('/upload/', '/upload/w_320,c_limit,q_auto,f_auto/');
       }
       // Firebase Storage: add size params if possible
       else if (imgUrl.includes('firebasestorage') || imgUrl.includes('storage.googleapis')) {
         imgUrl = imgUrl + '?alt=media&width=320';
       }
     }
-    var img = imgUrl ? '<img src="' + esc(imgUrl) + '" loading="lazy" decoding="async" width="320" height="240" style="width:100%;height:100%;object-fit:cover;" onerror="this.src=window.SKH_PLACEHOLDER_IMG||\'\'">' : '<div style="width:100%;height:100%;background:linear-gradient(135deg,#18A982,#2B82BD);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:22px;">' + esc((l.title||'P').charAt(0).toUpperCase()) + '</div>';
+    var img = imgUrl ? '<img src="' + esc(imgUrl) + '" loading="lazy" decoding="async" style="display:block;width:100%;height:auto;max-width:100%;object-fit:contain;" onerror="this.src=window.SKH_PLACEHOLDER_IMG||\'\'">' : '<div style="width:100%;height:100%;background:linear-gradient(135deg,#18A982,#2B82BD);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:22px;">' + esc((l.title||'P').charAt(0).toUpperCase()) + '</div>';
     var mp = modePrice(l);
     var price = mp.text + mp.tag;
     var distance = l.distance != null ? '<span class="skh-de-card-distance">📍 ' + esc(formatDistance(l.distance)) + ' away</span>' : '';
@@ -1302,7 +1302,7 @@ import { parseDiscoverQuery, validLocationContext, publicProfileProjection, cata
     var price = mpd.text + mpd.tag;
     var distance = l.distance != null ? formatDistance(l.distance) + ' away' : '';
     var avail = l.availabilityStatus ? renderAvailabilityBadge(l.availabilityStatus, l.freshness) : '';
-    var img = l.image ? '<img src="' + esc(l.image) + '" style="width:100%;height:100%;object-fit:cover;">' : '<div style="width:100%;height:100%;background:linear-gradient(135deg,#18A982,#2B82BD);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:48px;">' + esc((l.title||'P').charAt(0)) + '</div>';
+    var img = l.image ? '<img src="' + esc(l.image) + '" style="display:block;width:100%;height:auto;max-width:100%;object-fit:contain;">' : '<div style="width:100%;height:100%;background:linear-gradient(135deg,#18A982,#2B82BD);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:48px;">' + esc((l.title||'P').charAt(0)) + '</div>';
 
     var attributesHtml = '';
     if (l.attributes && Object.keys(l.attributes).length) {
