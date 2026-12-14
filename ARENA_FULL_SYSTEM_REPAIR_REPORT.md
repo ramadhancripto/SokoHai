@@ -1,12 +1,12 @@
 # SokoHai — Arena Full-System Repair Handover
 
-**Date:** 2026-12-14 (Africa/Dar_es_Salaam)  
-**Repository:** `ramadhancripto/SokoHai`  
-**Firebase target:** `sokonet-3b847` / `europe-west1` (no production writes or deployments performed)  
-**Android package:** `com.sokohai.app`  
-**Base:** `main` at `cd1b03e4cc2d750d965132d701775db3e129a471`  
-**Implementation branch:** `arena/sokohai-full-repair`  
-**Implementation commit:** `fb90bb7022925ad56a321f21373f547cc4c31b7b`  
+**Date:** 2026-12-14 (Africa/Dar_es_Salaam)
+**Repository:** `ramadhancripto/SokoHai`
+**Firebase target:** `sokonet-3b847` / `europe-west1` (no production writes or deployments performed)
+**Android package:** `com.sokohai.app`
+**Base:** `main` at `cd1b03e4cc2d750d965132d701775db3e129a471`
+**Implementation branch:** `arena/sokohai-full-repair`
+**Implementation commit:** `fb90bb7022925ad56a321f21373f547cc4c31b7b`
 **Remote status:** not pushed; no authenticated GitHub connector is available in this session. Public clone and read-only GitHub API inspection succeeded.
 
 ## Executive status
