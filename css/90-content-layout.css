@@ -71,24 +71,87 @@ html body #skhHomePopular .shp-card {
   min-width: 0 !important;
 }
 
-/* Recommendations and discovery product posts are listing media, not avatar tiles.
-   Their source dimensions determine height; the card body stays outside the image. */
-html body .rm-img {
-  flex: 0 0 78px !important;
-  width: 78px !important;
-  height: auto !important;
-  min-height: 0 !important;
-  overflow: visible !important;
-}
-html body .rm-img img {
-  display: block !important;
+/* Compact listing-photo area: bound the visual height so a tall portrait cannot
+   make one rail card dominate the row. Images scale proportionally inside it,
+   remain fully visible, and are never cropped or stretched. This is a max box,
+   not a forced image aspect ratio. */
+:root { --skh-listing-media-box-height: clamp(120px, 42vw, 190px); }
+html body .feed-card-box.skh-card .skh-img,
+html body .feed-card-box.skh-card .feed-img-box,
+html body .feed-card-box.skh-card .skh-oc-img,
+html body .skh-oc.skh-oc.skh-oc > .skh-oc-img.skh-oc-img,
+html body .skh-huru > .skh-img,
+html body .skh-market-slide-card .skh-img,
+html body .skh-oc > .skh-oc-img,
+html body .large-card > .card-img,
+html body .pm-rel-img {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   width: 100% !important;
+  height: var(--skh-listing-media-box-height) !important;
+  min-height: 0 !important;
+  max-height: 190px !important;
+  aspect-ratio: auto !important;
+  overflow: hidden !important;
+}
+html body .feed-card-box.skh-card .skh-img > img,
+html body .feed-card-box.skh-card .feed-img-box > img,
+html body .feed-card-box.skh-card .skh-oc-img > img,
+html body .skh-oc.skh-oc.skh-oc > .skh-oc-img.skh-oc-img > img,
+html body .skh-huru > .skh-img > img,
+html body .skh-market-slide-card .skh-img > img,
+html body .skh-oc > .skh-oc-img > img,
+html body .large-card > .card-img > img,
+html body .pm-rel-img img {
+  display: block !important;
+  width: auto !important;
   height: auto !important;
   max-width: 100% !important;
-  max-height: none !important;
+  max-height: 100% !important;
+  aspect-ratio: auto !important;
+  object-fit: contain !important;
+  object-position: center !important;
+  transform: none !important;
+}
+html body #skhHomePopular .shp-img {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  height: var(--skh-listing-media-box-height) !important;
+  min-height: 0 !important;
+  max-height: 190px !important;
+  aspect-ratio: auto !important;
+}
+html body #skhHomePopular .shp-img img {
+  width: auto !important; height: auto !important; max-width: 100% !important;
+  max-height: 100% !important; aspect-ratio: auto !important; object-fit: contain !important;
+}
+
+/* Recommendations stay compact while retaining the whole source image. */
+html body .rm-img {
+  display: flex !important;
+  flex: 0 0 78px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 78px !important;
+  height: 104px !important;
+  min-height: 0 !important;
+  max-height: 104px !important;
+  overflow: hidden !important;
+}
+html body .rm-img img,
+html body #pmRelatedScroll > div > img {
+  display: block !important;
+  width: auto !important;
+  height: auto !important;
+  max-width: 100% !important;
+  max-height: 104px !important;
   aspect-ratio: auto !important;
   object-fit: contain !important;
 }
+html body #pmRelatedScroll > div > img { max-height: 110px !important; }
 html body #skhDiscoverFeed .skh-df-updates .skh-df-uc.is-post {
   height: auto !important;
   min-height: 0 !important;
@@ -97,20 +160,24 @@ html body #skhDiscoverFeed .skh-df-updates .skh-df-uc.is-post {
 html body #skhDiscoverFeed .skh-df-updates .skh-df-uc.is-post .skh-df-uc-media {
   position: relative !important;
   inset: auto !important;
-  height: auto !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  height: var(--skh-listing-media-box-height) !important;
   min-height: 0 !important;
-  max-height: none !important;
+  max-height: 190px !important;
   flex: 0 0 auto !important;
   aspect-ratio: auto !important;
-  overflow: visible !important;
+  overflow: hidden !important;
 }
 html body #skhDiscoverFeed .skh-df-updates .skh-df-uc.is-post .skh-df-uc-media img {
   display: block !important;
   position: static !important;
-  width: 100% !important;
+  width: auto !important;
   height: auto !important;
   max-width: 100% !important;
-  max-height: none !important;
+  max-height: 100% !important;
   aspect-ratio: auto !important;
   object-fit: contain !important;
 }
