@@ -78,20 +78,43 @@
         var t = $('chatHubTitle'), s = $('chatHubSub');
         if (t) t.textContent = TITLES[tab][0];
         if (s) s.textContent = TITLES[tab][1];
-        // Browser / Android back: Simu & Historia are one step "inside" Chat.
-        if (tab !== 'chat' && prev === 'chat' && !opts.fromPop) {
-            try { history.pushState({ skhChatHub: tab }, ''); state.pushed = true; } catch (e) {}
-        } else if (tab === 'chat' && state.pushed && !opts.fromPop) {
-            state.pushed = false;
-            try { if (history.state && history.state.skhChatHub) history.back(); } catch (e) {}
+        // Browser / Android Back: keep hub entries inside the shared app navigation state.
+        // A bare pushState used to be treated as an external page by 56-nav-back.js,
+        // so Back closed the whole inbox (or skipped to Home) instead of changing tabs.
+        if (!opts.fromPop) {
+            try {
+                var current = history.state && typeof history.state === 'object' ? history.state : {};
+                if (tab !== 'chat' && prev === 'chat') {
+                    // Preserve the current skhNav overlay snapshot as the Chat-tab parent.
+                    history.replaceState(Object.assign({}, current, { skhChatHub: 'chat' }), '');
+                    history.pushState(Object.assign({}, current, { skhChatHub: tab }), '');
+                    state.pushed = true;
+                } else if (tab !== 'chat' && prev !== 'chat' && state.pushed) {
+                    // Calls <-> History is a single level inside Chat; Forward restores latest tab.
+                    history.replaceState(Object.assign({}, current, { skhChatHub: tab }), '');
+                } else if (tab === 'chat' && state.pushed && current.skhChatHub) {
+                    state.pushed = false;
+                    history.back();
+                } else if (tab === 'chat' && !current.skhChatHub) {
+                    // Tag the existing Chat inbox entry so Back from a child tab is recognized
+                    // by the shared navigator, without creating an extra history step.
+                    history.replaceState(Object.assign({}, current, { skhChatHub: 'chat' }), '');
+                }
+            } catch (e) {}
         }
         if (tab === 'calls') loadCalls(false).then(renderCalls);
         if (tab === 'history') loadCalls(false).then(renderHistory);
     }
     window.skhChatHubTab = setTab;
-    window.addEventListener('popstate', function () {
+    window.addEventListener('popstate', function (ev) {
         var modal = $('chatListModal');
         if (!modal || getComputedStyle(modal).display === 'none') return;
+        var nextTab = ev.state && ev.state.skhChatHub;
+        if (nextTab && TITLES[nextTab]) {
+            state.pushed = nextTab !== 'chat';
+            if (state.tab !== nextTab) setTab(nextTab, { fromPop: true });
+            return;
+        }
         if (state.tab !== 'chat') { state.pushed = false; setTab('chat', { fromPop: true }); }
     });
 

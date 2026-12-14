@@ -790,6 +790,10 @@ import { skh } from './00-bootstrap.js';
     window.addEventListener('popstate', function (ev) {
         H.intent = Date.now();
         var s = ev.state;
+        // Chat's Calls/History tabs share the app entry and manage their own inner tab
+        // traversal while the inbox is open. If it has since been closed, allow the shared
+        // navigator to reconcile the tagged state's normal overlay snapshot (Back/Forward).
+        if (s && s.skhChatHub && isOpen(byId('chatListModal'))) return;
         if (!s || !s.skhNav) {
             // hatua ya nje (mf. #hash ya zamani): funga overlays tu, kama zamani
             if (stack.length) window.skhCloseTop();

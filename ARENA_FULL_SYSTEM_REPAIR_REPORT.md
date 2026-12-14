@@ -11,7 +11,21 @@
 
 ## Executive status
 
-This is an implementation handover, not a claim that every production workflow is now fully verified. The checked-out `main` was current at clone time and clean. I implemented two targeted repairs in the existing code, added regression coverage, ran the repository's full `npm test` script, ran browser tests against the local UI fixture, and ran chat/payment tests against the **`demo-sokohai` Firebase Emulator**. No Firebase deploy, real payment, production migration, production rules change, credential update, APK upload, or push was done.
+This is an implementation handover, not a claim that every production workflow is now fully verified. The checked-out `main` was current at clone time and clean. I implemented targeted repairs in the existing code, added regression coverage, ran the repository's full `npm test` script, ran browser tests against local UI fixtures, and ran money suites against the **`demo-sokohai` Firebase Emulator**. No Firebase deploy, real payment, production migration, production rules change, credential update, APK upload, or push was done.
+
+### Continuation update — 2026-12-14 (latest)
+
+- Starting repair branch HEAD: `faceb6fce32daa5ca8170cd3c6f323007f0f90a9`; branch remains `arena/sokohai-full-repair`.
+- Added a mobile layout treatment for the long service form, mirroring the existing seller form containment strategy: on narrow viewports the service form is positioned within the scrollable `#plusMenu` rather than centered as a viewport-fixed card. The navigation browser test now waits for the local app response commit and then checks actual emulator readiness, and the welcome wait remains 10 seconds.
+- **The service/navigation E2E is still blocked and not passed.** A previous run reached the service title and timed out filling `#servHubTitle`; after the latest changes, a fresh run stopped earlier at native `page.selectOption('#servGroupType')` (30-second timeout). Focused diagnostics show the service form is contained within the 390×844 viewport (`#serviceForm` 374×727, group select y≈213). After choosing group/category/subcategory by dispatching their change events, the title field lay below the viewport (y≈1166); Playwright `.fill()` on that field did succeed, indicating the form's internal scrolling can bring it into view. The diagnostic then hung before post-fill inspection and did not submit a service. Native select action and full end-to-end service publishing remain unverified; do not count this as a navigation pass.
+- `npm test`: **exit 0** on the current source, including generated HTML consistency checks. Changed JS/CJS/MJS syntax checks, `python3 tools/build_html.py check`, and `git diff --check` also passed.
+- Updated SokoPay Chromium UI test: **439 passed, 0 failed** across 10 widths (320–1920 px). Chat Hub browser test initially timed out clicking `Makundi` at 320px; an immediate isolated reproduction and full sequential rerun both passed. Latest full Chat Hub result: **210 passed, 0 failed** across 6 widths (320–1280 px).
+- Local money emulator suites from this continuation: money rules **16/16**, escrow concurrency **7/7**, pilot ops **13/13**, finance reconciliation **10/10** (46/46 total). PesaPal was stubbed; these are not provider payment tests.
+- JDK 21 is now available and Gradle reports Gradle 8.11.1 on Temurin 21.0.13. The Android debug build was attempted with that JDK but the command timed out after 600 seconds while Gradle was configuring; no APK output was found. `native-app/google-services.json` remains absent, `adb` is not installed, so an installable/verified APK cannot be produced here without inventing config or toolchain.
+- Authorized read-only deployed Functions inspection remains blocked: Firebase CLI returned `Failed to authenticate, have you run firebase login?`. No deployment was attempted. GitHub read-only checks previously found no APK release/artifact (six retained `e2e-results` artifacts only).
+- No payment-request implementation was found for `paymentRequest`, `payment_request`, `walletTransfer`, `transferWallet`, or `sokopayRequest` in `functions/` or `js/app/`. Do not represent this lifecycle as implemented or tested.
+
+The older sections below document earlier successful layers and historical attempts. Where this latest update differs, this update is authoritative for current continuation status.
 
 The highest-impact new defect found was an empty Firestore error callback for the chat conversation-metadata listener. If that listener stopped, read receipts, typing/presence metadata could silently stop updating while the message listener still appeared healthy. The second repair makes the SokoPay mobile/tablet drawer behave as a modal keyboard-accessible dialog rather than allowing focus to escape behind it.
 
@@ -109,8 +123,8 @@ Using only `demo-sokohai` local Auth + Firestore emulators (never production), t
 
 Those files and build outputs are not in this checkout, so I could not independently re-hash or install them. The prior report gives the feature-branch HEAD present when it was written but does not establish an exact build-input commit for each APK. Do not treat the unsigned release as installable or publishable.
 
-### Android build attempt in this session
-`./gradlew :native-app:assembleDebug --no-daemon` failed before compilation because the configured Java 21 installation does not provide `JAVA_COMPILER` (`Toolchain installation ... does not provide required capabilities: [JAVA_COMPILER]`). A JDK 11 `javac` exists, but it is not an acceptable substitute for the Android Gradle toolchain. No APK was produced or overwritten. Also, `native-app/google-services.json` was absent from this checkout; I did not create fake Firebase configuration or bypass Google Services validation. Release signing credentials are not available in this workspace and no signing key was generated.
+### Android build attempts in this session
+An earlier attempt before repairing the Java environment failed because the then-configured Java installation did not expose `JAVA_COMPILER`. In the continuation, the extracted Temurin JDK 21 was selected explicitly and `./gradlew --version` confirmed Gradle 8.11.1 with Java 21. A subsequent `JAVA_HOME=/home/user/.cache/jdk21 ... ./gradlew :native-app:assembleDebug --no-daemon` ran for 600 seconds and timed out during Gradle configuration, with no APK output. This workspace also has no configured `ANDROID_HOME`/`ANDROID_SDK_ROOT`, no installed `adb`, and no `native-app/google-services.json`. No fake Firebase configuration or validation bypass was used. Release signing credentials are not available and no signing key was generated.
 
 ## 7. Security and production safety
 

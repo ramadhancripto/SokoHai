@@ -23,8 +23,12 @@ async function open(viewport) {
   p.on('pageerror', e => log.errs.push('PAGEERROR ' + e.message + ' @ ' + String(e.stack || '').split('\n').slice(1, 3).join(' | ')));
   p.on('console', m => { if (m.type() === 'error') log.errs.push('CONSOLE ' + m.text().slice(0, 220)); });
   p.on('dialog', d => { log.alerts.push(d.message().slice(0, 200)); (d.type() === 'prompt' ? d.accept(log.promptAnswer || '') : d.accept()).catch(() => {}); });
-  await p.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
-  await p.waitForFunction(() => window.skh && window.skh.auth && window.skh.emulator, null, { timeout: 30000 });
+  // `domcontentloaded` can be delayed by the app's large module graph under cold emulator
+  // startup even though the document is already interactive enough to boot. Commit only
+  // guarantees response headers/body began; the explicit Firebase-emulator readiness check
+  // below remains the real gate before a journey uses the page.
+  await p.goto(BASE + '/', { waitUntil: 'commit', timeout: 60000 });
+  await p.waitForFunction(() => window.skh && window.skh.auth && window.skh.emulator, null, { timeout: 60000 });
   await p.waitForTimeout(2500);
   return { b, ctx, p, log };
 }

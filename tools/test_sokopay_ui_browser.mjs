@@ -1,15 +1,20 @@
 // [SOKOPAY UI 2026-12-12] Real index.html markup + all CSS in Chromium (loopback product_preview_server.mjs, which serves
-// index.html WITHOUT scripts). Loads js/app/143-sokopay-shell.js; toggleSokoPayTab is replaced by a stand-in that does
-// exactly what 21-sokopay.js does to the DOM (show the area, .active + inline colours on the sidebar link).
+// index.html WITHOUT scripts). Loads the actual toggleSokoPayTab handler from js/app/21-sokopay.js and the shell module.
 // Money values are written the way updateSokoPayUIBalances (17-hub.js) writes them; transaction rows use the shape
 // renderSokoPayTransactions builds. Nothing here talks to Firebase.
 //   node tools/product_preview_server.mjs &  node tools/test_sokopay_ui_browser.mjs   (SOKOPAY_SCREENSHOT_DIR=<dir>)
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 
 const origin = 'http://127.0.0.1:4174';
 const shots = process.env.SOKOPAY_SCREENSHOT_DIR || '';
+const sokopaySource = fs.readFileSync(new URL('../js/app/21-sokopay.js', import.meta.url), 'utf8');
+const toggleStart = sokopaySource.indexOf('window.toggleSokoPayTab = function(tab) {');
+const toggleEnd = sokopaySource.indexOf('\n\nwindow.toggleSokoPayInternalSetupFields', toggleStart);
+assert(toggleStart >= 0 && toggleEnd > toggleStart, 'real SokoPay tab handler is extractable');
+const toggleSource = sokopaySource.slice(toggleStart, toggleEnd);
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_EXECUTABLE || undefined });
 let passed = 0;
 const ok = (c, m) => { assert(c, m); passed++; };
@@ -21,15 +26,8 @@ async function prepare(page) {
     document.querySelector('#skhBootSplash')?.remove();
     document.documentElement.classList.remove('skh-booting');
     window.__calls = [];
-    window.toggleSokoPayTab = (tab) => {
-      const areas = ['spOverviewArea', 'spCreateArea', 'spPayArea', 'spTrackArea', 'spTransactionsArea', 'spHelpArea', 'spSettingsArea', 'spDisputesArea', 'spLipaArea'];
-      areas.forEach(id => { const el = document.getElementById(id); if (el) el.style.display = id === 'sp' + tab[0].toUpperCase() + tab.slice(1) + 'Area' ? 'block' : 'none'; });
-      document.querySelectorAll('#sokopayLeftSidebar .sp-sidebar-link').forEach(btn => {
-        const on = (btn.getAttribute('onclick') || '').includes(`'${tab}'`);
-        btn.classList.toggle('active', on); btn.style.background = on ? '#EAF8F2' : 'transparent'; btn.style.color = on ? '#17604E' : '#65757A';
-      });
-      window.__calls.push(tab);
-    };
+    window.skh = {};
+    ['syncSokoPayRealtimeData', 'renderSokoPayTransactions', 'spRenderSavedItems', 'loadSokoPayInternalDisputes', 'loadSokoPayInternalSettingsData'].forEach(n => { window[n] = () => {}; });
     ['spScanQr', 'openSokoPayDeposit', 'requestWithdrawal', 'doLogout', 'openNotifications', 'closeModals'].forEach(n => { window[n] = () => window.__calls.push(n); });
     const f = document.getElementById('sokopayForm'); f.style.display = 'block';
     // open the same way the app does: every hidden ancestor (the form-box overlay) becomes visible
@@ -43,7 +41,7 @@ async function prepare(page) {
     put('spSidebarBalanceTop', 'TZS 1,250,000'); put('spSidebarBalance', 'TZS 1,250,000');
   });
   await page.addScriptTag({ url: origin + '/js/app/143-sokopay-shell.js' });
-  await page.evaluate(() => window.toggleSokoPayTab('overview'));
+  await page.evaluate(code => { new Function(code)(); window.toggleSokoPayTab('overview'); }, toggleSource);
 }
 
 async function overflow(page, label) {
@@ -60,6 +58,29 @@ for (const [width, height] of [[320, 640], [360, 760], [375, 812], [390, 844], [
   await prepare(page);
   const L = width + 'px', mobile = width <= 1024;
   await overflow(page, L + ' overview');
+  const tabs = ['overview', 'pay', 'lipa', 'create', 'track', 'transactions', 'help', 'disputes', 'settings'];
+  for (const tab of tabs) {
+    const state = await page.evaluate(t => {
+      const ok = window.toggleSokoPayTab(t);
+      const target = document.getElementById('sp' + t[0].toUpperCase() + t.slice(1) + 'Area');
+      const visible = [...document.querySelectorAll('#sokopayWorkspace > [id^="sp"][id$="Area"]')].filter(e => getComputedStyle(e).display !== 'none');
+      return { ok, targetVisible: !!target && getComputedStyle(target).display !== 'none', visible: visible.map(e => e.id), active: document.getElementById('spBtn_' + t)?.getAttribute('aria-current') };
+    }, tab);
+    ok(state.ok && state.targetVisible && state.visible.length === 1, L + ' real handler opens only ' + tab + ' area: ' + JSON.stringify(state));
+    ok(state.active === 'page', L + ' sidebar announces active ' + tab);
+  }
+  const beforeInvalid = await page.evaluate(() => document.getElementById('spSettingsArea').style.display);
+  ok(await page.evaluate(() => window.toggleSokoPayTab('not-a-tab')) === false
+    && await page.evaluate(() => document.getElementById('spSettingsArea').style.display) === beforeInvalid,
+    L + ' unknown tab does not blank the current screen');
+  await page.evaluate(() => window.toggleSokoPayTab('overview'));
+  const beforeAnchor = page.url();
+  await page.evaluate(() => document.querySelector('#sokopayRightSidebar .sp-section-action-link').click());
+  await page.waitForTimeout(80);
+  ok(page.url() === beforeAnchor && await page.evaluate(() => getComputedStyle(document.getElementById('spTrackArea')).display !== 'none'),
+    L + ' View all switches to Track without following a home/reload link');
+  await page.evaluate(() => window.toggleSokoPayTab('overview'));
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('#spBtn_overview')).backgroundColor === 'rgb(18, 148, 111)', null, { timeout: 2500 });
   const bottomHit = await page.evaluate(([w, h]) => { const el = document.elementFromPoint(w / 2, h - 20); return !!(el && el.closest('#sokopayForm')); }, [width, height]);
   if (mobile) ok(bottomHit, L + ' the bottom of the screen belongs to SokoPay (app navigation bar does not cover it)');
 

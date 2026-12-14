@@ -126,6 +126,13 @@ for (const [width, height] of [[320, 640], [360, 760], [375, 812], [390, 844], [
   ok(await page.locator('#chatHubCallsList .ch-hub-row').count() === 2, L + ' incoming filter');
   await noHorizontalOverflow(page, L + ' calls tab');
   if (shots) await page.screenshot({ path: path.join(shots, `chat-hub-${width}-calls.png`) });
+  // Browser Back/Forward traverses the tagged in-chat states, never closing the inbox.
+  await page.evaluate(() => history.back());
+  await page.waitForFunction(() => document.querySelector('#chatHubTitle').textContent === 'Chat');
+  ok(await page.evaluate(() => getComputedStyle(document.querySelector('#chatListModal')).display !== 'none'), L + ' browser Back from Simu stays inside Chat');
+  await page.evaluate(() => history.forward());
+  await page.waitForFunction(() => document.querySelector('#chatHubTitle').textContent === 'Simu');
+  ok(await page.evaluate(() => getComputedStyle(document.querySelector('#chatListModal')).display !== 'none'), L + ' browser Forward restores Simu without leaving Chat');
   // Back returns to Chat (not closing the module)
   await page.locator('#chatHubBack').click();
   ok(await page.evaluate(() => document.querySelector('#chatHubTitle').textContent === 'Chat' && !document.querySelector('#chatHubPaneChat').hidden

@@ -95,7 +95,9 @@ const HELPERS = () => {
       try { require('fs').writeFileSync(OUT + name.replace(/\W+/g, '_').slice(0, 60) + '.json', JSON.stringify({ err: e.message, st: await st() }, null, 1)); await p.screenshot({ path: OUT + name.replace(/\W+/g, '_').slice(0, 60) + '.png' }); } catch (e2) {}
       throw e; } });
     await step(`${vn} 0 first visit: welcome card closes with its own button and leaves nothing behind`, async () => {
-      const shown = await waitHit(() => window.__nav.hit(document.getElementById('welcomeModal')), null, 4000);
+      // Emulator auth + first-load boot can defer onboarding beyond four seconds on cold starts.
+      // Wait for the same visible-button condition longer; do not skip the close/no-layer assertions.
+      const shown = await waitHit(() => window.__nav.hit(document.getElementById('welcomeModal')), null, 10000);
       if (shown) { await p.click('#welcomeModal button[data-i18n="onboard_cta"]'); await p.waitForTimeout(500); }
       await noLayer('after welcome');
       return shown ? 'welcome shown + closed' : 'welcome not shown';

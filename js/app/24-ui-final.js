@@ -433,7 +433,11 @@ document.addEventListener('keydown', e => {
        hivyo max-height:100% hupimwa dhidi ya boksi sahihi — hakuna namba ya kubuni ya urefu wa nav.
        Kitufe cha kufunga ("Rudi") kinabaki mahali pake palipokuwa — hakihamishwi, ili kisifunike maudhui. */
     @media (max-width: 768px) {
-        #plusMenu > #sellerForm {
+        #plusMenu > #sellerForm,
+        #plusMenu > #serviceForm {
+            /* Tall fixed form cards were centered against the viewport, so mobile browsers
+               could not reliably bring lower required fields into view. Keep these two
+               long forms in the scrollable Plus overlay instead. */
             position: relative !important;
             inset: auto !important;
             transform: none !important;
@@ -442,6 +446,7 @@ document.addEventListener('keydown', e => {
             max-width: 100% !important;
             height: auto !important;
             max-height: 100% !important;
+            min-height: 0 !important;
             overflow-y: auto !important;
             overscroll-behavior: contain;
         }

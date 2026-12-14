@@ -221,30 +221,37 @@ window.openSokoPayDeposit = function() {
 const originalToggleSokoPayTab = window.toggleSokoPayTab;
 
 window.toggleSokoPayTab = function(tab) {
-    // [SOKOPAY MVP] Orodha ya maeneo yanayopatikana (mvp-simplified)
-    const areas = [ 'spOverviewArea', 'spCreateArea', 'spPayArea', 'spTrackArea', 'spTransactionsArea', 'spHelpArea', 'spSettingsArea', 'spDisputesArea', 'spLipaArea'
-    ];
-    
+    // [NAV FIX] Only switch when the requested destination exists. Previously an
+    // invalid/missing target hid every area, leaving the drawer apparently blank.
+    const areaByTab = {
+        overview: 'spOverviewArea', create: 'spCreateArea', pay: 'spPayArea',
+        track: 'spTrackArea', transactions: 'spTransactionsArea', help: 'spHelpArea',
+        settings: 'spSettingsArea', disputes: 'spDisputesArea', lipa: 'spLipaArea'
+    };
+    const targetId = areaByTab[tab];
+    const target = targetId && document.getElementById(targetId);
+    if (!target) return false;
+    const areas = Object.keys(areaByTab).map(key => areaByTab[key]);
+
     // Links za sidebar ya kushoto
     const tabButtons = document.querySelectorAll('#sokopayLeftSidebar .sp-sidebar-link');
 
-    // Ficha zote na uonyeshe tab inayotakiwa tu
+    // Ficha maeneo mengine na weka aria state inayolingana na ukurasa unaoonekana.
     areas.forEach(id => {
         const el = document.getElementById(id);
-        if (el) {
-            el.style.display = (id === 'sp' + tab.charAt(0).toUpperCase() + tab.slice(1) + 'Area') ? 'block' : 'none';
-        }
+        if (el) el.style.display = (id === targetId) ? 'block' : 'none';
     });
 
-    // Weka alama ya active kwenye sidebar link husika
+    // Weka alama ya active kwenye sidebar link husika (si kutegemea maandishi ya onclick).
     tabButtons.forEach(btn => {
-        const onclickAttr = btn.getAttribute('onclick') || '';
-        if (onclickAttr.includes(`'${tab}'`)) {
-            btn.classList.add('active');
+        const active = btn.id === `spBtn_${tab}`;
+        btn.classList.toggle('active', active);
+        if (active) btn.setAttribute('aria-current', 'page');
+        else btn.removeAttribute('aria-current');
+        if (active) {
             btn.style.background = '#EAF8F2';
             btn.style.color = '#17604E';
         } else {
-            btn.classList.remove('active');
             btn.style.background = 'transparent';
             btn.style.color = '#65757A';
         }
@@ -279,6 +286,7 @@ window.toggleSokoPayTab = function(tab) {
             window.loadSokoPayInternalSettingsData();
         }
     }
+    return true;
 };
 
 window.toggleSokoPayInternalSetupFields = function() {
