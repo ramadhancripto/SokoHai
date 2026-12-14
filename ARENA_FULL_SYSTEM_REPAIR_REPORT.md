@@ -6,7 +6,7 @@
 **Android package:** `com.sokohai.app`
 **Base:** `main` at `cd1b03e4cc2d750d965132d701775db3e129a471`
 **Implementation branch:** `arena/sokohai-full-repair`
-**Implementation commit:** `fb90bb7022925ad56a321f21373f547cc4c31b7b`
+**Implementation commit:** `6df5d31a92bec0187f42afce3da5f65110873de3`
 **Remote status:** not pushed; no authenticated GitHub connector is available in this session. Public clone and read-only GitHub API inspection succeeded.
 
 ## Executive status
@@ -145,7 +145,7 @@ An earlier attempt before repairing the Java environment failed because the then
 
 ## 9. Getting the source change and APK
 
-The working tree is in `/home/user/SokoHai`, on local branch `arena/sokohai-full-repair`; it is not pushed to GitHub. The implementation commit is `fb90bb7022925ad56a321f21373f547cc4c31b7b`. A review patch can be applied to a clean clone at base commit `cd1b03e4cc2d750d965132d701775db3e129a471` with:
+The working tree is in `/home/user/SokoHai`, on local branch `arena/sokohai-full-repair`; the repair implementation is committed at `6df5d31a92bec0187f42afce3da5f65110873de3` and has not been pushed. A review patch can be applied to a clean clone at base commit `cd1b03e4cc2d750d965132d701775db3e129a471` with:
 
 ```sh
 git clone --branch main https://github.com/ramadhancripto/SokoHai.git SokoHai

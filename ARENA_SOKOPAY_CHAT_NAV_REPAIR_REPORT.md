@@ -4,7 +4,7 @@
 **Repository:** `/home/user/SokoHai`
 **Branch:** `arena/sokohai-full-repair`
 **Base HEAD:** `faceb6fce32daa5ca8170cd3c6f323007f0f90a9`
-**Status:** Prepared for commit on `arena/sokohai-full-repair`; not pushed or deployed.
+**Status:** Core repair changes committed on `arena/sokohai-full-repair` at `6df5d31a92bec0187f42afce3da5f65110873de3`; not pushed or deployed.
 
 ## What was repaired
 
