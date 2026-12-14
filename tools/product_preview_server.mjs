@@ -16,4 +16,4 @@ http.createServer((req,res)=>{try{
  else {const file=path.resolve(root,'.'+p),relative=path.relative(root,file);if(relative==='..'||relative.startsWith('..'+path.sep)||path.isAbsolute(relative)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return;}
  type=({'.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.jpg':'image/jpeg','.json':'application/json','.woff2':'font/woff2','.html':'text/html'})[path.extname(file)]||'text/javascript';body=fs.readFileSync(file);}
  res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'});res.end(body);
- }catch(e){res.writeHead(500);res.end(String(e));}}).listen(4174,'127.0.0.1',()=>console.log('Actual Product UI fixture on 4174 — mock cloud, session-only products'));
+ }catch(e){res.writeHead(500);res.end(String(e));}}).listen(Number(process.env.PORT || 4174), process.env.HOST || '127.0.0.1',()=>console.log(`Actual Product UI fixture on ${process.env.HOST || '127.0.0.1'}:${Number(process.env.PORT || 4174)} — mock cloud, session-only products`));

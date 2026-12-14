@@ -25,6 +25,8 @@ This is an implementation handover, not a claim that every production workflow i
 - Authorized read-only deployed Functions inspection remains blocked: Firebase CLI returned `Failed to authenticate, have you run firebase login?`. No deployment was attempted. GitHub read-only checks previously found no APK release/artifact (six retained `e2e-results` artifacts only).
 - No payment-request implementation was found for `paymentRequest`, `payment_request`, `walletTransfer`, `transferWallet`, or `sokopayRequest` in `functions/` or `js/app/`. Do not represent this lifecycle as implemented or tested.
 
+- On request to bring the system server up, started the SokoHai UI preview on `0.0.0.0:4175` (the live preview shown in this conversation). Its `tools/product_preview_server.mjs` backend intentionally uses mock cloud/session-only data; it is **not** the production service or a payment backend. Added `HOST`/`PORT` environment overrides so this local fixture can bind to the preview host; syntax and HTTP 200 checks passed. The existing local demo emulators and `functions/local-server.js` are also still running locally, bound to loopback.
+
 The older sections below document earlier successful layers and historical attempts. Where this latest update differs, this update is authoritative for current continuation status.
 
 The highest-impact new defect found was an empty Firestore error callback for the chat conversation-metadata listener. If that listener stopped, read receipts, typing/presence metadata could silently stop updating while the message listener still appeared healthy. The second repair makes the SokoPay mobile/tablet drawer behave as a modal keyboard-accessible dialog rather than allowing focus to escape behind it.
