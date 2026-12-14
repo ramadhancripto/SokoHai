@@ -12,7 +12,7 @@
     'use strict';
     var MQ = window.matchMedia ? window.matchMedia('(max-width: 1024px)') : { matches: false, addEventListener: function () {} };
     var KEY_COLLAPSED = 'skh_sp_sidebar_collapsed';
-    var state = { drawerOpen: false, pushed: false };
+    var state = { drawerOpen: false, pushed: false, returnFocus: null };
 
     function $(id) { return document.getElementById(id); }
     function layout() { return $('sokopayMainLayout'); }
@@ -36,6 +36,8 @@
     function openDrawer() {
         if (!MQ.matches || !layout()) return;
         var ov = overlay(); if (ov) ov.classList.add('is-open');   // explicit class: WebViews without :has()
+        var active = document.activeElement;
+        state.returnFocus = active && active !== document.body ? active : $('spMenuBtn');
         layout().classList.add('sp-drawer-open');
         state.drawerOpen = true;
         var b = $('spMenuBtn'); if (b) b.setAttribute('aria-expanded', 'true');
@@ -55,7 +57,11 @@
         // Our own history.back() fires a popstate later: mark it so it can never close a drawer reopened meanwhile.
         if (state.pushed && !opts.fromPop) { state.pushed = false; try { if (history.state && history.state.skhSpDrawer) { state.ignorePops = (state.ignorePops || 0) + 1; history.back(); } } catch (e) {} }
         state.pushed = opts.fromPop ? false : state.pushed;
-        if (!opts.noFocus && b && MQ.matches) try { b.focus(); } catch (e) {}
+        if (!opts.noFocus && b && MQ.matches) {
+            var target = state.returnFocus && state.returnFocus.isConnected ? state.returnFocus : b;
+            try { target.focus(); } catch (e) { try { b.focus(); } catch (e2) {} }
+        }
+        state.returnFocus = null;
     }
     window.spOpenDrawer = openDrawer;
     window.spCloseDrawer = closeDrawer;
@@ -64,7 +70,23 @@
         if (state.drawerOpen) closeDrawer({ fromPop: true });
     });
     document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && state.drawerOpen) { e.stopPropagation(); closeDrawer(); }
+        if (!state.drawerOpen) return;
+        if (e.key === 'Escape') { e.stopPropagation(); closeDrawer(); return; }
+        if (e.key !== 'Tab') return;
+        var sb = sidebar();
+        if (!sb) return;
+        var focusable = Array.prototype.slice.call(sb.querySelectorAll(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )).filter(function (el) {
+            return el.getClientRects().length && el.getAttribute('aria-hidden') !== 'true';
+        });
+        if (!focusable.length) { e.preventDefault(); return; }
+        var first = focusable[0], last = focusable[focusable.length - 1];
+        if (e.shiftKey && (document.activeElement === first || !sb.contains(document.activeElement))) {
+            e.preventDefault(); last.focus();
+        } else if (!e.shiftKey && (document.activeElement === last || !sb.contains(document.activeElement))) {
+            e.preventDefault(); first.focus();
+        }
     }, true);
 
     /* ------------------------------------------------------------------ collapsed sidebar (desktop) */

@@ -177,6 +177,19 @@ html body #chatModal .ch-comp-field { min-width: 0; }
     }
 }
 
+/* A failed metadata listener (read receipts/typing/presence) must not fail silently or disable the message composer. */
+html body #chatModal #chatMainSurface > .skh-chat-sync-warning {
+    display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 10px;
+    min-width: 0; padding: 8px 12px; border-bottom: 1px solid #f4d7a8; background: #fff9eb; color: #7c4a03;
+    font-size: 12px; line-height: 1.35;
+}
+html body #chatModal .skh-chat-sync-warning > span { min-width: 0; }
+html body #chatModal .skh-chat-sync-warning .skh-chat-sync-retry {
+    flex: 0 0 auto; min-height: 34px; padding: 5px 10px; border: 1px solid #e9c98a; border-radius: 9px;
+    background: #fff; color: #6f4300; font: inherit; font-weight: 800; cursor: pointer;
+}
+html body #chatModal .skh-chat-sync-warning .skh-chat-sync-retry:focus-visible { outline: 3px solid rgba(18, 148, 111, .35); outline-offset: 2px; }
+
 /* ---------------------------------------------------------------- 4. COMPACT PRODUCT / ORDER SUMMARY */
 html body #chatModal #chatContextBar.ch-ctx-compact { padding: 6px 10px 4px; background: #fff; border-top: 1px solid var(--skh-chat-line); flex-shrink: 0; }
 html body #chatModal #chatContextBar .ch-ctx-summary {

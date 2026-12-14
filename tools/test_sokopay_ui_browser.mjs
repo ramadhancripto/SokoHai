@@ -85,12 +85,28 @@ for (const [width, height] of [[320, 640], [360, 760], [375, 812], [390, 844], [
     ok(g.sideVis === 'hidden' || g.side.right <= 1, L + ' sidebar is off-canvas until opened (no pill top-bar)');
     await page.locator('#spMenuBtn').click();
     await page.waitForFunction(() => getComputedStyle(document.querySelector('#sokopayLeftSidebar')).visibility === 'visible');
-    await page.waitForTimeout(260);
+    await page.waitForFunction(() => document.querySelector('#sokopayLeftSidebar').getBoundingClientRect().left >= -1, null, { timeout: 3000 });
     const o = await page.evaluate(() => ({ side: document.querySelector('#sokopayLeftSidebar').getBoundingClientRect().toJSON(), ov: getComputedStyle(document.querySelector('#spDrawerOverlay')).opacity,
       exp: document.querySelector('#spMenuBtn').getAttribute('aria-expanded'), links: [...document.querySelectorAll('#sokopayLeftSidebar .sp-sidebar-link')].map(b => b.textContent.trim()),
       logout: !!document.querySelector('#spLogoutBtn')?.getClientRects().length }));
     ok(o.side.left >= -1 && o.side.width <= Math.min(300, width * 0.86) + 1 && o.ov === '1' && o.exp === 'true', L + ' drawer slides in with overlay ' + JSON.stringify(o.side));
     ok(['Muhtasari', 'Lipa', 'Lipa Moja kwa Moja', 'Unda Linki', 'Fuatilia', 'Miamala', 'Msaada', 'Migogoro', 'Mipangilio'].every(t => o.links.includes(t)) && o.logout, L + ' all nav items + logout in the drawer');
+    const trap = await page.evaluate(() => {
+      const root = document.querySelector('#sokopayLeftSidebar');
+      const nodes = [...root.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+        .filter(el => el.getClientRects().length && el.getAttribute('aria-hidden') !== 'true');
+      nodes.at(-1)?.focus();
+      return { first: nodes[0]?.id || nodes[0]?.textContent.trim(), last: nodes.at(-1)?.id || nodes.at(-1)?.textContent.trim() };
+    });
+    await page.keyboard.press('Tab');
+    ok(await page.evaluate(() => {
+      const root = document.querySelector('#sokopayLeftSidebar');
+      const nodes = [...root.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+        .filter(el => el.getClientRects().length && el.getAttribute('aria-hidden') !== 'true');
+      return document.activeElement === nodes[0];
+    }), L + ' Tab wraps to first focusable inside the modal drawer (' + JSON.stringify(trap) + ')');
+    await page.keyboard.press('Shift+Tab');
+    ok(await page.evaluate(() => document.activeElement === [...document.querySelectorAll('#sokopayLeftSidebar a[href], #sokopayLeftSidebar button:not([disabled]), #sokopayLeftSidebar input:not([disabled]), #sokopayLeftSidebar select:not([disabled]), #sokopayLeftSidebar textarea:not([disabled]), #sokopayLeftSidebar [tabindex]:not([tabindex="-1"])')].filter(el => el.getClientRects().length && el.getAttribute('aria-hidden') !== 'true').at(-1)), L + ' Shift+Tab wraps to last focusable');
     if (shots) await page.screenshot({ path: path.join(shots, `sokopay-${width}-drawer.png`) });
     await page.locator('#spBtn_transactions').click();
     await page.waitForFunction(() => !document.querySelector('#sokopayMainLayout').classList.contains('sp-drawer-open'));

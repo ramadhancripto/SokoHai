@@ -1831,6 +1831,35 @@ import { skh } from './00-bootstrap.js';
     }
 
     var listenWatch = null;
+    function clearChatSyncWarning() {
+        var warning = document.getElementById('skhChatSyncWarning');
+        if (warning && warning.parentNode) warning.parentNode.removeChild(warning);
+    }
+    function showChatSyncWarning(convId, openToken, err) {
+        var active = skh.chatCore || {};
+        if (active.convId !== convId || active.openToken !== openToken) return;
+        var surface = document.getElementById('chatMainSurface');
+        if (!surface) return;
+        var warning = document.getElementById('skhChatSyncWarning');
+        if (!warning) {
+            warning = document.createElement('div');
+            warning.id = 'skhChatSyncWarning';
+            warning.className = 'skh-chat-sync-warning';
+            warning.setAttribute('role', 'status');
+            warning.setAttribute('aria-live', 'polite');
+            var text = document.createElement('span');
+            text.textContent = T('ch_sync_warning', 'Baadhi ya taarifa za mazungumzo hazijasawazishwa. Ujumbe bado unaweza kuonekana.');
+            var retry = document.createElement('button');
+            retry.type = 'button';
+            retry.className = 'skh-chat-sync-retry';
+            retry.textContent = T('ch_reconnect', 'Unganisha tena');
+            retry.addEventListener('click', function () { window.skhChatRetryHistory(); });
+            warning.appendChild(text);
+            warning.appendChild(retry);
+            surface.insertBefore(warning, document.getElementById('chatMessages') || null);
+        }
+        warning.setAttribute('data-error-code', chatErrorCode(err, 'CHAT_CONVERSATION_LISTENER'));
+    }
     window.skhChatRetryHistory = function () {
         try {
             var c = skh.chatCore || {};
@@ -1840,6 +1869,7 @@ import { skh } from './00-bootstrap.js';
     function listen(convId, openToken) {
         var chatDiv = document.getElementById('chatMessages');
         if (!chatDiv) return;
+        clearChatSyncWarning();
         if (skh.chatCoreUnsub) { try { skh.chatCoreUnsub(); } catch (e) {} skh.chatCoreUnsub = null; }
         if (skh.chatCoreConvUnsub) { try { skh.chatCoreConvUnsub(); } catch (e) {} skh.chatCoreConvUnsub = null; }
         if (listenWatch) { try { clearTimeout(listenWatch); } catch (e) {} listenWatch = null; }
@@ -1933,6 +1963,7 @@ import { skh } from './00-bootstrap.js';
             var core = skh.chatCore || {};
             if (core.convId !== convId || core.openToken !== openToken) return;
             if (!snap || !snap.exists || !snap.exists()) return;
+            clearChatSyncWarning();
             var conv = snap.data();
             var oldConv = core.conv || {};
             core.conv = conv;
@@ -1952,7 +1983,12 @@ import { skh } from './00-bootstrap.js';
                 var newDlv = partner && conv.deliveredAt ? conv.deliveredAt[partner] : null;
                 if (oldDlv !== newDlv) renderChatStream();
             } catch (e) {}
-        }, function () {});
+        }, function (err) {
+            var core = skh.chatCore || {};
+            if (core.convId !== convId || core.openToken !== openToken) return;
+            chatLog('CHAT_CONVERSATION_LISTENER', err, { conversationId: convId });
+            showChatSyncWarning(convId, openToken, err);
+        });
     }
 
     // ---------- Chip ya kujibu (reply) ----------
