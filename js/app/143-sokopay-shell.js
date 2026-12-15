@@ -2,7 +2,7 @@
  * Presentation shell for the EXISTING SokoPay (html/14-sokopay.html, 17-hub.js, 21-sokopay.js).
  * No business logic, no Firebase calls, no money values computed here.
  *  - Mobile/tablet (<= 1024px): the sidebar is an off-canvas drawer (menu button, overlay, close on navigation,
- *    Escape, Android/browser Back via one history entry, focus returned to the menu button).
+ *    Escape, Android/browser Back, focus returned to the menu button).
  *  - Desktop: optional icon-only sidebar (remembered per viewer in localStorage).
  *  - Active page: aria-current + header page title follow toggleSokoPayTab's own `.active` class.
  *  - Miamala: renders window.__spTxRows (built by renderSokoPayTransactions from real orders / sokopay_links /
@@ -40,9 +40,16 @@
         state.returnFocus = active && active !== document.body ? active : $('spMenuBtn');
         layout().classList.add('sp-drawer-open');
         state.drawerOpen = true;
+        window.__skhSpDrawerOpen = true;
         var b = $('spMenuBtn'); if (b) b.setAttribute('aria-expanded', 'true');
         var sb = sidebar(); if (sb) { sb.setAttribute('role', 'dialog'); sb.setAttribute('aria-modal', 'true'); sb.setAttribute('aria-label', 'Menyu ya SokoPay'); }
-        try { history.pushState({ skhSpDrawer: 1 }, ''); state.pushed = true; } catch (e) {}
+        // Preserve the app navigator's state. Replacing it with a bare drawer state made
+        // its popstate handler interpret Back as leaving SokoPay and return to Home.
+        try {
+            var current = history.state && typeof history.state === 'object' ? history.state : {};
+            history.pushState(Object.assign({}, current, { skhSpDrawer: 1 }), '');
+            state.pushed = true;
+        } catch (e) {}
         var first = sb && sb.querySelector('.sp-sidebar-link.active') || (sb && sb.querySelector('.sp-sidebar-link'));
         if (first) setTimeout(function () { try { first.focus(); } catch (e) {} }, 60);
     }
@@ -50,12 +57,23 @@
         opts = opts || {};
         if (!state.drawerOpen) return;
         state.drawerOpen = false;
+        window.__skhSpDrawerOpen = false;
         if (layout()) layout().classList.remove('sp-drawer-open');
         var ov = document.getElementById('spDrawerOverlay'); if (ov) ov.classList.remove('is-open');
         var b = $('spMenuBtn'); if (b) b.setAttribute('aria-expanded', 'false');
         var sb = sidebar(); if (sb) { sb.removeAttribute('role'); sb.removeAttribute('aria-modal'); }
-        // Our own history.back() fires a popstate later: mark it so it can never close a drawer reopened meanwhile.
-        if (state.pushed && !opts.fromPop) { state.pushed = false; try { if (history.state && history.state.skhSpDrawer) { state.ignorePops = (state.ignorePops || 0) + 1; history.back(); } } catch (e) {} }
+        // If navigation closes the drawer, discard only our own history entry. The app
+        // navigator must ignore this one pop; otherwise its old Home reconciliation runs.
+        if (state.pushed && !opts.fromPop) {
+            state.pushed = false;
+            try {
+                if (history.state && history.state.skhSpDrawer) {
+                    window.__skhSpDrawerIgnoreNavPop = true;
+                    state.ignorePops = (state.ignorePops || 0) + 1;
+                    history.back();
+                }
+            } catch (e) { window.__skhSpDrawerIgnoreNavPop = false; }
+        }
         state.pushed = opts.fromPop ? false : state.pushed;
         if (!opts.noFocus && b && MQ.matches) {
             var target = state.returnFocus && state.returnFocus.isConnected ? state.returnFocus : b;

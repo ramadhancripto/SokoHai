@@ -166,3 +166,10 @@ git am /path/to/SokoHai-full-repair.patch
 ```
 
 No updated APK was built in this session. To build after supplying the real, authorized Android Firebase config and toolchain, use `./gradlew :native-app:assembleDebug --no-daemon`; output should be under `native-app/build/outputs/apk/debug/`. For release, configure the owner's signing credentials through the project-supported `SKH_RELEASE_*` Gradle properties/environment variables; do not publish until signature, package, source version, and checksum have been verified.
+
+### Continuation update — 2026-12-14 — Chat mobile tabs + SokoPay navigation
+
+- Fixed Chat hub sizing so the modal and inbox are bounded to the device viewport (including `100dvh`), the three bottom tabs stay in their own non-shrinking flex row, and Chat/calls/history lists scroll within the remaining pane rather than carrying a large spacer beneath a potentially overlaying nav.
+- Fixed SokoPay drawer history handling: drawer history entries now preserve the shared `skhNav` snapshot; Back closes the drawer in place, and closing the drawer after a section selection ignores its own popstate so the app navigator does not incorrectly reconcile to Home. Destination-to-section mapping and the drawer-close-on-selection flow remain intact.
+- Added `tools/test_chat_hub_sokopay_mobile_fix.mjs` to the normal `npm test` chain. It checks all three Chat panes/nav/list scroll contract, and verifies every SokoPay menu key has its corresponding button, target area, and mapping.
+- Verification: full `npm test` passed with the new contract test included; `npm run check:html`, focused Chat UI tests (28 + 7 passed), nav authority test (17 passed), and `git diff --check` passed. No live Firebase/payment flow or physical-device run was performed.

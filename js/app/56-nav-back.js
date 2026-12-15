@@ -789,6 +789,16 @@ import { skh } from './00-bootstrap.js';
     }
     window.addEventListener('popstate', function (ev) {
         H.intent = Date.now();
+        // Ignore our own delayed history.back() before checking the live drawer state,
+        // so quickly reopening the drawer cannot make that stale pop close it.
+        if (window.__skhSpDrawerIgnoreNavPop) { window.__skhSpDrawerIgnoreNavPop = false; return; }
+        // SokoPay's off-canvas drawer is an inner surface, not a navigation overlay.
+        // A browser Back closes it in place without reconciling the app's page stack.
+        if (window.__skhSpDrawerOpen) {
+            if (typeof window.spCloseDrawer === 'function') window.spCloseDrawer({ fromPop: true, noFocus: true });
+            else window.__skhSpDrawerOpen = false;
+            return;
+        }
         var s = ev.state;
         // Chat's Calls/History tabs share the app entry and manage their own inner tab
         // traversal while the inbox is open. If it has since been closed, allow the shared
