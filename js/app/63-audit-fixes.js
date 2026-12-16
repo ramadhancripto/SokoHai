@@ -161,19 +161,15 @@ import { skh } from './00-bootstrap.js';
         }
     };
 
-    /* Trigger ya welcomeModal: onyesha kwa wageni au kwenye kiungo mara ya kwanza.
-       Preview hosts (E2B / Arena) zinaonyesha kila kuingia ili kagua muonekano;
-       sokohai.com bado inakumbuka ENDELEA NDANI. If another overlay is already
-       open, retry instead of skipping the welcome forever. */
-    function isPreviewInspectHost() {
-        var h = String(location.hostname || '').toLowerCase();
-        return h.endsWith('.e2b.app') || h.endsWith('.arena.site');
-    }
+    /* Trigger ya welcomeModal — kama awali:
+       1) Mgeni / free browse: onyesha mara ya kwanza kwenye kifaa.
+       2) Mtu akijiingiza: 08-app-state inamkaribisha kwa jina lake.
+       Overlay nyingine ikizuia, jaribu tena badala ya kuruka kabisa. */
     function tryShowWelcomeOnBoot(attempt) {
         try {
             var wm = byId('welcomeModal');
             if (!wm) return;
-            if (!isPreviewInspectHost() && localStorage.getItem('skh_welcomed_v1') === '1') return;
+            if (localStorage.getItem('skh_welcomed_v1') === '1') return;
             var anyOpen = false;
             document.querySelectorAll('.overlay-menu').forEach(function (o) {
                 if (o !== wm) { var d = getComputedStyle(o).display; if (d !== 'none') anyOpen = true; }
@@ -188,7 +184,7 @@ import { skh } from './00-bootstrap.js';
                 nameEl.textContent = '';
             }
             wm.style.display = 'flex';
-            resolveWelcomeName(function (nm) { writeWelcomeName(nm || 'Mwanachama'); });
+            resolveWelcomeName(function (nm) { writeWelcomeName(nm || 'Mgeni'); });
         } catch (e) { console.warn('[63] welcome wiring:', e && e.message); }
     }
     setTimeout(function () { tryShowWelcomeOnBoot(0); }, 600);
