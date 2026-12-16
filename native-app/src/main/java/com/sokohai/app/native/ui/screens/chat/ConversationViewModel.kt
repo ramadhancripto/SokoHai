@@ -18,7 +18,8 @@ class ConversationViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
     private val conversationId: String = checkNotNull(savedStateHandle["conversationId"])
-    private val otherUserId: String = checkNotNull(savedStateHandle["otherUserId"])
+    // For group routes this carries the group id; only conversationId is authoritative for reads/writes.
+    private val otherUserId: String = savedStateHandle.get<String>("otherUserId").orEmpty()
     val otherUserName: String = savedStateHandle["otherUserName"] ?: ""
     private val otherUserPhoto: String? =
         savedStateHandle.get<String>("otherUserPhoto")?.takeIf { it.isNotBlank() }
@@ -58,6 +59,13 @@ class ConversationViewModel @Inject constructor(
 
     fun onMessageTextChange(text: String) {
         currentMessageText = text
+    }
+
+    fun toggleReaction(messageId: String, emoji: String) {
+        viewModelScope.launch {
+            val result = chatRepository.toggleReaction(conversationId, messageId, emoji)
+            _uiState.update { it.copy(error = result.exceptionOrNull()?.message) }
+        }
     }
 
     fun markMessagesRead() {

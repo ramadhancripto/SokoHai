@@ -64,6 +64,14 @@ function prefsOf(doc) {
     CATEGORIES.forEach(k => { if (typeof d[k] === 'boolean') p[k] = d[k]; });
     return { enabled: !(doc && doc.enabled === false), categories: p };
 }
+// Direct and group Android chat messages have dedicated message-create FCM handling.
+// Suppress the notification-centre copy on Android for every conversation to avoid duplicates.
+function shouldSkipAndroidChatPush(notification) {
+    return categoryOf(notification || {}) === 'chat' && !!String((notification && notification.conversationId) || '');
+}
+function senderUidOf(message) {
+    return String((message && (message.senderId || message.senderUid)) || '').trim();
+}
 const cut = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 /* Lock-screen safety: never leak single-use custody tokens (PK/TR/DL-*) in push previews. */
 const scrubPushText = (s) => String(s || '').replace(/\b(?:PK|TR|DL)-[A-Z0-9]{4,}\b/gi, '[TOKEN]');
@@ -131,7 +139,7 @@ async function deliver(notifId, n, sender) {
     const allToks = await db().collection('push_tokens').where('uid', '==', uid).limit(MAX_TOKENS).get();
     // De-dup: a 1:1 chat message already reaches Android devices through pushOnChatMessage,
     // so the notification-centre copy goes to web/other devices only (one push per device).
-    const skipAndroid = cat === 'chat' && !!n.conversationId;
+    const skipAndroid = shouldSkipAndroidChatPush(n);
     const toks = { docs: allToks.docs.filter(x => !(skipAndroid && x.data().platform === 'android')) };
     toks.empty = toks.docs.length === 0;
     if (toks.empty) return { sent: 0, reason: 'no_devices', category: cat };
@@ -175,12 +183,67 @@ async function deliver(notifId, n, sender) {
     return { sent, failed, pruned: dead.length, retried, category: cat };
 }
 
+async function sendNativeGroupChatPush(conversationId, senderUid, message) {
+    const groupId = conversationId.slice('conv_group_'.length);
+    if (!groupId) return;
+    const [conversationSnapshot, groupSnapshot, memberSnapshot] = await Promise.all([
+        db().doc('conversations/' + conversationId).get(),
+        db().doc('chatGroups/' + groupId).get(),
+        db().collection('chatGroups/' + groupId + '/members').where('status', '==', 'active').get()
+    ]);
+    if (!conversationSnapshot.exists || !groupSnapshot.exists || groupSnapshot.data().status !== 'ACTIVE') return;
+    const conversation = conversationSnapshot.data() || {};
+    if (conversation.type !== 'group' || String(conversation.groupId || '') !== groupId) return;
+    const participantSet = new Set(Array.isArray(conversation.participants) ? conversation.participants.map(String) : []);
+    const validMemberDocs = memberSnapshot.docs.filter(doc => String((doc.data() || {}).userId || doc.id) === doc.id);
+    if (!participantSet.has(senderUid) || !validMemberDocs.some(doc => doc.id === senderUid)) return;
+    const activeMembers = validMemberDocs
+        .filter(doc => participantSet.has(doc.id) && doc.id !== senderUid && String((doc.data() || {}).userId || doc.id) === doc.id)
+        .map(doc => doc.id);
+    if (!activeMembers.length) return;
+
+    const recipientData = await Promise.all(activeMembers.map(async uid => {
+        const [prefsSnapshot, tokenSnapshot] = await Promise.all([
+            db().doc('push_prefs/' + uid).get(),
+            db().collection('push_tokens').where('uid', '==', uid).limit(MAX_TOKENS).get()
+        ]);
+        const prefs = prefsOf(prefsSnapshot.data());
+        if (!prefs.enabled || !prefs.categories.chat || (conversation.muted && conversation.muted[uid])) return [];
+        return tokenSnapshot.docs.filter(doc => doc.data().platform === 'android').map(doc => ({ uid, ref: doc.ref, token: doc.data().token }));
+    }));
+    const recipients = recipientData.flat();
+    const unique = Array.from(new Map(recipients.map(item => [item.token, item])).values());
+    if (!unique.length) return;
+    const dead = [];
+    let sent = 0;
+    for (let offset = 0; offset < unique.length; offset += 500) {
+        const batch = unique.slice(offset, offset + 500);
+        const response = await admin.messaging().sendEachForMulticast({
+            tokens: batch.map(item => item.token),
+            data: { type: 'chat_message', category: 'chat', conversationId, otherUserId: senderUid },
+            android: { priority: 'high', ttl: 60_000, notification: {
+                channelId: 'sokohai_default', tag: 'skh-chat-' + conversationId,
+                title: 'SokoHai', body: 'Una ujumbe mpya kwenye kikundi. Fungua SokoHai kuusoma.', visibility: 'private'
+            } }
+        });
+        sent += response.successCount || 0;
+        response.responses.forEach((result, index) => {
+            const code = String(result.error && result.error.code || '');
+            if (!result.success && /registration-token-not-registered|invalid-registration-token/.test(code)) dead.push(batch[index].ref);
+        });
+    }
+    if (dead.length) await Promise.all(dead.map(ref => ref.delete()));
+    console.log('[native-group-chat-push]', JSON.stringify({ conversationId, recipients: activeMembers.length, tokens: unique.length, sent, pruned: dead.length }));
+}
+
 async function sendNativeChatPush(event) {
     const message = event.data && event.data.data();
     if (!message || process.env.SKH_PUSH_ENABLED !== '1') return;
-    const senderUid = String(message.senderId || '');
+    // Direct conversations historically use senderId; the hosted group schema uses senderUid.
+    const senderUid = senderUidOf(message);
     const conversationId = String(event.params.convId || '');
     if (!senderUid || !conversationId || !conversationId.startsWith('conv_')) return;
+    if (conversationId.startsWith('conv_group_')) return sendNativeGroupChatPush(conversationId, senderUid, message);
     const conversationSnapshot = await db().doc('conversations/' + conversationId).get();
     if (!conversationSnapshot.exists) return;
     const conversation = conversationSnapshot.data() || {};
@@ -339,4 +402,4 @@ exports.pushOnNotification = onDocumentCreated({ document: 'notifications/{id}',
     } catch (e) { console.warn('[push] imeshindikana', e && e.message); }
 });
 
-exports._testing = { sendCallStatePush, HIGH_PRIORITY_CATEGORIES, deliver, categoryOf, prefsOf, tokenId, scrubPushText, DEFAULT_PREFS };
+exports._testing = { sendCallStatePush, HIGH_PRIORITY_CATEGORIES, deliver, categoryOf, prefsOf, tokenId, scrubPushText, DEFAULT_PREFS, shouldSkipAndroidChatPush, senderUidOf };

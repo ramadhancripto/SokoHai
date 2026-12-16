@@ -174,16 +174,41 @@ if (typeof origOpen === 'function' && !origOpen.__skhPush) {
 window.skhPushOnLogout = disable;
 window.skhPush = { enable, disable, support, renderPanel, _vapid: vapid };
 
-/* push ikibonyezwa inafungua /?notif=<id>: fungua "Taarifa Zako" baada ya login kurudi */
+/* Notification routes: wait for Firebase auth and chat modules before opening the requested content. */
 (function () {
-    let id = null; try { id = new URLSearchParams(location.search).get('notif'); } catch (e) {}
-    if (!id) return;
+    let params;
+    try { params = new URLSearchParams(location.search); } catch (e) { return; }
+    const notificationId = params.get('notif');
+    const conversationId = params.get('conversationId');
+    const otherUserId = params.get('otherUserId');
+    if (!notificationId && !conversationId) return;
     let tries = 0;
-    const t = setInterval(() => {
+    const timer = setInterval(() => {
         tries++;
-        if (skh.currentUser && typeof window.openNotifications === 'function') {
-            clearInterval(t); try { history.replaceState(null, '', location.pathname); } catch (e) {}
-            window.openNotifications();
-        } else if (tries > 40) clearInterval(t);
+        if (!skh.currentUser) { if (tries > 80) clearInterval(timer); return; }
+        if (conversationId) {
+            if (conversationId.startsWith('conv_group_')) {
+                const gid = conversationId.slice('conv_group_'.length);
+                const openGroup = window.skhChatOpenGroupRow || window.skhOpenGroupSoga;
+                if (gid && typeof openGroup === 'function') {
+                    clearInterval(timer);
+                    try { openGroup(gid); } catch (e) { console.warn('[push] group deep link could not open', e); }
+                    try { const url = new URL(location.href); url.searchParams.delete('conversationId'); url.searchParams.delete('otherUserId'); history.replaceState(null, '', url.pathname + url.search + url.hash); } catch (e) {}
+                    return;
+                }
+            } else if (otherUserId && typeof window.openChatWithUser === 'function') {
+                clearInterval(timer);
+                try { window.openChatWithUser(otherUserId, ''); } catch (e) { console.warn('[push] direct chat deep link could not open', e); }
+                try { const url = new URL(location.href); url.searchParams.delete('conversationId'); url.searchParams.delete('otherUserId'); history.replaceState(null, '', url.pathname + url.search + url.hash); } catch (e) {}
+                return;
+            }
+        }
+        if (notificationId && typeof window.openNotifications === 'function') {
+            clearInterval(timer);
+            try { window.openNotifications(); } catch (e) {}
+            try { const url = new URL(location.href); url.searchParams.delete('notif'); history.replaceState(null, '', url.pathname + url.search + url.hash); } catch (e) {}
+            return;
+        }
+        if (tries > 80) clearInterval(timer);
     }, 500);
 })();

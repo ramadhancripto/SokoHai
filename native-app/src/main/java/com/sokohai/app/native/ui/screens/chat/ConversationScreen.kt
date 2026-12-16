@@ -76,7 +76,8 @@ fun ConversationScreen(
                     items(messages) { message ->
                         MessageBubble(
                             message = message,
-                            currentUserId = FirebaseUtil.getCurrentUserId() ?: ""
+                            currentUserId = FirebaseUtil.getCurrentUserId() ?: "",
+                            onReact = { emoji -> viewModel.toggleReaction(message.messageId, emoji) }
                         )
                     }
                 }
@@ -123,7 +124,7 @@ fun ConversationScreen(
 }
 
 @Composable
-fun MessageBubble(message: Message, currentUserId: String) {
+fun MessageBubble(message: Message, currentUserId: String, onReact: (String) -> Unit = {}) {
     val ownMessage = message.senderId == currentUserId
 
     Row(
@@ -138,11 +139,18 @@ fun MessageBubble(message: Message, currentUserId: String) {
             shape = MaterialTheme.shapes.medium,
             tonalElevation = 1.dp
         ) {
-            Text(
-                text = message.content,
-                modifier = Modifier.padding(12.dp),
-                fontSize = 14.sp
-            )
+            Column(modifier = Modifier.padding(8.dp)) {
+                Text(text = message.content, modifier = Modifier.padding(4.dp), fontSize = 14.sp)
+                val byEmoji = message.normalizedReactions()
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    listOf("👍", "❤️", "😂", "😮", "😢", "🙏").forEach { emoji ->
+                        val count = byEmoji[emoji]?.size ?: 0
+                        TextButton(onClick = { onReact(emoji) }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
+                            Text(if (count > 0) "$emoji $count" else emoji, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
         }
     }
 }

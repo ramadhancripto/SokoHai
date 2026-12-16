@@ -1,4 +1,4 @@
-﻿package com.sokohai.app.mobile.data.model
+package com.sokohai.app.mobile.data.model
 import com.sokohai.app.mobile.util.FirebaseUtil
 
 import com.google.firebase.firestore.Exclude
@@ -27,6 +27,10 @@ data class Message(
     var content: String = "",
     var type: Type = Type.TEXT,
     var metadata: Map<String, @Contextual Any> = emptyMap(),
+    // Web-compatible group reactions use emoji -> [uids]. Direct reactions use reactionByUser
+    // so Firestore rules can safely constrain each account to its own map entry.
+    var reactions: Map<String, List<String>> = emptyMap(),
+    var reactionByUser: Map<String, List<String>> = emptyMap(),
 
     // Status tracking
     var readBy: List<String> = emptyList(),
@@ -49,6 +53,17 @@ data class Message(
 
     var updatedAt: Long? = null
 ) {
+    @Exclude
+    fun normalizedReactions(): Map<String, List<String>> {
+        if (reactionByUser.isEmpty()) return reactions
+        val merged = linkedMapOf<String, MutableList<String>>()
+        reactions.forEach { (emoji, users) ->
+            users.filterNot { reactionByUser.containsKey(it) }.forEach { uid -> merged.getOrPut(emoji) { mutableListOf() }.add(uid) }
+        }
+        reactionByUser.forEach { (uid, emojis) -> emojis.forEach { emoji -> merged.getOrPut(emoji) { mutableListOf() }.add(uid) } }
+        return merged.mapValues { it.value.distinct() }
+    }
+
     @get:Exclude
     val isOwnMessage: Boolean
         get() = senderId == FirebaseUtil.getCurrentUserId()
@@ -72,6 +87,8 @@ data class Message(
             "content" to content,
             "type" to type.name,
             "metadata" to metadata,
+            "reactions" to reactions,
+            "reactionByUser" to reactionByUser,
             "readBy" to readBy,
             "deliveredAt" to deliveredAt,
             "readAt" to readAt,
@@ -102,14 +119,24 @@ data class Message(
             return Message(
                 messageId = messageId,
                 conversationId = map["conversationId"] as? String ?: "",
-                senderId = map["senderId"] as? String ?: "",
+                // Direct chat stores senderId/senderPhotoUrl; hosted group messages use
+                // senderUid/senderPhoto. Normalize both so alignment and ownership work cross-client.
+                senderId = map["senderId"] as? String ?: map["senderUid"] as? String ?: "",
                 senderName = map["senderName"] as? String ?: "",
-                senderPhotoUrl = map["senderPhotoUrl"] as? String,
+                senderPhotoUrl = map["senderPhotoUrl"] as? String ?: map["senderPhoto"] as? String,
                 content = map["content"] as? String ?: map["text"] as? String ?: "",
                 type = (map["type"] as? String)?.let { raw ->
                     Type.values().firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: Type.TEXT
                 } ?: Type.TEXT,
                 metadata = (map["metadata"] as? Map<String, Any>) ?: emptyMap(),
+                reactions = (map["reactions"] as? Map<*, *>)?.mapNotNull { (emoji, users) ->
+                    val key = emoji as? String ?: return@mapNotNull null
+                    key to ((users as? List<*>)?.mapNotNull { it as? String } ?: emptyList())
+                }?.toMap() ?: emptyMap(),
+                reactionByUser = (map["reactionByUser"] as? Map<*, *>)?.mapNotNull { (uid, emojis) ->
+                    val key = uid as? String ?: return@mapNotNull null
+                    key to ((emojis as? List<*>)?.mapNotNull { it as? String } ?: emptyList())
+                }?.toMap() ?: emptyMap(),
                 readBy = (map["readBy"] as? List<Any>)?.map { it.toString() } ?: emptyList(),
                 deliveredAt = parseTimestamp(map["deliveredAt"]),
                 readAt = parseTimestamp(map["readAt"]),
@@ -120,7 +147,7 @@ data class Message(
                 editedAt = parseTimestamp(map["editedAt"]),
                 isDeleted = map["isDeleted"] as? Boolean ?: false,
                 deletedAt = parseTimestamp(map["deletedAt"]),
-                createdAt = parseTimestamp(map["createdAt"]),
+                createdAt = parseTimestamp(map["createdAt"] ?: map["at"]),
                 updatedAt = parseTimestamp(map["updatedAt"])
             )
         }

@@ -3905,9 +3905,30 @@ import { skh } from './00-bootstrap.js';
         core._draftSaved = '';
     };
 
+    // [REACTIONS 2026-12] Normalize legacy emoji->[uids] and secure direct-chat uid->[emoji] maps.
+    // Direct Firestore rules can safely permit a user to update only their own top-level uid key.
+    function reactionsForMessage(msg) {
+        var legacy = msg && msg.reactions && typeof msg.reactions === 'object' ? msg.reactions : {};
+        var byUser = msg && msg.reactionByUser && typeof msg.reactionByUser === 'object' ? msg.reactionByUser : null;
+        if (!byUser) return legacy;
+        var out = {};
+        Object.keys(legacy).forEach(function (emoji) {
+            var users = Array.isArray(legacy[emoji]) ? legacy[emoji] : [];
+            out[emoji] = users.filter(function (who) { return !Object.prototype.hasOwnProperty.call(byUser, who); });
+            if (!out[emoji].length) delete out[emoji];
+        });
+        Object.keys(byUser).forEach(function (who) {
+            (Array.isArray(byUser[who]) ? byUser[who] : []).forEach(function (emoji) {
+                if (!out[emoji]) out[emoji] = [];
+                if (out[emoji].indexOf(who) < 0) out[emoji].push(who);
+            });
+        });
+        return out;
+    }
+
     // [REACTIONS 2026-09] Kipande cha reactions kwenye bubble (spec §4).
     function renderReactions(msg, me) {
-        var r = msg.reactions || {};
+        var r = reactionsForMessage(msg);
         var emojis = Object.keys(r);
         if (!emojis.length) return '';
         var html = '';
@@ -3927,15 +3948,20 @@ import { skh } from './00-bootstrap.js';
         var me = myUid();
         var convId = (skh.chatCore || {}).convId;
         if (!convId) return;
-        var reactions = Object.assign({}, m.reactions || {});
-        var list = (reactions[emoji] || []).slice();
-        var i = list.indexOf(me);
-        if (i === -1) list.push(me); else list.splice(i, 1);
-        if (list.length) reactions[emoji] = list; else delete reactions[emoji];
+        var byUser = Object.assign({}, m.reactionByUser || {});
+        var mine = Array.isArray(byUser[me]) ? byUser[me].slice() : [];
+        if (!Object.prototype.hasOwnProperty.call(byUser, me)) {
+            Object.keys(m.reactions || {}).forEach(function (oldEmoji) {
+                if (Array.isArray(m.reactions[oldEmoji]) && m.reactions[oldEmoji].indexOf(me) !== -1) mine.push(oldEmoji);
+            });
+        }
+        var i = mine.indexOf(emoji);
+        if (i === -1) mine.push(emoji); else mine.splice(i, 1);
+        byUser[me] = mine; // keep an empty tombstone so the old legacy value is not resurrected in the UI.
         try {
-            await skh.updateDoc(skh.doc(skh.db, 'conversations/' + convId + '/messages', msgId), { reactions: reactions });
+            await skh.updateDoc(skh.doc(skh.db, 'conversations/' + convId + '/messages', msgId), { reactionByUser: byUser });
             var core = skh.chatCore;
-            if (core) { (core.msgs || []).forEach(function (x) { if (x.id === msgId) x.reactions = reactions; }); }
+            if (core) { (core.msgs || []).forEach(function (x) { if (x.id === msgId) x.reactionByUser = byUser; }); }
             if (typeof window.skhChatRenderStream === 'function') window.skhChatRenderStream();
         } catch (e) { alert('Imeshindwa: ' + (e && e.message)); }
         window.skhChatReactClose();

@@ -1276,6 +1276,19 @@ service cloud.firestore {
           && clientMessageOk(msgId, request.resource.data)
           && !isBlockedPair(convParticipants(convId)[0], convParticipants(convId)[1]))
       );
+      function directReactionUpdateOk() {
+        let current = request.resource.data.get('reactionByUser', {});
+        let previous = resource.data.get('reactionByUser', {});
+        let mine = current.get(request.auth.uid, []);
+        return current is map
+          && previous is map
+          && current.keys().hasOnly(resource.data.get('participants', []))
+          && current.diff(previous).affectedKeys().hasOnly([request.auth.uid])
+          && mine is list
+          && mine.size() <= 6
+          && mine.toSet().size() == mine.size()
+          && mine.hasOnly(['👍','❤️','😂','😮','😢','🙏']);
+      }
       allow update: if signedIn() && (
         (isGroupConvId(convId) && isGroupMember(gidFromConv(convId)))
         || (!isGroupConvId(convId) && convParticipants(convId).hasAny([request.auth.uid]))
@@ -1284,9 +1297,10 @@ service cloud.firestore {
           && changed().hasOnly(['text', 'editedAt', 'deletedAt', 'readBy']))
         || (changed().hasOnly(['readBy'])
           && request.resource.data.readBy.toSet().difference(resource.data.get('readBy', []).toSet()).hasOnly([request.auth.uid]))
-        || (changed().hasOnly(['reactions'])
-          && (isGroupConvId(convId)
-              || request.resource.data.get('reactions', {}).diff(resource.data.get('reactions', {})).affectedKeys().hasOnly([request.auth.uid])))
+        || (changed().hasOnly(['reactions']) && isGroupConvId(convId))
+        || (!isGroupConvId(convId)
+            && changed().hasOnly(['reactionByUser'])
+            && directReactionUpdateOk())
       );
       allow delete: if signedIn()
         && resource.data.senderId == request.auth.uid

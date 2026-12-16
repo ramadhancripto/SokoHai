@@ -32,6 +32,10 @@ class SokoHaiApplication : Application() {
     override fun onCreate() {
         super.onCreate()
 
+        // Debug-only WebView inspection is needed to diagnose the hosted hybrid page on real devices.
+        // Never enable remote WebView debugging in release APKs.
+        if (BuildConfig.DEBUG) android.webkit.WebView.setWebContentsDebuggingEnabled(true)
+
         // Initialize Firebase
         initializeFirebase()
 

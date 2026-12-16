@@ -492,6 +492,30 @@ async function main() {
   }
 
   /* ============================================================
+   * G11. DIRECT REACTIONS — per-user map, no cross-account mutation
+   * ========================================================== */
+  console.log('\n[G11] Direct reactions — map salama ya kila mtumiaji');
+  {
+    await wipe();
+    await seedConv('conv_g11', convDoc(uA, uB));
+    check('G11', 'A creates reaction test message', (await restCreate(A.token, 'conversations/conv_g11/messages', 'reaction1', {
+      senderId: uA, text: 'reaction test', createdAt: ISO(), type: 'text'
+    })) === 200);
+    check('G11', 'legacy emoji->[uids] direct reaction is rejected (prevents the schema/rule mismatch)',
+      (await restPatch(A.token, 'conversations/conv_g11/messages/reaction1', { reactions: { '👍': [uA] } })) === 403);
+    check('G11', 'A writes only A reactionByUser entry',
+      (await restPatch(A.token, 'conversations/conv_g11/messages/reaction1', { reactionByUser: { [uA]: ['👍'] } })) === 200);
+    check('G11', 'B adds B reaction while preserving A (cross-account sync shape)',
+      (await restPatch(B.token, 'conversations/conv_g11/messages/reaction1', { reactionByUser: { [uA]: ['👍'], [uB]: ['❤️'] } })) === 200);
+    check('G11', 'A cannot alter B reaction entry',
+      (await restPatch(A.token, 'conversations/conv_g11/messages/reaction1', { reactionByUser: { [uA]: ['😂'], [uB]: ['😢'] } })) === 403);
+    check('G11', 'A cannot write an unsupported reaction emoji',
+      (await restPatch(A.token, 'conversations/conv_g11/messages/reaction1', { reactionByUser: { [uA]: ['🔥'], [uB]: ['❤️'] } })) === 403);
+    check('G11', 'B can clear only B reactions while retaining empty tombstone',
+      (await restPatch(B.token, 'conversations/conv_g11/messages/reaction1', { reactionByUser: { [uA]: ['👍'], [uB]: [] } })) === 200);
+  }
+
+  /* ============================================================
    * MUHTASARI
    * ========================================================== */
   console.log('\n==========================================================');

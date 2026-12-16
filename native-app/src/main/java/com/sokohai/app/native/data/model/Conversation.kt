@@ -1,4 +1,4 @@
-﻿package com.sokohai.app.mobile.data.model
+package com.sokohai.app.mobile.data.model
 
 import com.google.firebase.firestore.Exclude
 import com.google.firebase.firestore.ServerTimestamp
@@ -35,8 +35,12 @@ data class Conversation(
     // Related entities (product, order, etc.)
     var related: RelatedEntity? = null,
 
-    // Status
+    // Status and Web schema identity (direct + chatGroups-backed group conversation)
     var status: ConversationStatus = ConversationStatus.ACTIVE,
+    var type: String = "direct",
+    var groupId: String? = null,
+    var name: String? = null,
+    var avatar: String? = null,
 
     // Timestamps
     var createdAt: Long? = null,
@@ -67,7 +71,11 @@ data class Conversation(
             "lastReadAt" to lastReadAt,
             "typing" to typing,
             "related" to related?.toMap(),
-            "status" to status.name,
+            "status" to status.name.lowercase(),
+            "type" to type,
+            "groupId" to groupId,
+            "name" to name,
+            "avatar" to avatar,
             "createdAt" to createdAt,
             "updatedAt" to updatedAt
         ) as Map<String, Any>
@@ -108,7 +116,16 @@ data class Conversation(
                 lastReadAt = (map["lastReadAt"] as? Map<String, Any>)?.mapValues { (_, v) -> parseMillis(v) } ?: emptyMap(),
                 typing = (map["typing"] as? Map<String, Any>)?.mapValues { (_, v) -> (v as? Boolean) ?: false } ?: emptyMap(),
                 related = (map["related"] as? Map<String, Any>)?.let { RelatedEntity.fromMap(it) },
-                status = ConversationStatus.valueOf(map["status"] as? String ?: "ACTIVE"),
+                // Firestore Web clients persist lowercase states ("active", "archived"); older
+                // native enum parsing used valueOf() case-sensitively and crashed the entire
+                // snapshot map on the first ordinary Web-created conversation.
+                status = (map["status"] as? String)?.let { raw ->
+                    ConversationStatus.values().firstOrNull { it.name.equals(raw, ignoreCase = true) }
+                } ?: ConversationStatus.ACTIVE,
+                type = (map["type"] as? String)?.lowercase() ?: if (conversationId.startsWith("conv_group_")) "group" else "direct",
+                groupId = map["groupId"] as? String ?: conversationId.takeIf { it.startsWith("conv_group_") }?.removePrefix("conv_group_"),
+                name = (map["name"] as? String)?.takeIf { it.isNotBlank() },
+                avatar = map["avatar"] as? String,
                 createdAt = parseMillis(map["createdAt"]),
                 updatedAt = parseMillis(map["updatedAt"])
             )

@@ -196,7 +196,9 @@ class ChatRepository @Inject constructor(
         messageQueryListener?.remove()
         messageQueryListener = firestore.collection("conversations").document(conversationId)
             .collection("messages")
-            .orderBy("createdAt", Query.Direction.ASCENDING)
+            // Web group messages use `at`; direct messages use `createdAt`. Ordering a query on
+            // a missing field silently omits those documents from Android's group history.
+            .orderBy(if (conversationId.startsWith("conv_group_")) "at" else "createdAt", Query.Direction.ASCENDING)
             .addSnapshotListener { snapshots, error ->
                 if (error != null) {
                     Log.e("ChatRepository", "Messages listener error", error)
@@ -237,8 +239,18 @@ class ChatRepository @Inject constructor(
             if (!conversationSnapshot.exists()) return Result.failure(IllegalStateException("Mazungumzo hayapo."))
             val participants = (conversationSnapshot.get("participants") as? List<*>)
                 ?.filterIsInstance<String>()?.toSet().orEmpty()
-            if (currentUserId !in participants || participants.size != 2) {
+            val groupId = conversationSnapshot.getString("groupId")
+            val isGroup = conversationSnapshot.getString("type") == "group" &&
+                !groupId.isNullOrBlank() && conversationId == "conv_group_$groupId"
+            if (currentUserId !in participants || (!isGroup && participants.size != 2) || (isGroup && participants.size < 1)) {
                 return Result.failure(SecurityException("Huna ruhusa ya kutuma ujumbe kwenye mazungumzo haya."))
+            }
+            if (isGroup) {
+                val membership = firestore.collection("chatGroups").document(groupId!!)
+                    .collection("members").document(currentUserId).get().await()
+                if (!membership.exists() || membership.getString("status") != "active") {
+                    return Result.failure(SecurityException("Uanachama wa kikundi hiki haupo active."))
+                }
             }
             val now = java.time.Instant.now().toString()
             val messageRef = conversationRef.collection("messages").document()
@@ -260,43 +272,106 @@ class ChatRepository @Inject constructor(
                 "type" to type.name.lowercase(),
                 "readBy" to listOf(currentUserId)
             )
+            if (isGroup) {
+                // Group Web clients consume senderUid + at; keep both schemas aligned for cross-client history.
+                messageFields["senderUid"] = currentUserId
+                messageFields["at"] = now
+                messageFields["mentions"] = emptyList<String>()
+            }
             if (senderName.isNotBlank()) messageFields["senderName"] = senderName
             senderPhotoUrl?.let { messageFields["senderPhoto"] = it }
             metadata.takeIf { it.isNotEmpty() }?.let { messageFields["metadata"] = it }
 
-            val otherUserId = participants.first { it != currentUserId }
+            val recipients = participants.filter { it != currentUserId }
             val batch = firestore.batch()
             batch.set(messageRef, messageFields)
-            batch.update(conversationRef, mapOf(
+            val conversationPatch = linkedMapOf<String, Any>(
                 "lastMessage" to mapOf("text" to content.trim().take(120), "senderId" to currentUserId, "at" to now, "type" to type.name.lowercase()),
                 "lastMessageAt" to now,
-                "updatedAt" to now,
-                "unread.$otherUserId" to com.google.firebase.firestore.FieldValue.increment(1),
-                "deletedForUser.$currentUserId" to false,
-                "deletedForUser.$otherUserId" to false
-            ))
+                "updatedAt" to now
+            )
+            if (isGroup) {
+                recipients.forEach { recipient ->
+                    conversationPatch["unread.$recipient"] = com.google.firebase.firestore.FieldValue.increment(1)
+                }
+            } else {
+                val otherUserId = recipients.single()
+                conversationPatch["unread.$otherUserId"] = com.google.firebase.firestore.FieldValue.increment(1)
+                conversationPatch["deletedForUser.$currentUserId"] = false
+                conversationPatch["deletedForUser.$otherUserId"] = false
+            }
+            batch.update(conversationRef, conversationPatch)
             batch.commit().await()
             // Same in-app notification-centre entry the website writes (34-chat-core.js notify()).
             // Best-effort: the message is already delivered; a failure here must not fail the send.
-            val muted = (conversationSnapshot.get("muted") as? Map<*, *>)?.get(otherUserId) == true
-            if (!muted) {
-                firestore.collection("notifications").add(mapOf(
-                    "userId" to otherUserId,
-                    "title" to "Ujumbe Mpya",
-                    "body" to content.trim().take(120),
-                    "createdAt" to now,
-                    "read" to false,
-                    "type" to "chat",
-                    "conversationId" to conversationId,
-                    "fromUid" to currentUserId
-                )).addOnFailureListener { error ->
-                    Log.w("ChatRepository", "Notification-centre entry not written", error)
+            val mutedMap = conversationSnapshot.get("muted") as? Map<*, *> ?: emptyMap<Any, Any>()
+            recipients.forEach { recipient ->
+                if (mutedMap[recipient] != true) {
+                    firestore.collection("notifications").add(mapOf(
+                        "userId" to recipient,
+                        "title" to "Ujumbe Mpya",
+                        "body" to content.trim().take(120),
+                        "createdAt" to now,
+                        "read" to false,
+                        "type" to "chat",
+                        "conversationId" to conversationId,
+                        "fromUid" to currentUserId
+                    )).addOnFailureListener { error ->
+                        Log.w("ChatRepository", "Notification-centre entry not written", error)
+                    }
                 }
             }
             Result.success(message)
         } catch (e: Exception) {
             Log.e("ChatRepository", "Failed to send message", e)
             Result.failure(e)
+        }
+    }
+
+    /**
+     * Toggle one of the product's supported reactions. Direct-message writes use a per-user map
+     * whose security-rule diff can be restricted to the caller's uid; group messages retain the
+     * existing emoji -> [uids] schema consumed by the hosted group chat.
+     */
+    suspend fun toggleReaction(conversationId: String, messageId: String, emoji: String): Result<Unit> {
+        val uid = FirebaseUtil.getCurrentUserId() ?: return Result.failure(IllegalStateException("Ingia ili kuitikia ujumbe."))
+        val supported = setOf("👍", "❤️", "😂", "😮", "😢", "🙏")
+        if (conversationId.isBlank() || messageId.isBlank() || emoji !in supported) {
+            return Result.failure(IllegalArgumentException("Emoji ya mwitikio haikubaliki."))
+        }
+        return runCatching {
+            val ref = firestore.collection("conversations").document(conversationId).collection("messages").document(messageId)
+            val isGroup = conversationId.startsWith("conv_group_")
+            firestore.runTransaction { tx ->
+                val snap = tx.get(ref)
+                check(snap.exists()) { "Ujumbe haupatikani." }
+                if (isGroup) {
+                    val reactions = (snap.get("reactions") as? Map<*, *>)?.entries?.mapNotNull { (key, value) ->
+                        val reactionEmoji = key as? String ?: return@mapNotNull null
+                        reactionEmoji to ((value as? List<*>)?.mapNotNull { it as? String }?.toMutableList() ?: mutableListOf())
+                    }?.toMap()?.toMutableMap() ?: mutableMapOf()
+                    val users = reactions[emoji] ?: mutableListOf()
+                    if (uid in users) users.removeAll { it == uid } else users.add(uid)
+                    if (users.isEmpty()) reactions.remove(emoji) else reactions[emoji] = users
+                    tx.update(ref, "reactions", reactions)
+                } else {
+                    val byUser = (snap.get("reactionByUser") as? Map<*, *>)?.entries?.mapNotNull { (key, value) ->
+                        val userId = key as? String ?: return@mapNotNull null
+                        userId to ((value as? List<*>)?.mapNotNull { it as? String }?.toMutableList() ?: mutableListOf())
+                    }?.toMap()?.toMutableMap() ?: mutableMapOf()
+                    val emojis = byUser[uid] ?: run {
+                        val legacy = (snap.get("reactions") as? Map<*, *>) ?: emptyMap<Any, Any>()
+                        legacy.entries.mapNotNull { (key, value) ->
+                            val oldEmoji = key as? String ?: return@mapNotNull null
+                            if ((value as? List<*>)?.contains(uid) == true) oldEmoji else null
+                        }.toMutableList()
+                    }
+                    if (emoji in emojis) emojis.removeAll { it == emoji } else emojis.add(emoji)
+                    byUser[uid] = emojis // retain empty uid entry to prevent a legacy reaction reappearing.
+                    tx.update(ref, "reactionByUser", byUser)
+                }
+                Unit
+            }.await()
         }
     }
 

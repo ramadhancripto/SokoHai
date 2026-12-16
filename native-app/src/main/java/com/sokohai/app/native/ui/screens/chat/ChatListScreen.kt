@@ -89,7 +89,8 @@ fun ChatListScreen(
             val currentUserId = FirebaseUtil.getCurrentUserId().orEmpty()
             val visibleConversations = conversations.filter { conversation ->
                 val otherUid = conversation.participants.firstOrNull { it != currentUserId }.orEmpty()
-                val name = conversation.participantMeta[otherUid]?.name.orEmpty()
+                val name = if (conversation.type == "group") conversation.name.orEmpty()
+                    else conversation.participantMeta[otherUid]?.name.orEmpty()
                 searchText.isBlank() || name.contains(searchText.trim(), ignoreCase = true) ||
                     conversation.lastMessage.orEmpty().contains(searchText.trim(), ignoreCase = true)
             }
@@ -99,7 +100,10 @@ fun ChatListScreen(
             ) {
                 items(visibleConversations) { conversation ->
                     val otherUserId = conversation.participants.firstOrNull { it != currentUserId }.orEmpty()
-                    val name = conversation.participantMeta[otherUserId]?.name?.takeIf { it.isNotBlank() } ?: "Mwanachama SokoHai"
+                    val isGroup = conversation.type == "group"
+                    val name = if (isGroup) conversation.name?.takeIf { it.isNotBlank() } ?: "Kikundi SokoHai"
+                        else conversation.participantMeta[otherUserId]?.name?.takeIf { it.isNotBlank() } ?: "Mwanachama SokoHai"
+                    val targetId = if (isGroup) conversation.groupId.orEmpty() else otherUserId
                     ChatConversationCard(
                         conversation = conversation,
                         currentUserId = currentUserId,
@@ -107,7 +111,7 @@ fun ChatListScreen(
                         onClick = {
                             onConversationClick(
                                 conversation.conversationId,
-                                otherUserId,
+                                targetId,
                                 name,
                                 conversation.participantMeta[otherUserId]?.photoUrl
                             )
