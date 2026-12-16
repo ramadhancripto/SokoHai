@@ -173,10 +173,10 @@ html body #welcomeModal .welcome-cards {
 html body #welcomeModal .welcome-card {
     position: relative;
     display: grid;
-    grid-template-columns: 42% minmax(0, 1fr);
+    grid-template-columns: 48% minmax(0, 1fr);
     align-items: stretch;
     min-width: 0;
-    min-height: 84px;
+    min-height: 96px;
     overflow: hidden;
     border: 0;
     border-radius: 18px;
@@ -188,33 +188,33 @@ html body #welcomeModal .welcome-card-photo {
     position: relative;
     z-index: 0;
     height: auto;
-    min-height: 84px;
-    background-position: center left;
+    min-height: 96px;
+    background-position: center;
     background-size: cover;
 }
 html body #welcomeModal .welcome-card-photo::after {
     content: "";
     position: absolute;
-    right: -20px; top: -30%;
-    width: 40px; height: 160%;
+    right: -14px; top: -22%;
+    width: 28px; height: 144%;
     background: #fff;
     border-radius: 50%;
     pointer-events: none;
 }
-html body #welcomeModal .welcome-photo-search { background-image: url('../assets/img/home/welcome-search.webp'); }
-html body #welcomeModal .welcome-photo-buy { background-image: url('../assets/img/home/welcome-buy.webp'); }
-html body #welcomeModal .welcome-photo-delivery { background-image: url('../assets/img/home/welcome-delivery.webp'); }
-html body #welcomeModal .welcome-photo-sell { background-image: url('../assets/img/home/welcome-sell.webp'); }
-html body #welcomeModal .welcome-photo-service { background-image: url('../assets/img/home/welcome-service.webp'); }
-html body #welcomeModal .welcome-photo-manage { background-image: url('../assets/img/home/welcome-manage.webp'); }
+html body #welcomeModal .welcome-photo-search { background-image: url('../assets/img/home/welcome-search.webp'); background-position: 50% 50%; }
+html body #welcomeModal .welcome-photo-buy { background-image: url('../assets/img/home/welcome-buy.webp'); background-position: 42% 50%; }
+html body #welcomeModal .welcome-photo-delivery { background-image: url('../assets/img/home/welcome-delivery.webp'); background-position: 40% 50%; }
+html body #welcomeModal .welcome-photo-sell { background-image: url('../assets/img/home/welcome-sell.webp'); background-position: 50% 28%; }
+html body #welcomeModal .welcome-photo-service { background-image: url('../assets/img/home/welcome-service.webp'); background-position: 40% 30%; }
+html body #welcomeModal .welcome-photo-manage { background-image: url('../assets/img/home/welcome-manage.webp'); background-position: 48% 60%; }
 html body #welcomeModal .welcome-card-caption {
     position: relative;
     z-index: 1;
     display: flex;
     align-items: center;
     gap: 6px;
-    min-height: 84px;
-    padding: 8px 22px 8px 18px;
+    min-height: 96px;
+    padding: 8px 22px 8px 16px;
     box-sizing: border-box;
     background: #fff;
 }
@@ -335,7 +335,7 @@ html body #welcomeModal .welcome-cta:focus-visible,
 html body #welcomeModal .welcome-close:focus-visible { outline: 3px solid #1268a8; outline-offset: 2px; }
 
 @media (max-width: 430px) {
-    html body #welcomeModal .welcome-card { grid-template-columns: 34% minmax(0, 1fr); }
+    html body #welcomeModal .welcome-card { grid-template-columns: 44% minmax(0, 1fr); }
 }
 @media (max-width: 360px) {
     html body #welcomeModal .welcome-banner { min-height: 140px; padding: 32px 44px 30px; }
