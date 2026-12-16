@@ -119,7 +119,7 @@ async function assertComposerAlignment(page, label) {
   const twoRow = r.buttons.length && r.buttons.every(b => b.top >= r.field.bottom - 1);
   if (twoRow) {
     const vw = await page.evaluate(() => innerWidth);
-    assert(vw <= 400, label + ' two-row composer only on narrow phones (' + vw + 'px) ' + JSON.stringify(r));
+    assert(vw <= 480, label + ' two-row composer only on phones (' + vw + 'px) ' + JSON.stringify(r));
     assert.equal(r.buttons.length, 4, label + ' all four secondary controls are visible');
     assert(Math.abs(r.send.bottom - r.field.bottom) <= 1 && r.send.left >= r.field.right, label + ' send sits beside the input on row 1 ' + JSON.stringify(r));
     assert(r.field.width >= 0.7 * (r.send.right - r.field.left), label + ' the input gets most of row 1 ' + JSON.stringify(r));

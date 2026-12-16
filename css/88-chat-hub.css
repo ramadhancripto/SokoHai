@@ -1,8 +1,10 @@
-/* ==== css/88-chat-hub.css ====  [CHAT HUB + MOBILE COMPOSER + COMPACT CONTEXT 2026-12-12]
- * Loaded LAST in <head> so it wins over the older chat layers without !important where possible.
+/* ==== css/88-chat-hub.css ====  [CHAT HUB + MOBILE COMPOSER + COMPACT CONTEXT 2026-12-16]
+ * Later stylesheets (css/89, css/90) and async media=print→all layers (css/44, css/48) can still
+ * override non-!important rules here, so the inbox scrollport and mobile composer use targeted
+ * !important to beat the known cascade conflicts without redesigning Chat.
  * 1. Inbox hub: header (Back · title · Watu/Simu/Zaidi), panes, FAB, bottom nav (Chat · Simu · Historia).
  * 2. Conversation: compact header on narrow phones, overflow guards.
- * 3. Composer: input gets the width; 48px min height; grows to 4 lines; two rows at <= 400px.
+ * 3. Composer: input gets the width; 48px min height; grows to 4 lines; two rows at <= 480px.
  * 4. Compact product/order summary above the composer (js/app/142-chat-context-summary.js).
  */
 :root { --skh-chat-green: #12946f; --skh-chat-green-dark: #0e7a5b; --skh-chat-green-soft: #e8f6f1; --skh-chat-line: #e3ece8; }
@@ -13,12 +15,52 @@
 html body #chatListModal { align-items: stretch !important; justify-content: stretch !important; padding: 0 !important; }
 html body #chatListModal .ch-inbox-shell,
 html body #chatListModal .ch-hub {
-    position: relative; display: flex; flex: 1 1 auto; flex-direction: column;
-    width: 100%; height: 100vh; height: 100dvh; max-height: none; min-height: 0;
-    overflow: hidden; background: #fff; border-radius: 0 !important;
+    position: relative; display: flex !important; flex: 1 1 auto; flex-direction: column !important;
+    width: 100%; height: 100% !important; max-height: none !important; min-height: 0 !important;
+    overflow: hidden !important; background: #fff; border-radius: 0 !important;
 }
-html body #chatListModal .ch-hub-pane { flex: 1 1 0; min-height: 0; overflow: hidden; }
-html body #chatListModal .ch-hub-pane .ch-inbox-scroll { flex: 1 1 0; min-height: 0; padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+
+/* Pane = remaining height under the header / above the bottom nav. overflow:hidden
+   here is the CLIP, not the scroller. Android WebView will not pan a child that
+   sized to its content (flex-basis:auto) and was then clipped by this parent. */
+html body #chatListModal .ch-hub-pane {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    overflow: hidden;
+    display: flex !important;
+    flex-direction: column !important;
+}
+html body #chatListModal .ch-hub-pane[hidden] { display: none !important; }
+
+/* Scrollport: flex-basis 0% + height:0 makes the used height "whatever is left in
+   the pane", so overflow-y:auto actually scrolls. Repeat on #inboxList: css/44 and
+   css/46 set `#inboxList { flex: 1 1 auto !important }`, which is why Chat was
+   stuck while Calls / History (different ids, same .ch-inbox-scroll class) scrolled. */
+html body #chatListModal .ch-hub-pane .ch-inbox-scroll {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    height: 0 !important;
+    overflow-x: hidden;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+}
+html body #chatListModal .ch-hub-pane #inboxList {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    height: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+}
+html body #chatListModal .ch-hub[data-hub-tab="chat"] #inboxList {
+    /* Clear the Chat-tab FAB so the last conversation is reachable. Calls/History hide the FAB. */
+    padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)) !important;
+}
 html body #chatListModal .ch-hub-nav { position: relative; z-index: 2; flex: 0 0 auto; padding-bottom: max(6px, env(safe-area-inset-bottom, 0px)); }
 html body #chatListModal .ch-hub-head {
     display: flex; align-items: center; gap: 8px; flex-shrink: 0;
@@ -50,10 +92,8 @@ html body #chatListModal .ch-hub-menu button {
 }
 html body #chatListModal .ch-hub-menu button:hover { background: var(--skh-chat-green-soft); }
 
-html body #chatListModal .ch-hub-pane { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-html body #chatListModal .ch-hub-pane[hidden] { display: none; }
-html body #chatListModal .ch-hub-pane .ch-inbox-search { margin: 10px 14px 4px; }
-html body #chatListModal .ch-hub-pane .ch-inbox-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+html body #chatListModal .ch-hub-pane .ch-inbox-search { flex: 0 0 auto; margin: 10px 14px 4px; }
+html body #chatListModal .ch-hub-pane .ch-inbox-chips { flex: 0 0 auto; }
 
 /* Category chips: one horizontal scroll row, active = SokoHai green */
 html body #chatListModal .ch-inbox-chips {
@@ -162,29 +202,57 @@ html body #chatModal #chatMessages img, html body #chatModal #chatMessages video
 }
 
 /* ---------------------------------------------------------------- 3. COMPOSER */
-html body #chatModal #chatInput {
-    font-size: 16px;            /* no zoom-on-focus; readable */
-    line-height: 1.35;
+/* css/48-chat-shell.css is loaded via media=print→all, so it can apply AFTER this
+   file and shrink the bar (--ch-send: 40px / font 14px !important at ≤640px). Beat
+   that with higher specificity + !important. Desktop (≥641px) keeps 48's 44px row. */
+html body #chatModal #chatComposer {
+    align-items: stretch !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+}
+html body #chatModal .ch-comp-row {
+    width: 100%;
+    min-width: 0;
+}
+html body #chatModal .ch-comp-field {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+}
+html body #chatModal .ch-comp-field #chatInput {
+    line-height: 1.35 !important;
     /* Grows to 4 lines, then scrolls inside — but never more than 25% of the VISIBLE height (Android keyboard
        open: 104-chat-shell.js publishes the visual viewport as --ch-vh) so the messages always stay readable. */
     max-height: min(calc(4 * 1.35em + 2 * var(--ch-input-pad-y, 10px)), calc(var(--ch-vh, 100dvh) * 0.25));
     overflow-y: auto;
 }
-html body #chatModal .ch-comp-field { min-width: 0; }
-@media (max-width: 480px) {
-    html body #chatModal #chatComposer { --ch-send: 48px; padding-left: 8px; padding-right: 8px; }
+@media (max-width: 640px) {
+    html body #chatModal #chatComposer { --ch-send: 48px !important; padding-left: 8px !important; padding-right: 8px !important; }
     html body #chatModal .ch-comp-row { gap: 6px; }
+    html body #chatModal .ch-comp-field #chatInput {
+        font-size: 16px !important;            /* no zoom-on-focus; readable */
+        --ch-input-pad-x: 14px;
+    }
 }
-/* Narrow phones: row 1 = input + send, row 2 = attach · emoji · mic · business (nothing hidden) */
-@media (max-width: 400px) {
-    html body #chatModal .ch-comp-row { flex-wrap: wrap; row-gap: 6px; align-items: flex-end; }
-    html body #chatModal .ch-comp-row > .ch-comp-field { order: 1; flex: 1 1 calc(100% - var(--ch-send, 48px) - 8px); }
+/* Phones: row 1 = input + send (input takes the width), row 2 = attach · emoji · mic · business */
+@media (max-width: 480px) {
+    html body #chatModal .ch-comp-row { flex-wrap: wrap !important; row-gap: 6px !important; align-items: flex-end !important; }
+    html body #chatModal .ch-comp-row > .ch-comp-field { order: 1; flex: 1 1 calc(100% - var(--ch-send, 48px) - 8px) !important; min-width: 0 !important; }
     html body #chatModal .ch-comp-row > #chatSendBtn { order: 2; }
     html body #chatModal .ch-comp-row > #chatPlusBtn,
     html body #chatModal .ch-comp-row > #chatEmojiBtn,
     html body #chatModal .ch-comp-row > #voiceBtn,
     html body #chatModal .ch-comp-row > #chatTradeBtn {
-        order: 3; flex: 1 1 0; width: auto; max-width: none; height: 40px; min-height: 40px; margin-bottom: 0; border-radius: 12px;
+        order: 3; flex: 1 1 0 !important; width: auto !important; max-width: none !important;
+        height: 40px !important; min-height: 40px !important; margin-bottom: 0 !important; border-radius: 12px !important;
+    }
+    /* Popovers live inside .ch-comp-row; wrapping must not turn them into a third flex row. */
+    html body #chatModal .ch-comp-row > .ch-pop {
+        position: absolute !important;
+        flex: 0 0 auto !important;
+        width: auto !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: min(var(--ch-pop-room, 55vh), calc(var(--ch-vh, 100dvh) * 0.7)) !important;
     }
 }
 
