@@ -161,17 +161,27 @@ import { skh } from './00-bootstrap.js';
         }
     };
 
-    /* Trigger ya welcomeModal: onyesha kwa wageni au kwenye kiungo mara ya kwanza */
-    setTimeout(function () {
+    /* Trigger ya welcomeModal: onyesha kwa wageni au kwenye kiungo mara ya kwanza.
+       Preview hosts (E2B / Arena) zinaonyesha kila kuingia ili kagua muonekano;
+       sokohai.com bado inakumbuka ENDELEA NDANI. If another overlay is already
+       open, retry instead of skipping the welcome forever. */
+    function isPreviewInspectHost() {
+        var h = String(location.hostname || '').toLowerCase();
+        return h.endsWith('.e2b.app') || h.endsWith('.arena.site');
+    }
+    function tryShowWelcomeOnBoot(attempt) {
         try {
             var wm = byId('welcomeModal');
             if (!wm) return;
-            if (localStorage.getItem('skh_welcomed_v1') === '1') return;
+            if (!isPreviewInspectHost() && localStorage.getItem('skh_welcomed_v1') === '1') return;
             var anyOpen = false;
             document.querySelectorAll('.overlay-menu').forEach(function (o) {
                 if (o !== wm) { var d = getComputedStyle(o).display; if (d !== 'none') anyOpen = true; }
             });
-            if (anyOpen) return;
+            if (anyOpen) {
+                if (attempt < 10) setTimeout(function () { tryShowWelcomeOnBoot(attempt + 1); }, 400);
+                return;
+            }
             var nameEl = byId('welcomeName');
             if (nameEl) {
                 nameEl.setAttribute('data-no-i18n', '1');
@@ -180,7 +190,8 @@ import { skh } from './00-bootstrap.js';
             wm.style.display = 'flex';
             resolveWelcomeName(function (nm) { writeWelcomeName(nm || 'Mwanachama'); });
         } catch (e) { console.warn('[63] welcome wiring:', e && e.message); }
-    }, 600);
+    }
+    setTimeout(function () { tryShowWelcomeOnBoot(0); }, 600);
 
     /* [WELCOME-NAME FIX] Kubadilisha lugha hufanya i18n iandike upya ukurasa —
        jina linarudishwa mara moja baada ya hapo. */
