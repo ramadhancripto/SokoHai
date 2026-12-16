@@ -75,6 +75,11 @@ t('an incomplete staging config is refused', () => {
 t('production host with a mismatched SDK config is refused', () => {
   const r = resolve('sokohai.com', { prod: Object.assign({}, prodCfg, { projectId: 'other-project' }) }); ok(r.env === null && r.reason === 'production-config-mismatch', JSON.stringify(r));
 });
+for (const h of ['5055-abc.e2b.app', 'preview.arena.site']) {
+  t('preview host ' + h + ' -> production config (inspect only)', () => {
+    const r = resolve(h); ok(r.env === 'production' && r.config.projectId === 'sokonet-3b847', JSON.stringify(r));
+  });
+}
 t('local emulator (verified by 00-bootstrap.js) -> emulator; App Check off', () => {
   const r = resolve('localhost', { emulator: true }); ok(r.env === 'emulator' && r.appCheckSiteKey === '', JSON.stringify(r));
 });
