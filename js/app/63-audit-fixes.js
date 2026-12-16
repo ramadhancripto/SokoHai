@@ -195,12 +195,25 @@ import { skh } from './00-bootstrap.js';
         if (welcomeNameCache) writeWelcomeName(welcomeNameCache);
     });
 
-    /* Mtumiaji akimaliza kuingia / session inapotambuliwa, jina la akaunti
-       linavutwa upya endapo welcome modal bado iko wazi. */
-    document.addEventListener('skh:auth-ready', function () {
+    /* Session ikirejea (auto-login) au login mpya: karibisha kwa jina
+       kama bado hajabonyeza ENDELEA NDANI. Flag ikiwa tayari, usisumbue. */
+    document.addEventListener('skh:auth-ready', function (ev) {
         var wm = byId('welcomeModal');
-        if (!wm || getComputedStyle(wm).display === 'none') return;
-        resolveWelcomeName(function (nm) { writeWelcomeName(nm || 'Mwanachama'); });
+        if (!wm) return;
+        var welcomed = false;
+        try { welcomed = localStorage.getItem('skh_welcomed_v1') === '1'; } catch (e1) {}
+        if (welcomed) {
+            if (getComputedStyle(wm).display === 'none') return;
+            resolveWelcomeName(function (nm) { writeWelcomeName(nm || 'Mwanachama'); });
+            return;
+        }
+        var user = (ev && ev.detail && ev.detail.user) || skh.currentUser;
+        if (user) {
+            window.skhShowWelcomeAlert();
+            return;
+        }
+        if (getComputedStyle(wm).display === 'none') return;
+        resolveWelcomeName(function (nm) { writeWelcomeName(nm || 'Mgeni'); });
     });
 
     /* Nje: kurudisha jina kwa mkono (tests / skrini nyingine). */
