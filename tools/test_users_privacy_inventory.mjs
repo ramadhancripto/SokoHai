@@ -42,6 +42,7 @@ const CLASSIFIED = [
   ['js/app/04-orders-escrow.js', /where\("(uid|myAgentCode)", "==", (sellerId|driverId|sellerAgentCode)\)/, 'legacy release (WALLET_VIA_SERVER=false only)'],
   ['js/app/14-map-onboarding.js', /where\("uid", "==", sellerId\)/, 'legacy cron (CRON_VIA_SERVER=false only)'],
   ['js/app/21-sokopay.js', /where\("uid", "==", sellerId\)/, 'legacy link release (WALLET_VIA_SERVER=false only)'],
+  ['js/app/138-a11y-sessions.js', /'users', uid, 'auth_sessions'/, 'own auth_sessions subcollection (uid = currentUser.uid)'],
 ];
 const READ = /(getDocs?|onSnapshot)\(|query\(|collection\([^)]*['"]users['"]/;
 

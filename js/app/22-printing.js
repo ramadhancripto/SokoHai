@@ -140,6 +140,7 @@ window.openSokoHaiAccountSetting = function(key){
     const [_,ico,title,sub]=item;
     m.innerHTML = `<div class="skh-settings-modal-card"><div class="skh-settings-head"><div><b>${ico} ${title}</b><br><small>${sub}</small></div><button class="skh-menu-close" onclick="document.getElementById('sokohaiAccountSettingModal').style.display='none'; window.renderSokoHaiAccountMenu();" aria-label="Funga">${window.skhNavIcon ? window.skhNavIcon('x',16) : ''}</button></div><div class="skh-settings-body">${window.sokohaiAccountSettingContent(key,title)}</div></div>`;
     m.style.display='flex';
+    if (typeof window.skhHydrateAccountSetting === 'function') window.skhHydrateAccountSetting(key, m);
 };
 
 window.sokohaiAccountSettingContent = function(key,title){
@@ -153,11 +154,11 @@ window.sokohaiAccountSettingContent = function(key,title){
         messages:[row('Read receipts',toggle(true)),row('Auto-download media',toggle(false)),row('Archived chats'),row('Blocked users'),'<button class="skh-action-btn">Save Message Settings</button>'],
         language:[row('Language','<b>Swahili</b>'),row('Country','<b>Tanzania</b>'),row('Currency','<b>TZS</b>'),row('Time zone','<b>Africa/Dar_es_Salaam</b>'),row('Date format','<b>DD/MM/YYYY</b>')],
         appearance:[row('Theme','<b>System</b>'),row('Dark mode',toggle(false)),row('Font size','<b>Medium</b>'),row('Icon size','<b>Normal</b>'),'<button class="skh-action-btn">Apply Appearance</button>'],
-        accessibility:[row('High contrast',toggle(false)),row('Large text',toggle(false)),row('Screen reader support',toggle(true)),row('Voice assistance',toggle(false))],
-        connected_devices:[row('This device','<b style="color:#10b981;">Active</b>'),row('Logged-in phones'),row('Logged-in computers'),'<button class="skh-action-btn" style="background:#e11d48;">Logout Unknown Devices</button>'],
+        accessibility:[row('High contrast','<input id="skhA11yContrast" type="checkbox" aria-label="High contrast">'),row('Large text','<input id="skhA11yLarge" type="checkbox" aria-label="Large text">'),row('Screen reader support',toggle(true)),row('Voice assistance',toggle(false))],
+        connected_devices:[row('This device','<b style="color:#10b981;">Active</b>'),'<div id="skhAuthSessionList" class="skh-setting-card">Inapakia vipindi...</div>','<button type="button" class="skh-action-btn" id="skhLogoutOtherDevices" style="background:#e11d48;">Logout Unknown Devices</button>'],
         downloads:[row('Offline downloads'),row('Saved receipts'),row('Cached maps'),'<button class="skh-action-btn">Manage Downloads</button>'],
         backup:[row('Cloud backup',toggle(true)),row('Auto sync',toggle(true)),row('Restore data'),'<button class="skh-action-btn">Backup Now</button>'],
-        login_sessions:[row('Active sessions'),row('Login history'),row('Trusted devices'),'<button class="skh-action-btn" style="background:#e11d48;">Logout Other Devices</button>'],
+        login_sessions:[row('Active sessions'),'<div id="skhAuthSessionList" class="skh-setting-card">Inapakia vipindi...</div>',row('Trusted devices'),'<button type="button" class="skh-action-btn" id="skhLogoutOtherDevices" style="background:#e11d48;">Logout Other Devices</button>'],
         data_storage:[row('Cache used','<b>Calculating...</b>'),row('Downloads'),row('Data usage'),'<button class="skh-action-btn">Clear Cache</button>'],
         digital_identity:[row('SokoHai ID','<b>Auto-generated</b>'),row('QR Code'),row('Digital certificate'),row('Verification badge')],
         ai_settings:[row('AI language','<b>Swahili</b>'),row('AI voice'),row('Personalization',toggle(true)),row('AI permissions')],

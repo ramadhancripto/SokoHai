@@ -262,10 +262,12 @@ window.skhMountWordmarks = function(root){
 <link rel="stylesheet" href="css/88-chat-hub.css?v=20261216inbox1"><!-- [CHAT HUB 2026-12-16] Chat inbox scrollport + mobile composer width/height -->
 <link rel="stylesheet" href="css/89-sokopay-ds.css?v=20261212sp1"><!-- [SOKOPAY UI 2026-12-12] design system, sidebar/drawer, KPI cards, button system, transactions table/cards -->
 <link rel="stylesheet" href="css/90-content-layout.css?v=20261214content1"><!-- [RESPONSIVE CONTENT 2026-12-14] feed/media geometry, overflow-safe cards, one-row discovery rails -->
+<link rel="stylesheet" href="css/91-a11y.css?v=20261216a11y1"><!-- skip link, focus-visible, contrast/large-text prefs -->
 <meta name="skh-build" content="HEADER-R6w-2026-12-07">
 <script>try{console.log("[SokoHai] build HEADER-R6w-2026-12-07");}catch(e){}</script>
 </head>
 <body>
+<a class="skh-skip-link" href="#skhMain">Ruka kwenda maudhui</a>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="skhWordGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f6faf"/><stop offset=".55" stop-color="#23917b"/><stop offset="1" stop-color="#79bc41"/></linearGradient></defs></svg>
 <div id="skhBootSplash"><div class="skh-splash-content"><div class="skh-bs-logo" id="skhBsWm" aria-label="SokoHai"><img src="assets/img/sokohai-cart-mark-192.webp" alt="" aria-hidden="true" width="80" height="80"><span class="skh-brand-lockup" aria-hidden="true"><span class="skh-brand-word"><b class="skh-brand-soko">Soko</b><b class="skh-brand-hai">Hai</b></span><span class="skh-brand-arc"></span></span></div><div class="skh-bs-bar"><i></i></div><div class="skh-bs-tag">Karibu kwenye SokoHai</div></div></div>
 <script>(function(){function r(){document.documentElement.classList.remove('skh-booting');var s=document.getElementById('skhBootSplash');if(s){s.classList.add('gone');setTimeout(function(){s&&s.remove()},320);}}
@@ -274,7 +276,7 @@ if(document.readyState==='complete')setTimeout(r,60);else window.addEventListene
 <div class="app-layout-wrapper">
 
     <!-- UPANDE WA KATI (MAIN CONTENT) — sidebar moja tu ya pembeni (kupitia menu-btn) -->
-    <div class="app-content-main">
+    <div class="app-content-main" id="skhMain" role="main">
 <!-- INPUTS KWA AJILI YA FILES -->
 <input type="file" id="dpUploadInput" accept="image/*" style="display:none;">
 <!-- [MY-PROFILE 2026-09-16] Business Cover upload — handled na js/app/64-my-profile.js -->
@@ -3969,6 +3971,7 @@ if(document.readyState==='complete')setTimeout(r,60);else window.addEventListene
 <script type="module" src="js/app/lazy-features-manifest.js?v=20261207b"></script><!-- [HARDENING B1 2026-12-07] On-demand proxies for 5 heavy modules (~387 KB) -->
 <script type="module" src="js/app/136-nav-i18n-polish.js?v=20261207c"></script><!-- [NAV & I18N POLISH 2026-12-07] Pure single-language helpers, live SW/EN rerender, role switcher, live badges, hash routes -->
 <script type="module" src="js/app/137-taxonomy-automatch.js?v=20261207t"></script><!-- [TAXONOMY AUTO-MATCH 2026-12-07] Bilingual SW/EN live auto-match + inline quick-specs across product, service & transport forms -->
+<script type="module" src="js/app/138-a11y-sessions.js?v=20261216a11y1"></script><!-- a11y prefs + owner-only auth sessions -->
 <script type="module" src="js/app/135-transport-services-flow.js?v=20261207c"></script><!-- [COMPLETION 2026-12-07 + HARDENING B4-B7/A5 + I18N] Structured Transport Matching & Two-Way Services UI -->
 
 

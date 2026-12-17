@@ -101,6 +101,9 @@ function ratio(a, b) {
     }
     t('A11Y: hakuna <button> tupu (html/)', emptyBtn === 0, emptyBtn + ' zimebaki');
     t('A11Y: hakuna <img> bila alt (html/)', imgNoAlt === 0, imgNoAlt + ' zimebaki');
+    const shell = read('html/01-shell.html');
+    t('A11Y: skip-link kwenda #skhMain', /class="skh-skip-link"[^>]*href="#skhMain"/.test(shell));
+    t('A11Y: role=main kwenye #skhMain', /id="skhMain"[^>]*role="main"|role="main"[^>]*id="skhMain"/.test(shell));
 
     // Contrast: .cps-more hutumia green-dark; .shc-pill bg #0A6B3E.
     const cps = read('css/58-category-photo-strip.css');

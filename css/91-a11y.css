@@ -1,0 +1,56 @@
+/* SokoHai a11y — skip link, focus, high-contrast, large text.
+   Does not restyle product photos or welcome cards. */
+
+.skh-skip-link {
+  position: absolute;
+  left: 12px;
+  top: -64px;
+  z-index: 2147483000;
+  background: #0F7A5C;
+  color: #ffffff;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-weight: 800;
+  font-size: 14px;
+  text-decoration: none;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
+}
+.skh-skip-link:focus,
+.skh-skip-link:focus-visible {
+  top: 12px;
+  outline: 3px solid #F59E0B;
+  outline-offset: 3px;
+  color: #ffffff;
+}
+
+:focus-visible {
+  outline: 3px solid #0F7A5C;
+  outline-offset: 2px;
+}
+
+html.skh-a11y-contrast {
+  background: #ffffff;
+}
+html.skh-a11y-contrast body {
+  color: #111111;
+}
+html.skh-a11y-contrast a {
+  text-decoration: underline;
+}
+html.skh-a11y-contrast button,
+html.skh-a11y-contrast .skh-action-btn {
+  border: 2px solid #111111;
+}
+
+html.skh-a11y-large {
+  font-size: 18px;
+}
+html.skh-a11y-large body {
+  line-height: 1.45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skh-skip-link {
+    transition: none;
+  }
+}

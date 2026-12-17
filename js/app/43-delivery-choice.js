@@ -570,6 +570,25 @@ import '../../shared/delivery-destination-core.js'; // [PART 5B-3] globalThis.SK
         if (await skhConfirm(msg)) window.confirmSmartCartOrder();
     };
 
+    window.skhHoldCartOrderWithoutPayment = async function () {
+        if (typeof window.hydrateSmartCartProducts === 'function') {
+            try { await window.hydrateSmartCartProducts(); } catch (e) {}
+        }
+        var holdItems = cartItems();
+        if (!holdItems.length) return alert('Cart iko wazi.');
+        if (typeof window.skhCartStockCheck === 'function') {
+            var holdProbs = window.skhCartStockCheck(holdItems);
+            if (holdProbs.length) return alert('Stock haitoshi kwa bidhaa hizi:\n' + window.skhCartStockMessage(holdProbs));
+        }
+        var okHold = window.skhConfirm
+            ? await window.skhConfirm('Weka oda bila kulipa sasa? Oda itakuwa INASUBIRI MALIPO. Haitajulikana kama imelipwa.')
+            : confirm('Weka oda bila kulipa sasa? Oda itakuwa INASUBIRI MALIPO.');
+        if (!okHold) return;
+        window.__skhHoldOrderUnpaid = true;
+        try { await window.confirmSmartCartOrder(); }
+        finally { window.__skhHoldOrderUnpaid = false; }
+    };
+
     // Uumbaji wa oda/SokoPay core: REUSE buildSokoPayCoreTx iliyopo, ONDOA
     // shipments/logistics_assignments/magari bandia. Delivery huunganishwa
     // baada ya malipo kuthibitishwa.
@@ -700,6 +719,13 @@ import '../../shared/delivery-destination-core.js'; // [PART 5B-3] globalThis.SK
             skh.smartCartSave();
             window.skhDeliveryReset();
             if (typeof closeModals === 'function') closeModals();
+            if (window.__skhHoldOrderUnpaid) {
+                if (typeof window.loadBuyerOrdersWithTracking === 'function') {
+                    try { window.loadBuyerOrdersWithTracking(); } catch (eHold) {}
+                }
+                alert('Oda imewekwa. Hali: inasubiri malipo. Haijalipwa.');
+                return;
+            }
             skh.activeCheckoutAmount = t.grandTotal;
             var ca = document.getElementById('checkoutAmount');
             if (ca) ca.value = 'TSh ' + t.grandTotal.toLocaleString();

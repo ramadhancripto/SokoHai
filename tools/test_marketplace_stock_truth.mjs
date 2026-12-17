@@ -161,7 +161,7 @@ t('00-bootstrap ina skh.smartCartStockLimit karibu na smartCartQty', () => ok('l
 t('23-smart-cart inatumia kikomo kwenye addToCart (njia 2)', () => ok('2 matumizi', (cart.match(/skh\.smartCartStockLimit\(/g) || []).length >= 4, String((cart.match(/skh\.smartCartStockLimit\(/g) || []).length)));
 t('23-smart-cart ina skhCartStockCheck/Message', () => ok('check helper', cart.includes('window.skhCartStockCheck=function') && cart.includes('window.skhCartStockMessage=function')));
 t('23-smart-cart: "+" inazimwa kwenye kikomo', () => ok('disabled plus', /disabled title="Upeo wa stock umefikiwa"/.test(cart)));
-t('43-delivery-choice inakagua stock kwenye mapitio NA kwenye uthibitisho', () => ok('2 call sites', (checkout.match(/window\.skhCartStockCheck\(/g) || []).length === 2, String((checkout.match(/window\.skhCartStockCheck\(/g) || []).length)));
+t('43-delivery-choice inakagua stock kwenye mapitio, uthibitisho NA hold bila malipo', () => ok('3 call sites', (checkout.match(/window\.skhCartStockCheck\(/g) || []).length === 3, String((checkout.match(/window\.skhCartStockCheck\(/g) || []).length)));
 t('39-showcase-logic haiadhibu stock isiyojulikana kama 0', () => ok('rawStock guard', showcase.includes('rawStock') && !/const stock = Number\(it\.stock\);\s*\n\s*if \(Number\.isFinite\(stock\)\)/.test(showcase)));
 t('06-product-builder bado inatofautisha stock tupu (hakuna regression)', () => ok("matched.stock !== ''", builder.includes("matched.stock !== ''")));
 
