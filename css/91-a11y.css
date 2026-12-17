@@ -49,6 +49,14 @@ html.skh-a11y-large body {
   line-height: 1.45;
 }
 
+html.skh-theme-dark {
+  color-scheme: dark;
+}
+html.skh-theme-dark body {
+  background: #0f172a;
+  color: #e2e8f0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .skh-skip-link {
     transition: none;

@@ -118,6 +118,67 @@ window.skhLogoutOtherDevices = async function () {
   return { ok: true, removed: removed };
 };
 
+window.skhRequestPasswordReset = async function () {
+  const user = skh.currentUser;
+  const email = (user && user.email) || '';
+  if (!email) {
+    if (typeof window.skhToast === 'function') window.skhToast('Ingia kwanza.', 'warning');
+    else if (typeof window.alert === 'function') window.alert('Ingia kwanza.');
+    return { ok: false };
+  }
+  try {
+    await skh.sendPasswordResetEmail(skh.auth, email);
+    const msg = 'Tumetuma link ya kubadili nenosiri kwenye ' + email + '. Kagua Inbox/Spam.';
+    if (typeof window.skhToast === 'function') window.skhToast(msg, 'success');
+    else if (typeof window.alert === 'function') window.alert(msg);
+    return { ok: true };
+  } catch (e) {
+    const msg = 'Imeshindikana kutuma link. Jaribu tena baadaye.';
+    if (typeof window.skhToast === 'function') window.skhToast(msg, 'error');
+    else if (typeof window.alert === 'function') window.alert(msg);
+    return { ok: false, error: e && e.code };
+  }
+};
+
+window.skhClearLocalCache = async function () {
+  const keep = {};
+  ['skh_a11y_v1', 'skh_auth_session_id', 'skh_theme_v1', 'skh_welcomed_v1', 'sokohai_last_email'].forEach(function (k) {
+    try { keep[k] = localStorage.getItem(k); } catch (e) {}
+  });
+  try { localStorage.clear(); } catch (e) {}
+  Object.keys(keep).forEach(function (k) {
+    if (keep[k] != null) try { localStorage.setItem(k, keep[k]); } catch (e) {}
+  });
+  try {
+    if (window.caches && caches.keys) {
+      const names = await caches.keys();
+      await Promise.all(names.map(function (n) { return caches.delete(n); }));
+    }
+  } catch (e) {}
+  const msg = 'Akiba ya muda imefutwa. Vipindi na mapendeleo vimebaki.';
+  if (typeof window.skhToast === 'function') window.skhToast(msg, 'success');
+  else if (typeof window.alert === 'function') window.alert(msg);
+  return { ok: true };
+};
+
+window.skhSetDarkMode = function (on) {
+  try { localStorage.setItem('skh_theme_v1', on ? 'dark' : 'light'); } catch (e) {}
+  document.documentElement.classList.toggle('skh-theme-dark', !!on);
+  return !!on;
+};
+(function applyTheme() {
+  let t = '';
+  try { t = localStorage.getItem('skh_theme_v1') || ''; } catch (e) {}
+  if (t === 'dark') document.documentElement.classList.add('skh-theme-dark');
+})();
+
+window.skhExplainBackup = function () {
+  const msg = 'Nakala za Firestore ni kazi ya mmiliki (GCS export). Haiwezi kufanyika kutoka kivinjari hiki.';
+  if (typeof window.skhToast === 'function') window.skhToast(msg, 'warning');
+  else if (typeof window.alert === 'function') window.alert(msg);
+  return { ok: false, ownerOnly: true };
+};
+
 window.skhHydrateAccountSetting = function (key, root) {
   const el = root || document;
   if (key === 'accessibility') {
@@ -126,6 +187,12 @@ window.skhHydrateAccountSetting = function (key, root) {
     const l = el.querySelector('#skhA11yLarge');
     if (c) c.checked = !!p.highContrast;
     if (l) l.checked = !!p.largeText;
+  }
+  if (key === 'appearance') {
+    const d = el.querySelector('#skhDarkMode');
+    let t = '';
+    try { t = localStorage.getItem('skh_theme_v1') || ''; } catch (e) {}
+    if (d) d.checked = t === 'dark';
   }
   if (key === 'login_sessions' || key === 'connected_devices') {
     const box = el.querySelector('#skhAuthSessionList');
@@ -152,12 +219,22 @@ document.addEventListener('change', function (e) {
   if (!t || !t.id) return;
   if (t.id === 'skhA11yContrast') window.skhA11ySet({ highContrast: !!t.checked });
   if (t.id === 'skhA11yLarge') window.skhA11ySet({ largeText: !!t.checked });
+  if (t.id === 'skhDarkMode') window.skhSetDarkMode(!!t.checked);
 });
 document.addEventListener('click', function (e) {
-  const btn = e.target && e.target.closest && e.target.closest('#skhLogoutOtherDevices');
-  if (!btn) return;
-  e.preventDefault();
-  window.skhLogoutOtherDevices();
+  const t = e.target && e.target.closest && e.target.closest('button, a');
+  if (!t || !t.id) return;
+  if (t.id === 'skhLogoutOtherDevices') { e.preventDefault(); window.skhLogoutOtherDevices(); }
+  if (t.id === 'skhStartVerification') {
+    e.preventDefault();
+    if (typeof window.skhOpenIdentityVerification === 'function') window.skhOpenIdentityVerification();
+  }
+  if (t.id === 'skhChangePassword' || t.id === 'skhChangePasswordAlt') {
+    e.preventDefault();
+    window.skhRequestPasswordReset();
+  }
+  if (t.id === 'skhClearCache') { e.preventDefault(); window.skhClearLocalCache(); }
+  if (t.id === 'skhBackupNow') { e.preventDefault(); window.skhExplainBackup(); }
 });
 document.addEventListener('skh:auth-ready', function (e) {
   const user = e && e.detail && e.detail.user;

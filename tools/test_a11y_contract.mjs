@@ -36,6 +36,10 @@ const printing = read('js/app/22-printing.js');
 ok('contrast checkbox id', printing.includes('id="skhA11yContrast"'));
 ok('large text checkbox id', printing.includes('id="skhA11yLarge"'));
 ok('logout other devices button id', printing.includes('id="skhLogoutOtherDevices"'));
+ok('verification button id', printing.includes('id="skhStartVerification"'));
+ok('change password button id', printing.includes('id="skhChangePassword"'));
+ok('clear cache button id', printing.includes('id="skhClearCache"'));
+ok('dark mode checkbox id', printing.includes('id="skhDarkMode"'));
 ok('hydrate hook after settings render', printing.includes('skhHydrateAccountSetting'));
 
 const index = read('index.html');

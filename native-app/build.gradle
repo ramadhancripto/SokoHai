@@ -4,12 +4,18 @@ plugins {
     id 'org.jetbrains.kotlin.plugin.compose'
     id 'org.jetbrains.kotlin.plugin.serialization'
     id 'kotlin-kapt'
-    id 'com.google.gms.google-services'
-    id 'com.google.firebase.crashlytics'
+    id 'com.google.gms.google-services' apply false
+    id 'com.google.firebase.crashlytics' apply false
     id 'com.google.dagger.hilt.android'
 }
 
 apply plugin: 'com.google.devtools.ksp'
+// google-services.json is owner-only (gitignored). Debug APK still compiles;
+// Firebase client init needs the real file before a production/Play release.
+if (file('google-services.json').exists()) {
+    apply plugin: 'com.google.gms.google-services'
+    apply plugin: 'com.google.firebase.crashlytics'
+}
 
 android {
     namespace 'com.sokohai.app'

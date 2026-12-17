@@ -20,7 +20,9 @@ const store = new Map();
 const deleted = [];
 window.skh = {
   db: {},
-  currentUser: { uid: 'u1' },
+  auth: {},
+  currentUser: { uid: 'u1', email: 'u1@example.test' },
+  sendPasswordResetEmail: async () => {},
   collection: (_db, a, uid, b) => ({ _path: [a, uid, b] }),
   doc: (_db, a, uid, b, sid) => ({ _path: [a, uid, b, sid], id: sid }),
   setDoc: async (ref, data) => { store.set(ref.id, Object.assign({ id: ref.id }, data)); },
@@ -32,10 +34,10 @@ window.skh = {
 };
 window.skhToast = () => {};
 
-const tmp = path.join(ROOT, 'js/app/_tmp_a11y_sessions.mjs');
+const tmp = path.join('/tmp', 'skh_a11y_sessions_' + Date.now() + '.mjs');
 fs.writeFileSync(tmp, src);
 await import(pathToFileURL(tmp).href + '?t=' + Date.now());
-fs.unlinkSync(tmp);
+try { fs.unlinkSync(tmp); } catch (e) {}
 
 let pass = 0, fail = 0;
 const ok = (n, c, extra) => {
@@ -58,6 +60,21 @@ ok('marks current session', listed.some((r) => r.current && r.id === mine));
 const res = await window.skhLogoutOtherDevices();
 ok('removes only the other session', res.ok && res.removed === 1 && deleted.includes('other-phone'));
 ok('keeps this device', store.has(mine) && !store.has('other-phone'));
+
+window.skhSetDarkMode(true);
+ok('dark mode class applied', document.documentElement.classList.contains('skh-theme-dark'));
+window.skhSetDarkMode(false);
+ok('dark mode can be cleared', !document.documentElement.classList.contains('skh-theme-dark'));
+
+localStorage.setItem('junk', '1');
+localStorage.setItem('skh_welcomed_v1', '1');
+const cacheRes = await window.skhClearLocalCache();
+ok('clear cache reports ok', cacheRes && cacheRes.ok);
+ok('welcome flag kept after cache clear', localStorage.getItem('skh_welcomed_v1') === '1');
+ok('junk cache key removed', localStorage.getItem('junk') == null);
+
+const backup = window.skhExplainBackup();
+ok('backup does not fake success', backup && backup.ok === false && backup.ownerOnly === true);
 
 console.log(`\nAUTH SESSIONS: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
