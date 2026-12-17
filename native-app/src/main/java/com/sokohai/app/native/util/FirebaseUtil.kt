@@ -1,5 +1,7 @@
 package com.sokohai.app.mobile.util
 
+import android.content.Context
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 
 /**
@@ -8,24 +10,48 @@ import com.google.firebase.auth.FirebaseAuth
 object FirebaseUtil {
 
     /**
+     * True only after google-services.json (or explicit FirebaseOptions) created a default app.
+     * Debug APKs can ship without that file: the WebView still loads sokohai.com; FCM is blocked.
+     */
+    fun isConfigured(context: Context): Boolean {
+        return try {
+            FirebaseApp.getApps(context).isNotEmpty()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
      * Get current user ID safely.
      */
     fun getCurrentUserId(): String? {
-        return FirebaseAuth.getInstance().currentUser?.uid
+        return try {
+            FirebaseAuth.getInstance().currentUser?.uid
+        } catch (_: Exception) {
+            null
+        }
     }
 
     /**
      * Get current user email safely.
      */
     fun getCurrentUserEmail(): String? {
-        return FirebaseAuth.getInstance().currentUser?.email
+        return try {
+            FirebaseAuth.getInstance().currentUser?.email
+        } catch (_: Exception) {
+            null
+        }
     }
 
     /**
      * Check if user is signed in.
      */
     fun isUserSignedIn(): Boolean {
-        return FirebaseAuth.getInstance().currentUser != null
+        return try {
+            FirebaseAuth.getInstance().currentUser != null
+        } catch (_: Exception) {
+            false
+        }
     }
 
     /**

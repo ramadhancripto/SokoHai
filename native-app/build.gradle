@@ -1,15 +1,24 @@
-plugins {
-    id 'com.android.application'
-    id 'org.jetbrains.kotlin.android'
-    id 'org.jetbrains.kotlin.plugin.compose'
-    id 'org.jetbrains.kotlin.plugin.serialization'
-    id 'kotlin-kapt'
-    id 'com.google.gms.google-services' apply false
-    id 'com.google.firebase.crashlytics' apply false
-    id 'com.google.dagger.hilt.android'
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        // Pin R8 independently of AGP (do not disable minify).
+        classpath 'com.android.tools:r8:8.13.25'
+    }
 }
 
-apply plugin: 'com.google.devtools.ksp'
+plugins {
+    id 'com.android.application' version '8.9.1'
+    id 'org.jetbrains.kotlin.android' version '2.2.20'
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.2.20'
+    id 'org.jetbrains.kotlin.plugin.serialization' version '2.2.20'
+    id 'com.google.devtools.ksp' version '2.2.20-2.0.3'
+    id 'com.google.gms.google-services' version '4.4.2' apply false
+    id 'com.google.firebase.crashlytics' version '2.9.9' apply false
+    id 'com.google.dagger.hilt.android' version '2.58'
+}
 // google-services.json is owner-only (gitignored). Debug APK still compiles;
 // Firebase client init needs the real file before a production/Play release.
 if (file('google-services.json').exists()) {
@@ -176,9 +185,7 @@ dependencies {
     implementation 'com.google.accompanist:accompanist-permissions:0.32.0'
 
     // Room Database for offline support
-    implementation 'androidx.room:room-runtime:2.6.1'
-    implementation 'androidx.room:room-ktx:2.6.1'
-    kapt 'androidx.room:room-compiler:2.6.1'
+    // Room compiler/kapt omitted: no @Database in this module; kapt hung plugin resolution.
 
     // DataStore for preferences
     implementation 'androidx.datastore:datastore-preferences:1.1.1'
@@ -227,10 +234,5 @@ dependencies {
     androidTestImplementation 'androidx.compose.ui:ui-test-manifest:1.7.2'
     androidTestImplementation 'androidx.navigation:navigation-testing:2.8.5'
     androidTestImplementation 'com.google.dagger:hilt-android-testing:2.58'
-    kaptAndroidTest 'com.google.dagger:hilt-compiler:2.58'
-}
-
-
-kapt {
-    correctErrorTypes = true
+    kspAndroidTest 'com.google.dagger:hilt-compiler:2.58'
 }

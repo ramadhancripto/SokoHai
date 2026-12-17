@@ -1,0 +1,11 @@
+# Release signing — copy values into the environment or Gradle properties.
+# Do NOT commit real passwords, keystores, or a filled-in copy of this file.
+#
+# SKH_RELEASE_STORE_FILE=/absolute/path/to/sokohai-release.jks
+# SKH_RELEASE_STORE_PASSWORD=
+# SKH_RELEASE_KEY_ALIAS=
+# SKH_RELEASE_KEY_PASSWORD=
+#
+# native-app/build.gradle reads those four names from project properties or
+# the environment. If any one is missing, the release signingConfig is omitted
+# and `assembleRelease` fails instead of signing with the debug key.

@@ -81,6 +81,7 @@ twa-project/**/*.aab
 native-app/.gradle/
 native-app/build/
 native-app/google-services.json
+native-app/signing.properties
 native-app/**/*.jks
 native-app/**/*.keystore
 native-app/**/*.apk

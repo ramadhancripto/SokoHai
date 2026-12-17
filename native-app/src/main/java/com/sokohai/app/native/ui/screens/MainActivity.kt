@@ -8,26 +8,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
-import com.sokohai.app.mobile.data.repository.AuthRepository
-import com.sokohai.app.mobile.data.repository.UserRepository
 import com.sokohai.app.mobile.ui.navigation.SokoHaiNavHost
 import com.sokohai.app.mobile.ui.theme.SokoHaiTheme
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-
-    @Inject lateinit var authRepository: AuthRepository
-    @Inject lateinit var userRepository: UserRepository
 
     private var authListener: FirebaseAuth.IdTokenListener? = null
     private var pendingDeepLink by mutableStateOf<android.net.Uri?>(null)
@@ -51,8 +44,6 @@ class MainActivity : ComponentActivity() {
                 ) {
                     MainNavHost(
                         navController = navController,
-                        authRepository = authRepository,
-                        userRepository = userRepository,
                         initialDeepLink = pendingDeepLink,
                         notificationRoute = pendingNotificationRoute,
                         notificationRouteVersion = pendingNotificationRouteVersion,
@@ -65,13 +56,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun observeAuthState() {
+        if (FirebaseApp.getApps(this).isEmpty()) return
         val auth = FirebaseAuth.getInstance()
         val listener = FirebaseAuth.IdTokenListener { firebaseAuth ->
-            firebaseAuth.currentUser?.let { user ->
-                lifecycleScope.launch {
-                    userRepository.ensureUserProfileLoaded(user.uid)
-                }
-            }
+            firebaseAuth.currentUser
         }
         authListener = listener
         auth.addIdTokenListener(listener)
@@ -87,8 +75,10 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        authListener?.let {
-            FirebaseAuth.getInstance().removeIdTokenListener(it)
+        authListener?.let { listener ->
+            if (FirebaseApp.getApps(this).isNotEmpty()) {
+                FirebaseAuth.getInstance().removeIdTokenListener(listener)
+            }
         }
         authListener = null
         super.onDestroy()
@@ -114,8 +104,6 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun MainNavHost(
     navController: NavHostController,
-    authRepository: AuthRepository,
-    userRepository: UserRepository,
     initialDeepLink: android.net.Uri? = null,
     notificationRoute: Bundle? = null,
     notificationRouteVersion: Int = 0,
@@ -123,8 +111,6 @@ fun MainNavHost(
 ) {
     SokoHaiNavHost(
         navController = navController,
-        authRepository = authRepository,
-        userRepository = userRepository,
         initialDeepLink = initialDeepLink,
         notificationRoute = notificationRoute,
         notificationRouteVersion = notificationRouteVersion,

@@ -1,4 +1,6 @@
 rootProject.name = 'SokoHai'
 
+// Native Kotlin WebView client. TWA lives in twa-project/ as its own Gradle
+// project (own settings.gradle + wrapper) and must not be mixed into this one:
+// twa-project/build.gradle is a top-level script, not an Android application module.
 include ':native-app'
-include ':twa-project'

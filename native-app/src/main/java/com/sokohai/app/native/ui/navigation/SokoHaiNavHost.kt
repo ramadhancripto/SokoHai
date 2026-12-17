@@ -26,11 +26,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import com.sokohai.app.mobile.ui.web.WebMarketplaceScreen
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
-import com.sokohai.app.mobile.data.repository.AuthRepository
 import com.sokohai.app.mobile.data.repository.ChatRepository
-import com.sokohai.app.mobile.data.repository.ProductRepository
-import com.sokohai.app.mobile.data.repository.UserRepository
 import com.sokohai.app.mobile.ui.screens.auth.AuthScreen
 import com.sokohai.app.mobile.ui.screens.auth.AuthViewModel
 import com.sokohai.app.mobile.ui.screens.chat.ChatListScreen
@@ -48,25 +46,21 @@ import dagger.hilt.android.EntryPointAccessors
 @Composable
 fun SokoHaiNavHost(
     navController: NavHostController = rememberNavController(),
-    authRepository: AuthRepository,
-    userRepository: UserRepository,
     initialDeepLink: android.net.Uri? = null,
     notificationRoute: android.os.Bundle? = null,
     notificationRouteVersion: Int = 0,
     onDeepLinkConsumed: () -> Unit = {}
 ) {
-    // Get Hilt dependencies for repositories not passed in
     val context = androidx.compose.ui.platform.LocalContext.current
     val appContext = context.applicationContext
-    val productRepository: ProductRepository = EntryPointAccessors.fromApplication(appContext, ProductRepositoryEntryPoint::class.java).productRepository()
-
-    val chatRepository: ChatRepository = EntryPointAccessors.fromApplication(appContext, ChatRepositoryEntryPoint::class.java).chatRepository()
+    val firebaseReady = FirebaseApp.getApps(appContext).isNotEmpty()
 
     // Observe auth state to determine initial destination
-    var authState by remember { mutableStateOf(FirebaseAuth.getInstance().currentUser != null) }
+    var authState by remember { mutableStateOf(firebaseReady && FirebaseAuth.getInstance().currentUser != null) }
     var processedNotificationKey by remember { mutableStateOf<String?>(null) }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(firebaseReady) {
+        if (!firebaseReady) return@DisposableEffect onDispose { }
         val auth = FirebaseAuth.getInstance()
         val listener = FirebaseAuth.IdTokenListener { firebaseAuth ->
             authState = firebaseAuth.currentUser != null
@@ -201,6 +195,10 @@ fun SokoHaiNavHost(
             }
 
             composable(route = "chat") {
+                val chatRepository = EntryPointAccessors.fromApplication(
+                    appContext,
+                    ChatRepositoryEntryPoint::class.java
+                ).chatRepository()
                 ChatListScreen(
                     viewModel = androidx.hilt.navigation.compose.hiltViewModel<ChatListViewModel>(),
                     chatRepository = chatRepository,
@@ -228,6 +226,10 @@ fun SokoHaiNavHost(
                 val otherUserId = backStackEntry.arguments?.getString("otherUserId")!!
                 val otherUserName = backStackEntry.arguments?.getString("otherUserName")!!
                 val otherUserPhoto = backStackEntry.arguments?.getString("otherUserPhoto")
+                val chatRepository = EntryPointAccessors.fromApplication(
+                    appContext,
+                    ChatRepositoryEntryPoint::class.java
+                ).chatRepository()
                 ConversationScreen(
                     viewModel = androidx.hilt.navigation.compose.hiltViewModel<ConversationViewModel>(backStackEntry),
                     onBack = { navController.popBackStack() },
@@ -264,13 +266,6 @@ fun SokoHaiNavHost(
         }
     }
     }
-}
-
-// Hilt Entry Points for repositories
-@dagger.hilt.EntryPoint
-@dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)
-interface ProductRepositoryEntryPoint {
-    fun productRepository(): ProductRepository
 }
 
 @dagger.hilt.EntryPoint

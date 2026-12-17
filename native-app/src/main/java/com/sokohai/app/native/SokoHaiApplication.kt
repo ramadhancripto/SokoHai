@@ -36,16 +36,15 @@ class SokoHaiApplication : Application() {
         // Never enable remote WebView debugging in release APKs.
         if (BuildConfig.DEBUG) android.webkit.WebView.setWebContentsDebuggingEnabled(true)
 
-        // Initialize Firebase
         initializeFirebase()
+        if (FirebaseApp.getApps(this).isNotEmpty()) {
+            configureFirestore()
+            initializeCrashlytics()
+        } else {
+            Log.w("SokoHai", "google-services.json missing — FCM/Crashlytics/native auth blocked. WebView still loads https://sokohai.com")
+        }
 
-        // Configure Firestore for offline persistence
-        configureFirestore()
-
-        // Initialize Crashlytics
-        initializeCrashlytics()
-
-        // Initialize notification channels
+        // Initialize notification channels (does not need Firebase)
         NotificationManager.createNotificationChannels(this)
 
         // Force light theme for consistent branding (can be user-configurable later)
@@ -54,8 +53,9 @@ class SokoHaiApplication : Application() {
         // Log application startup
         Log.i("SokoHai", "Application started - version: ${BuildConfig.VERSION_NAME}")
 
-        // Observe app lifecycle for background/foreground state
-        ProcessLifecycleOwner.get().lifecycle.addObserver(AppLifecycleObserver())
+        if (FirebaseApp.getApps(this).isNotEmpty()) {
+            ProcessLifecycleOwner.get().lifecycle.addObserver(AppLifecycleObserver())
+        }
     }
 
     private fun initializeFirebase() {
