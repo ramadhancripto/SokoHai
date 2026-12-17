@@ -21,8 +21,19 @@
 
     
         <uses-permission android:name="android.permission.INTERNET"/>
-    
         <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+        <!-- WebView fallback (fallbackType=webview): Chrome TWA uses Chrome's own prompts.
+             These are required for getUserMedia / geolocation when Custom Tabs is unavailable.
+             Bluetooth / Wi-Fi Direct are not used by SokoHai — not declared. -->
+        <uses-permission android:name="android.permission.CAMERA"/>
+        <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+        <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+        <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+        <uses-feature android:name="android.hardware.camera" android:required="false"/>
+        <uses-feature android:name="android.hardware.camera.front" android:required="false"/>
+        <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
+        <uses-feature android:name="android.hardware.location.network" android:required="false"/>
+        <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     
 
     
@@ -161,7 +172,13 @@
         <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity" />
 
         <activity android:name="com.google.androidbrowserhelper.trusted.WebViewFallbackActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
+
+        <activity android:name="com.sokohai.app.SokoHaiWebViewFallbackActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false"
+            android:theme="@android:style/Theme.Light.NoTitleBar" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

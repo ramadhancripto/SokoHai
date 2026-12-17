@@ -73,11 +73,31 @@ public class LauncherActivity
 
     @Override
     protected Uri getLaunchingUrl() {
-        // Get the original launch Url.
         Uri uri = super.getLaunchingUrl();
+        if (SokoHaiWebViewFallbackActivity.isTrustedOrigin(uri)) {
+            return uri;
+        }
+        return Uri.parse("https://sokohai.com/index.html?source=pwa");
+    }
 
-        
-
-        return uri;
+    /**
+     * When Chrome (or another TWA provider) is missing, open our origin-locked WebView
+     * that can request camera / microphone / location instead of the stock helper
+     * WebView which ignores getUserMedia.
+     */
+    @Override
+    protected com.google.androidbrowserhelper.trusted.TwaLauncher.FallbackStrategy getFallbackStrategy() {
+        return (context, twaBuilder, providerPackage, completionCallback) -> {
+            Uri uri = twaBuilder.getUri();
+            String url = SokoHaiWebViewFallbackActivity.isTrustedOrigin(uri)
+                    ? uri.toString()
+                    : "https://sokohai.com/index.html?source=pwa";
+            Intent intent = new Intent(context, SokoHaiWebViewFallbackActivity.class);
+            intent.putExtra(SokoHaiWebViewFallbackActivity.EXTRA_URL, url);
+            context.startActivity(intent);
+            if (completionCallback != null) {
+                completionCallback.run();
+            }
+        };
     }
 }

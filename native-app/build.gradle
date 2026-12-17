@@ -85,7 +85,10 @@ android {
 
     buildFeatures {
         compose true
-        viewBinding true
+        // Compose-only: no XML layouts, so viewBinding only starts AGP data-binding
+        // merge tasks that have hung this sandbox (dataBindingMergeDependencyArtifactsDebug).
+        viewBinding false
+        dataBinding false
         buildConfig true
     }
 

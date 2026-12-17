@@ -24,7 +24,7 @@
             "target": {
                 "namespace": "android_app",
                 "package_name": "com.sokohai.app",
-                "sha256_cert_fingerprints": ["47:B3:45:B9:68:73:58:E6:A8:DE:6C:26:2E:D8:2C:D3:FD:9C:E0:84:6B:DF:C4:E6:6B:F8:71:E7:C8:38:E6:74"]
+                "sha256_cert_fingerprints": ["47:B3:45:B9:68:73:58:E6:A8:DE:6C:26:2E:D8:2C:D3:FD:9C:E0:84:6B:DF:C4:E6:6B:F8:71:E7:C8:38:E6:74","F8:4A:63:EE:0B:84:6A:19:64:6A:DE:17:A1:74:D8:6E:6F:5C:73:A4:50:0F:62:F8:C1:28:60:72:A9:62:F6:DF"]
             }
         }]
     </string>
