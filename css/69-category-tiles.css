@@ -38,8 +38,8 @@
         display: flex !important; flex-direction: column !important; align-items: stretch !important; transition: transform .15s ease, box-shadow .15s ease; }
     #categoryStrip #categoryPhotoStrip .cps-card:hover { transform: translateY(-2px); }
     #categoryStrip #categoryPhotoStrip .cps-card:focus-visible { outline: 2px solid #12946F; outline-offset: 4px; border-radius: 16px !important; }
-    #categoryStrip #categoryPhotoStrip .cps-card-img img { width: 100% !important; height: 100% !important; object-fit: contain !important; }
-    #categoryStrip #categoryPhotoStrip .cps-card-img { width: 100% !important; height: auto !important; aspect-ratio: 1 / 1; max-width: 128px; align-self: center; border-radius: 14px !important; overflow: hidden; background: #F3F7F5; }
+    #categoryStrip #categoryPhotoStrip .cps-card-img img { width: 100% !important; height: 100% !important; object-fit: contain !important; position: absolute; inset: 0; display: block; }
+    #categoryStrip #categoryPhotoStrip .cps-card-img { width: 100% !important; height: auto !important; min-height: 96px; aspect-ratio: 1 / 1; max-width: 128px; align-self: center; border-radius: 14px !important; overflow: hidden; background: #F3F7F5; position: relative; }
     #categoryStrip #categoryPhotoStrip .cps-card-name { padding: 0 !important; font: 800 16px/1.2 Inter, system-ui, sans-serif !important; color: #10231D !important; text-align: center;
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: none !important; }
     #categoryStrip #categoryPhotoStrip .cps-card--more { justify-content: center !important; align-items: center !important; min-height: 0 !important; }
