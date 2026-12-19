@@ -5,12 +5,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import * as L from '../shared/product-listing-core.mjs';
 import { buildProductWrite, productEligible } from '../js/app/39-product-core.js';
 import { psImagesForSelection } from '../js/app/39-showcase-logic.js';
 import { UNIT_LEGACY_MAP as DRAFT_UNIT_MAP } from '../taxonomy-draft/src/model.mjs';
-const root = path.resolve(new URL('..', import.meta.url).pathname);
+const root = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const require = createRequire(import.meta.url);
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('  ok ' + name); };

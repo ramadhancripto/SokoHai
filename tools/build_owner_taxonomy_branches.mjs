@@ -11,11 +11,12 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { parseSource, norm } from './taxonomy_source_reconcile.mjs';
 
 const require = createRequire(import.meta.url);
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const SRC = path.join(ROOT, 'docs/taxonomy-source/SOKOHAI-TAXONOMY-01-44-OWNER-SOURCE-2026-11-06.txt');
 const OUT = path.join(ROOT, 'shared/canonical-taxonomy-owner-branches.js');
 

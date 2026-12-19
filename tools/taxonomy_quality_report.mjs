@@ -8,13 +8,14 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { getSellerCategoryOptions, getSellerSubcategories } from '../shared/product-taxonomy-bridge.mjs';
 import { canonicalCategoryId, buyerProductCategories, buyerSubcategories, legacySubcategoriesFor } from '../shared/category-filter-core.mjs';
 import { legacyAdvancedCategories, legacyServiceDataMap } from './legacy_catalog_source.mjs';
 
 const require = createRequire(import.meta.url);
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const data = require('../shared/canonical-taxonomy-data.js');
 const mapping = require('../shared/taxonomy-legacy-mapping.js');
 const norm = v => String(v || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();

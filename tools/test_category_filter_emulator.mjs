@@ -8,8 +8,10 @@
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { categoryFilterValues, categoryMatches } from '../shared/category-filter-core.mjs';
 const require = createRequire(import.meta.url);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 if (!process.env.FIRESTORE_EMULATOR_HOST) { console.error('BLOCKED: emulator required'); process.exit(2); }
 const PROJECT = process.env.GCLOUD_PROJECT || 'demo-sokohai';
 const admin = require('../functions/node_modules/firebase-admin');
@@ -45,7 +47,7 @@ ok('mapped legacy "Afya" selection: legacy + CAT-19 products, newest first', JSO
 ok('CAT-19 selection returns the same set (and nothing else)', JSON.stringify(await feed('CAT-19')) === JSON.stringify(med));
 ok('health products do not leak into electronics / food', !elec.includes('old_med') && !(await feed('CAT-01')).includes('old_med'));
 ok('client filter agrees with the query for every seeded product', seed.every(([id, c]) => categoryMatches(c, 'CAT-11') === ['new_tv', 'old_tv'].includes(id)));
-const impact = JSON.parse(execFileSync('node', [path.join(path.dirname(new URL(import.meta.url).pathname), 'legacy_category_impact.mjs')], { stdio: ['ignore', 'pipe', 'ignore'] }).toString());
+const impact = JSON.parse(execFileSync('node', [path.join(__dirname, 'legacy_category_impact.mjs')], { stdio: ['ignore', 'pipe', 'ignore'] }).toString());
 ok('impact tool: 8 products, 4 legacy labels mapped (Afya -> CAT-19, Mchanganyiko -> CAT-44), none unmapped', impact.products === 8 && Object.keys(impact.legacyUnmapped).length === 0 && impact.legacyMapped['Afya na Pharmacy (Health) -> CAT-19'] === 1 && impact.legacyMapped['Mchanganyiko (General Merchandise) -> CAT-44'] === 1 && Object.keys(impact.legacyMapped).length === 4, impact);
 console.log(`\nCATEGORY FILTER (emulator): ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

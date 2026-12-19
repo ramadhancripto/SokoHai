@@ -1,5 +1,6 @@
 import fs from 'node:fs';import path from 'node:path';
-const root=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..');const r=p=>fs.readFileSync(path.join(root,p),'utf8');
+import { fileURLToPath } from 'node:url';
+const root=path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');const r=p=>fs.readFileSync(path.join(root,p),'utf8');
 const pay=r('js/app/21-sokopay.js'),payhtml=r('html/14-sokopay.html'),paymob=r('css/11-sokopay-mobile.css');
 const token=r('css/19-token-box.css'),req=r('css/20-request-inbox.css'),cart=r('js/app/23-smart-cart.js');
 const roles=r('js/app/19-roles.js'),agent=r('js/app/31-agent-assist.js'),hub=r('js/app/17-hub.js');

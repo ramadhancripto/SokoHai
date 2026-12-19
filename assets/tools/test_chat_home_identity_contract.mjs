@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const root = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const inbox = fs.readFileSync(path.join(root, 'js/app/93-chat-inbox-repair.js'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'css/34-chat-inbox-identity.css'), 'utf8');
 const head = fs.readFileSync(path.join(root, 'html/00-head.html'), 'utf8');

@@ -2,9 +2,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
-const root = path.resolve(new URL('..', import.meta.url).pathname);
+const root = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const html = read('html/09-admin-sell.html');
 const hub = read('js/app/17-hub.js');

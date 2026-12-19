@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Seller Dashboard (Business OS) contract — Focused 8-section sidebar + 2 top actions.
+/* Seller Dashboard (Business OS) contract â€” Focused 8-section sidebar + 2 top actions.
    - Verifies exact 8 seller-only sections:
      1. Overview, 2. Products (expandable submenu: All Products, Add New Product,
      Categories, Inventory / Stock), 3. Orders, 4. Delivery & Fulfillment,
@@ -12,6 +12,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   BUSINESS_OS_NAV,
   BUSINESS_OS_ACTIONS,
@@ -24,7 +25,7 @@ import {
   moduleIds
 } from '../shared/business-os-nav-model.mjs';
 
-const root = path.resolve(new URL('..', import.meta.url).pathname);
+const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
 const shell = read('js/app/110-business-os-shell.js');
@@ -40,7 +41,7 @@ const dictFile = read('js/app/71-visual-dictionary.js');
 
 let passed = 0;
 const fails = [];
-const ok = (cond, name, extra) => cond ? passed++ : fails.push(name + (extra !== undefined ? ' → ' + JSON.stringify(extra) : ''));
+const ok = (cond, name, extra) => cond ? passed++ : fails.push(name + (extra !== undefined ? ' â†’ ' + JSON.stringify(extra) : ''));
 
 /* ---------- 1. Focused 8-section Seller sidebar ---------- */
 ok(BUSINESS_OS_NAV.length === 8, '8 seller-only sidebar sections', BUSINESS_OS_NAV.length);
@@ -116,7 +117,8 @@ ok(/110-business-os-shell\.js/.test(scripts) && /111-business-os-overview\.js/.t
 
 if (fails.length) {
   console.log('BUSINESS OS SELLER CONTRACT: ' + passed + ' passed, ' + fails.length + ' FAILED');
-  fails.forEach(f => console.log('  ✗ ' + f));
+  fails.forEach(f => console.log('  âœ— ' + f));
   process.exit(1);
 }
 console.log('BUSINESS OS SELLER CONTRACT: ' + passed + ' passed, 0 failed');
+

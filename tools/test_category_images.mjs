@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Category imagery is decorative: it must not change category identity or seller listing images.
 import fs from 'node:fs';import path from 'node:path';import vm from 'node:vm';import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
 import {CANONICAL_CATEGORIES,canonicalCategoryId,categoryLabel,buyerProductCategories} from '../shared/category-filter-core.mjs';
 import {legacyAdvancedCategories,legacyServiceDataMap} from './legacy_catalog_source.mjs';
-const root=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..');
+const root=path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const src=fs.readFileSync(path.join(root,'js/app/83-category-photos.js'),'utf8');
 const win={skh:{canonicalCategoryId,categoryLabel,buyerProductCategories:()=>buyerProductCategories(Object.keys(legacyAdvancedCategories())),advancedCategories:legacyAdvancedCategories()}};
 const doc={readyState:'complete',getElementById:()=>null,addEventListener(){},querySelectorAll:()=>[]};

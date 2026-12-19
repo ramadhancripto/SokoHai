@@ -1,6 +1,17 @@
 // Production renderers/ranking and styles with controlled image fixtures of different intrinsic ratios; no production/session data is changed.
-import assert from 'node:assert/strict';import fs from 'node:fs';import {chromium} from 'playwright';
-const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');const boot=read('js/app/00-bootstrap.js');const cards=boot.slice(boot.indexOf('// Ikoni ndogo ya SVG (stroke)'),boot.indexOf('skh.renderFeedUI = function'));const icons=read('js/18-icons.js');const productJs=read('js/app/07-product.js');const gallery=productJs.slice(productJs.indexOf('window.skhRenderProductGalleryMedia = function'),productJs.indexOf('window.openProduct = async function'));
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const read = p => fs.readFileSync(path.join(__dirname, '../', p), 'utf8');
+const boot = read('js/app/00-bootstrap.js');
+const cards = boot.slice(boot.indexOf('// Ikoni ndogo ya SVG (stroke)'), boot.indexOf('skh.renderFeedUI = function'));
+const icons = read('js/18-icons.js');
+const productJs = read('js/app/07-product.js');
+const gallery = productJs.slice(productJs.indexOf('window.skhRenderProductGalleryMedia = function'), productJs.indexOf('window.openProduct = async function'));
 const browser=await chromium.launch(),widths=process.env.TEST_WIDTHS?process.env.TEST_WIDTHS.split(',').map(Number):[320,360,390,430,768,1024,1280,1440];
 const p=await browser.newPage({viewport:{width:widths[0],height:900}}),errors=[];p.on('pageerror',e=>errors.push(e.message));
 await p.route('http://127.0.0.1:4173/',async r=>{let x=await r.fetch();await r.fulfill({response:x,body:(await x.text()).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'')})});
@@ -39,7 +50,7 @@ for(const width of widths){
  }
  // Native card interaction remains routed through existing openProduct.
  assert.ok(await p.evaluate(()=>__open.length>0),'card action did not route through openProduct');
- if(width===390||width===1440){fs.mkdirSync(new URL('../test-artifacts',import.meta.url),{recursive:true});for(const rid of ['slider1','slider2','slider3','slider4'])await p.locator('#'+rid).evaluate(e=>e.scrollLeft=0);await p.screenshot({path:new URL(`../test-artifacts/listing-intrinsic-${width}.png`,import.meta.url).pathname,fullPage:width===390,timeout:60000});if(width===390){await p.locator('#homeServicesTest').screenshot({path:new URL('../test-artifacts/home-services-390.png',import.meta.url).pathname});await p.locator('#homeTransportTest').screenshot({path:new URL('../test-artifacts/home-transport-390.png',import.meta.url).pathname});}}
+ if(width===390||width===1440){fs.mkdirSync(path.join(__dirname, '../test-artifacts'),{recursive:true});for(const rid of ['slider1','slider2','slider3','slider4'])await p.locator('#'+rid).evaluate(e=>e.scrollLeft=0);await p.screenshot({path:path.join(__dirname, `../test-artifacts/listing-intrinsic-${width}.png`),fullPage:width===390,timeout:60000});if(width===390){await p.locator('#homeServicesTest').screenshot({path:path.join(__dirname, '../test-artifacts/home-services-390.png')});await p.locator('#homeTransportTest').screenshot({path:path.join(__dirname, '../test-artifacts/home-transport-390.png')});}}
  // No signals must not claim there are no listings, nor invent ranked results.
  await p.evaluate(()=>{skh.userLat=null;skh.userLon=null;skh.renderMarketplaceSections([{id:'ordinary',title:'Bidhaa',price:100,collectionName:'products'}])});
  assert.match(await p.evaluate(()=>document.getElementById('skhRailsAllEmpty')?.innerText||''),/Hakuna matokeo kwenye safu/);

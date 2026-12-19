@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Isolated browser test for the hosted deep-link router. Avoid loading product-preview modules:
 // they initialize mock auth asynchronously and made this routing test race-prone.
@@ -27,7 +31,7 @@ try {
       window.openChatWithUser = (uid, name) => { window.__openedChat = { type: 'direct', id: uid, name }; };
       window.skhChatOpenGroupRow = gid => { window.__openedChat = { type: 'group', id: gid }; };
     });
-    await page.addScriptTag({ path: new URL('../js/app/126-push.js', import.meta.url).pathname });
+    await page.addScriptTag({ path: path.join(__dirname, '../js/app/126-push.js') });
     await page.waitForFunction(() => window.__openedChat !== null, { timeout: 5000 });
     const actual = await page.evaluate(() => ({ route: window.__openedChat, query: location.search }));
     assert.equal(actual.route.type, expectedType); checks++;

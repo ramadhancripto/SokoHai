@@ -9,8 +9,9 @@
 import { chromium } from 'playwright';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
+const ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const APP = process.env.SKH_APP_URL || 'http://127.0.0.1:5055/';
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('  PASS ' + m); };
 

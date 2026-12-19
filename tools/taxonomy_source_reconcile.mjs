@@ -20,10 +20,11 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const SRC = path.join(ROOT, 'docs/taxonomy-source/SOKOHAI-TAXONOMY-01-44-OWNER-SOURCE-2026-11-06.txt');
 const OUT_JSON = path.join(ROOT, 'docs/taxonomy-source/reconciliation-2026-11-06.json');
 const OUT_MD = path.join(ROOT, 'docs/taxonomy-source/RECONCILIATION-2026-11-06.md');

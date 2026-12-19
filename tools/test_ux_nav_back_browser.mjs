@@ -15,9 +15,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
-const root = path.resolve(new URL('..', import.meta.url).pathname);
+const root = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const BASE_URL = process.env.BASE_URL || 'http://127.0.0.1:5055/';
 const AUTH_HOST = `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST || '127.0.0.1:9099'}`;
 const FS_HOST = `http://${process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8085'}`;

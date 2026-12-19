@@ -1,5 +1,6 @@
 import fs from 'node:fs'; import path from 'node:path';
-const root=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..'); const r=p=>fs.readFileSync(path.join(root,p),'utf8');
+import { fileURLToPath } from 'node:url';
+const root=path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..'); const r=p=>fs.readFileSync(path.join(root,p),'utf8');
 const nav=r('css/29-nav-dict.css'), group=r('js/app/73-group-soga.js'), groups=r('js/app/69-chat-groups.js'), go=r('js/app/74-group-order-system.js');
 const nego=r('css/17-negotiation-form.css'), late=r('css/27-visual-audit-fixes.css'), profile=r('css/28-my-profile.css'), discover=r('css/30-discover-engine.css');
 const logistics=r('css/23-logistics-market.css'), delivery=r('css/22-delivery-choice.css'), dash=r('js/app/10-dashboard-tabs.js'), admin=r('js/app/16-pos-admin-jobs.js'), social=r('html/06-modals-social.html'), socialjs=r('js/app/28-buyer-engagement.js');

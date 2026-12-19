@@ -9,7 +9,8 @@
  *   product types -> reported (translated / total); untranslated ones are shown as stored.
  * Usage: node tools/build_taxonomy_i18n.mjs [--check]   (--check: fail if the generated file is stale) */
 import fs from 'node:fs'; import path from 'node:path';
-const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
+import { fileURLToPath } from 'node:url';
+const ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const SRC = path.join(ROOT, 'docs/taxonomy/i18n/taxonomy-i18n.tsv'), OUT = path.join(ROOT, 'shared/taxonomy-i18n-data.mjs');
 const rows = fs.readFileSync(SRC, 'utf8').split('\n').filter(l => l && !l.startsWith('#')).map(l => l.split('\t'));
 const map = new Map();

@@ -1,4 +1,4 @@
-/* Functional smoke test — MEDIA + FIRST-LEVEL DESIGNING (2026-09-24).
+/* Functional smoke test â€” MEDIA + FIRST-LEVEL DESIGNING (2026-09-24).
    Boots the REAL Creator Studio module in jsdom against a stubbed
    00-bootstrap (Firebase) and the real creative model/renderer/palettes,
    then exercises: tab structure, Add Media, crop, video overlay, MEDIA tab,
@@ -17,9 +17,9 @@ fs.mkdirSync(path.join(root,'.tmp'),{recursive:true});
 const harness=fs.mkdtempSync(path.join(root,'.tmp','skh-studio-'));
 fs.mkdirSync(path.join(harness,'creative'),{recursive:true});
 for(const f of ['creative-model.js','creative-history.js','creative-svg-renderer.js']){
-  fs.symlinkSync(path.join(root,'js/app/creative',f),path.join(harness,'creative',f));
+  fs.copyFileSync(path.join(root,'js/app/creative',f),path.join(harness,'creative',f));
 }
-fs.symlinkSync(path.join(root,'js/app/95-creative-studio.js'),path.join(harness,'95-creative-studio.js'));
+fs.copyFileSync(path.join(root,'js/app/95-creative-studio.js'),path.join(harness,'95-creative-studio.js'));
 
 fs.writeFileSync(path.join(harness,'00-bootstrap.js'),`
 export const skh={
@@ -66,7 +66,7 @@ assert.ok($('#skhCreativeStudio'),'studio shell opens');
 /* 1. the required 7-tab structure, in order */
 const tabs=[...w.document.querySelectorAll('#skhCreativeStudio nav [data-tab]')].map(b=>b.dataset.tab);
 assert.deepEqual(tabs,['basic','design','motion','media','cta','schedule','advanced'],'7 tabs in order');
-console.log('  · tabs BASIC·DESIGN·MOTION·MEDIA·CTA·SCHEDULE·ADVANCED ✔');
+console.log('  Â· tabs BASICÂ·DESIGNÂ·MOTIONÂ·MEDIAÂ·CTAÂ·SCHEDULEÂ·ADVANCED âœ”');
 
 /* 2. DESIGN tab hosts Add Media + basic tools (crop appears once media exists) */
 click('#skhCreativeStudio nav [data-tab="design"]');
@@ -74,7 +74,7 @@ let lib=$('#csLibrary').innerHTML;
 ['csAddMediaFile','openmedialibrary','csAddMediaUrl','data-add="shape"','csLogoFile','data-tab="templates"']
   .forEach(s=>assert.ok(lib.includes(s),'DESIGN missing: '+s));
 assert.ok(lib.includes('Hakuna media bado'),'clean empty state before media');
-console.log('  · DESIGN hosts Add Media + text/logo/shapes/templates ✔');
+console.log('  Â· DESIGN hosts Add Media + text/logo/shapes/templates âœ”');
 
 /* 3. Add Media via URL -> instant canvas preview + crop controls appear */
 $('#csAddMediaUrl').value='https://example.com/bidhaa.png';
@@ -84,7 +84,7 @@ assert.ok(imgEl&&imgEl.getAttribute('href').includes('bidhaa.png'),'media appear
 lib=$('#csLibrary').innerHTML;
 ['data-crop-aspect="1:1"','data-crop-aspect="16:9"','data-crop-aspect="9:16"','data-crop-aspect="custom"','data-prop="style.cropX"','data-prop="style.zoom"','data-a="fitcanvas"','data-align="center"']
   .forEach(s=>assert.ok(lib.includes(s),'crop/size controls missing after media: '+s));
-console.log('  · URL media appears on canvas instantly + crop/size controls ✔');
+console.log('  Â· URL media appears on canvas instantly + crop/size controls âœ”');
 
 /* 4. crop 1:1 applied to the selected media layer + persisted to draft */
 click('[data-crop-aspect="1:1"]');
@@ -96,7 +96,7 @@ assert.ok(im,'image layer saved');
 assert.equal(im.cropAspect,'1:1');
 assert.equal(im.width,im.height,'1:1 crop makes square frame');
 assert.ok(im.src.includes('bidhaa.png'));
-console.log('  · crop 1:1 applied + persisted (save chain intact) ✔');
+console.log('  Â· crop 1:1 applied + persisted (save chain intact) âœ”');
 
 /* 5. layer ops: duplicate + order buttons work */
 const before=draft.layers.length;
@@ -104,7 +104,7 @@ click('[data-op="duplicate"]');
 click('[data-a="save"]');
 const draft2=JSON.parse(w.localStorage.getItem(draftKey));
 assert.equal(draft2.layers.length,before+1,'duplicate layer adds one');
-console.log('  · duplicate layer works ✔');
+console.log('  Â· duplicate layer works âœ”');
 
 /* 6. video layer -> live preview overlay on canvas */
 await w.SokoHaiCreativeStudio.open({creative:{format:'landscape',layers:[
@@ -115,7 +115,7 @@ assert.ok(vid,'video overlay exists on canvas');
 assert.ok(vid.src.includes('video.mp4'),'overlay plays the layer source');
 assert.equal(vid.muted,true,'respects videoMeta.muted');
 assert.equal(vid.loop,true,'respects videoMeta.loop');
-console.log('  · video live preview overlay on canvas ✔');
+console.log('  Â· video live preview overlay on canvas âœ”');
 
 /* 7. MEDIA tab = playback + trim (no uploader) */
 click('#skhCreativeStudio nav [data-tab="media"]');
@@ -124,7 +124,7 @@ assert.ok(lib.includes('data-vmeta="trimStart"')&&lib.includes('data-vmeta="trim
 assert.ok(lib.includes('togglevideo')&&lib.includes('togglevideomute'),'play/mute controls');
 assert.ok(lib.includes('posterUrl'),'poster control');
 assert.ok(!lib.includes('csAddMediaFile')&&!lib.includes('type="file"'),'MEDIA tab has no uploader');
-console.log('  · MEDIA tab: playback + trim + poster, no duplicate uploader ✔');
+console.log('  Â· MEDIA tab: playback + trim + poster, no duplicate uploader âœ”');
 
 /* 8. MOTION tab = animation engine */
 click('#skhCreativeStudio nav [data-tab="motion"]');
@@ -149,7 +149,7 @@ assert.ok(lib.includes('data-tab="timeline"'),'deep timeline stays Advanced');
 assert.ok(lib.includes('data-a="eraser"'),'advanced masking stays Advanced');
 assert.ok(!lib.includes('data-tab="text"'),'basic text not in Advanced');
 assert.ok(!lib.includes('data-tab="elements"'),'basic shapes not in Advanced');
-console.log('  · MOTION/CTA/SCHEDULE/ADVANCED contracts ✔');
+console.log('  Â· MOTION/CTA/SCHEDULE/ADVANCED contracts âœ”');
 
 /* 12. Preview modes reuse the Home card renderer + fullscreen */
 click('[data-a="preview"]');
@@ -157,7 +157,7 @@ const sheet=$('#csSheet').innerHTML;
 assert.ok(sheet.includes('fake-home-card'),'Feed/Card preview uses skhAdvertisementCardHtml');
 assert.ok(sheet.includes('Mobile / Story')&&sheet.includes('Desktop / Web'),'mobile + desktop modes');
 assert.ok(sheet.includes('Fullscreen preview'),'fullscreen mode');
-console.log('  · preview modes (card/mobile/desktop/fullscreen) ✔');
+console.log('  Â· preview modes (card/mobile/desktop/fullscreen) âœ”');
 
 /* 13. Media Library bridge: studio is a target of the EXISTING library */
 $('#csSheet').hidden=true;
@@ -168,9 +168,9 @@ w.skhStudioApplyLibraryMedia('https://example.com/library-media.png','image');
 click('[data-a="save"]');
 const draft3=JSON.parse(w.localStorage.getItem(draftKey));
 assert.ok(draft3.layers.some(l=>(l.src||'').includes('library-media.png')),'library selection lands as a layer');
-console.log('  · existing Media Library bridge works ✔');
+console.log('  Â· existing Media Library bridge works âœ”');
 
-console.log('STUDIO MEDIA+DESIGN FUNCTIONAL TESTS: ALL PASS ✔');
+console.log('STUDIO MEDIA+DESIGN FUNCTIONAL TESTS: ALL PASS âœ”');
 `);
 
 execFileSync(process.execPath,['--preserve-symlinks','--preserve-symlinks-main',path.join(harness,'run.mjs')],{stdio:'inherit'});

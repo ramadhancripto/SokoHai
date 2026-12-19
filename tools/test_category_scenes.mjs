@@ -3,10 +3,11 @@
  * groups) resolve to the original 4:3 scene artwork; every file is generated from tools/build_category_scenes.mjs
  * (reproducible, no external references, no scripts, small), and category IDs / labels are unchanged. */
 import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import { CANONICAL_CATEGORIES, canonicalCategoryId, categoryLabel, buyerProductCategories } from '../shared/category-filter-core.mjs';
 import { legacyAdvancedCategories } from './legacy_catalog_source.mjs';
 import { SCENES } from './build_category_scenes.mjs';
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const root = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const src = fs.readFileSync(path.join(root, 'js/app/83-category-photos.js'), 'utf8');
 const win = { skh: { canonicalCategoryId, categoryLabel, buyerProductCategories: () => buyerProductCategories(Object.keys(legacyAdvancedCategories())), advancedCategories: legacyAdvancedCategories() } };
 const ctx = { window: win, document: { readyState: 'complete', getElementById: () => null, addEventListener() {}, querySelectorAll: () => [] }, setInterval: () => 0, clearInterval() {}, setTimeout: () => 0,

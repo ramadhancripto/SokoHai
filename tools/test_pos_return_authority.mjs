@@ -134,8 +134,13 @@ console.log('POS-4B server return authority checks passed');
 })();
 `;
 
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
 execFileSync(process.execPath, ['--input-type=commonjs', '-'], {
-  cwd: new URL('..', import.meta.url).pathname,
+  cwd: path.join(__dirname, '..'),
   input: child,
   encoding: 'utf8',
   stdio: ['pipe', 'inherit', 'inherit']

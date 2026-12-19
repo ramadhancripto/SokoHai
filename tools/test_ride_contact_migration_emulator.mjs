@@ -9,13 +9,15 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 const require = createRequire(import.meta.url);
 if (!process.env.FIRESTORE_EMULATOR_HOST) { console.error('BLOCKED: emulator required'); process.exit(2); }
 const PROJECT = process.env.GCLOUD_PROJECT || 'demo-sokohai';
 const admin = require('../functions/node_modules/firebase-admin');
 admin.initializeApp({ projectId: PROJECT });
 const db = admin.firestore();
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const SCRIPT = path.join(ROOT, 'tools/migrate_ride_contact_private.mjs');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ridemig-'));
 let pass = 0, fail = 0;

@@ -4,7 +4,8 @@
 // browser. Nothing is modified.
 import fs from 'node:fs';
 import path from 'node:path';
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+import { fileURLToPath } from 'node:url';
+const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 function grab(file, name) {
     const s = fs.readFileSync(path.join(ROOT, file), 'utf8');

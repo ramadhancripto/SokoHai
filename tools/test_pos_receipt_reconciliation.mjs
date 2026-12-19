@@ -35,4 +35,9 @@ console.log('POS-5 receipt reconciliation checks passed');
 })();
 `;
 
-execFileSync(process.execPath, ['--input-type=commonjs', '-'], { cwd: new URL('..', import.meta.url).pathname, input: child, encoding: 'utf8', stdio: ['pipe', 'inherit', 'inherit'] });
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+execFileSync(process.execPath, ['--input-type=commonjs', '-'], { cwd: path.join(__dirname, '..'), input: child, encoding: 'utf8', stdio: ['pipe', 'inherit', 'inherit'] });
