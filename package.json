@@ -103,7 +103,7 @@
   },
   "dependencies": {
     "acorn": "^8.19.0",
-    "firebase": "^13.4.0",
+    "firebase": "^13.5.1",
     "firebase-tools": "^15.36.0"
   }
 }
