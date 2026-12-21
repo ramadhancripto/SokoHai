@@ -83,11 +83,16 @@ async function main() {
     assert((await get('sales/' + sid)).voidStatus !== 'VOIDED', 'sale not voided');
   });
   await test('P6 no auth -> refused; missing reason / bad key -> invalid-argument', async () => {
-    const s = await sell(1); assert(s.ok, 'sale');
-    assert(!(await call('posVoid', null, voidReq(s.data.saleId, key('void')))).ok, 'no auth');
-    const r1 = await call('posVoid', OWNER, voidReq(s.data.saleId, key('void'), { reason: '' })); eq(r1.code, 'invalid-argument', 'no reason');
-    const r2 = await call('posVoid', OWNER, voidReq(s.data.saleId, 'x')); eq(r2.code, 'invalid-argument', 'short key');
-    eq((await get('products/soap')).stock, 18, 'nothing restored (19 - 1 sold)');
+    // OWNER's previous scenarios use all ten financial calls in its rate window.
+    // Use OTHER's own sale to test request validation without changing the limiter.
+    await db.doc('products/soap-other').set({ userId: 'mbaya', businessId: 'B2', storeId: 'S2', title: 'Sabuni', price: 1000, stock: 20 });
+    const s = await call('posSale', OTHER, { idempotencyKey: key('pos-sale'), items: [{ productId: 'soap-other', quantity: 1, unitMode: 'pc', pricingMode: 'retail' }], payment: { method: 'Cash', cashReceived: 1000 } });
+    assert(s.ok, JSON.stringify(s));
+    const req = voidReq(s.data.saleId, key('void'), { businessId: 'B2', storeId: 'S2' });
+    eq((await call('posVoid', null, req)).code, 'unauthenticated', 'no auth');
+    const r1 = await call('posVoid', OTHER, { ...req, reason: '' }); eq(r1.code, 'invalid-argument', 'no reason');
+    const r2 = await call('posVoid', OTHER, { ...req, idempotencyKey: 'x' }); eq(r2.code, 'invalid-argument', 'short key');
+    eq((await get('products/soap-other')).stock, 19, 'nothing restored (20 - 1 sold)');
   });
   await test('P7 posReceipt VOID: owner gets one receipt (replay same id); other business refused', async () => {
     const req = { idempotencyKey: key('rcpt'), businessId: 'B1', storeId: 'S1', transactionType: 'VOID', originalSaleId: sale1, voidId: (void1 && (void1.voidId || void1.id)) || ('void_' + voidKey) };
@@ -142,6 +147,8 @@ async function main() {
 
   console.log(`\nMODULE 2 POS AUTHORITY (emulator): ${pass} passed, ${fail} failed`);
   if (fail) console.log('FAILED: ' + failures.join(' | '));
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
-main().catch((e) => { console.error('FATAL', e); process.exit(1); });
+main().catch((e) => { console.error('FATAL', e); process.exitCode = 1; })
+  .finally(() => admin.app().delete())
+  .catch((e) => { console.error('Firestore cleanup failed', e); process.exitCode = 1; });

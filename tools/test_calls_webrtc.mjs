@@ -8,8 +8,109 @@
    Matumizi:  source /home/user/pw.sh && node tools/test_calls_webrtc.mjs
    ===================================================================== */
 import { chromium } from 'playwright';
+import { readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { networkInterfaces } from 'node:os';
+import { localSdk } from './e2e-emulator/sdk.cjs';
 
 const BASE = process.env.SKH_URL || 'http://localhost:8080/';
+const PROJECT = 'demo-sokohai';
+const EMULATORS = { FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099', FIRESTORE_EMULATOR_HOST: '127.0.0.1:8085' };
+const SDK_URL = /^https:\/\/www\.gstatic\.com\/firebasejs\/10\.8\.1\/firebase-[\w-]+\.js$/;
+
+function isolatedSdk() {
+  if (process.env.SKH_E2E_OFFLINE !== '1' || process.env.GCLOUD_PROJECT !== PROJECT ||
+      !['http://localhost:5055/', 'http://127.0.0.1:5055/'].includes(BASE) ||
+      Object.entries(EMULATORS).some(([key, value]) => process.env[key] !== value)) {
+    throw new Error('Emulator calls require the offline demo project and canonical loopback endpoints');
+  }
+  return localSdk();
+}
+
+async function isolateContext(ctx, sdk) {
+  // Permit real UDP only between addresses assigned to this machine. Do not
+  // hand Chromium a remote candidate or a STUN/TURN server from test state.
+  const addresses = Object.values(networkInterfaces()).flat().map(({ address }) => address);
+  await ctx.addInitScript(addresses => {
+    const local = new Set(addresses);
+    const NativePeer = window.RTCPeerConnection;
+    const safeCandidate = line => {
+      const fields = line.trim().split(/\s+/);
+      return fields[2]?.toLowerCase() === 'udp' && local.has(fields[4]) && fields[6] === 'typ' && fields[7] === 'host';
+    };
+    const checkConfig = config => {
+      if (config?.iceServers?.length || config?.iceTransportPolicy === 'relay') {
+        throw new Error('Isolated app call forbids external ICE servers');
+      }
+      return config;
+    };
+    let peer;
+    let rejected = 0;
+    window.__skhTestMedia = async () => {
+      if (!peer) return null;
+      const stats = await peer.getStats();
+      const pairs = [...stats.values()].filter(s => s.type === 'transport' && s.selectedCandidatePairId)
+        .map(s => stats.get(s.selectedCandidatePairId)).filter(Boolean);
+      return {
+        ice: peer.iceConnectionState, connection: peer.connectionState, signaling: peer.signalingState,
+        rejected,
+        candidateTypes: [...stats.values()].filter(s => /^(local|remote)-candidate$/.test(s.type))
+          .map(s => [s.type, s.candidateType, s.protocol]),
+        pairs: pairs.map(pair => {
+          const localCandidate = stats.get(pair.localCandidateId), remoteCandidate = stats.get(pair.remoteCandidateId);
+          return { state: pair.state, nominated: pair.nominated,
+            local: localCandidate?.candidateType, remote: remoteCandidate?.candidateType,
+            protocol: localCandidate?.protocol, sameMachine: local.has(localCandidate?.address) && local.has(remoteCandidate?.address) };
+        }),
+        receivers: peer.getReceivers().map(({ track }) => ({ kind: track?.kind, state: track?.readyState })),
+        rtp: [...stats.values()].filter(s => /^(inbound|outbound)-rtp$/.test(s.type)).map(s => ({
+          id: s.id, type: s.type, kind: s.kind, packets: s.packetsReceived ?? s.packetsSent,
+          bytes: s.bytesReceived ?? s.bytesSent
+        }))
+      };
+    };
+    window.RTCPeerConnection = class extends NativePeer {
+      constructor(config) { super(checkConfig(config)); peer = this; rejected = 0; }
+      setConfiguration(config) { return super.setConfiguration(checkConfig(config)); }
+      addIceCandidate(candidate) {
+        if (candidate?.candidate && !safeCandidate(candidate.candidate)) {
+          rejected++;
+          return Promise.reject(new Error('Isolated app call rejected a nonlocal ICE candidate'));
+        }
+        return super.addIceCandidate(candidate);
+      }
+      setRemoteDescription(description) {
+        if (description?.sdp?.split(/\r?\n/).some(line => line.startsWith('a=candidate:') && !safeCandidate(line))) {
+          rejected++;
+          return Promise.reject(new Error('Isolated app call rejected a nonlocal SDP candidate'));
+        }
+        return super.setRemoteDescription(description);
+      }
+    };
+  }, addresses);
+  await ctx.route(/^https?:\/\//, route => {
+    const url = new URL(route.request().url());
+    if (SDK_URL.test(url.href)) {
+      return route.fulfill({ contentType: 'application/javascript', body: readFileSync(join(sdk, basename(url.pathname))) });
+    }
+    if (url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname) &&
+        ['5055', '8085', '9099', '9199'].includes(url.port)) return route.continue();
+    return route.abort();
+  });
+}
+
+async function verifyBrowserEmulators(page) {
+  await page.waitForFunction(() => window.skh?.auth && window.skh?.emulator, null, { timeout: 60000 });
+  const isolated = await page.evaluate(project => {
+    const { fApp, auth, emulator } = window.skh;
+    const loopback = host => ['localhost', '127.0.0.1'].includes(host);
+    return fApp?.options?.projectId === project && emulator.projectId === project &&
+      auth.emulatorConfig?.protocol === 'http' && loopback(auth.emulatorConfig.host) &&
+      Number(auth.emulatorConfig.port) === 9099 && loopback(emulator.firestore?.host) &&
+      Number(emulator.firestore.port) === 8085;
+  }, PROJECT);
+  if (!isolated) throw new Error('Browser did not attach to the expected demo emulators');
+}
 
 let pass = 0, fail = 0;
 function ok(name, cond, extra) {
@@ -38,25 +139,49 @@ const SEED = (uid, partner, partnerName, myName) => {
    single-context BroadcastChannel mode is kept. */
 const AUTH_EMU = process.env.FIREBASE_AUTH_EMULATOR_HOST || '';
 const REAL = !!AUTH_EMU;
+const sdk = REAL ? isolatedSdk() : null;
 const PW = 'Siri-' + Date.now().toString(36) + '-9';
-async function realUser(tag) {
+async function realUser(tag, displayName) {
   const email = tag + '-' + Date.now().toString(36) + '@example.test';
-  const r = await fetch(`http://${AUTH_EMU}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: PW, returnSecureToken: true }) });
-  const j = await r.json(); return { uid: j.localId, email };
+  const r = await fetch(`http://${AUTH_EMU}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo`, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000), headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: PW, returnSecureToken: true }) });
+  if (!r.ok) throw new Error(`Disposable Auth signup failed: ${r.status}`);
+  const { localId, idToken } = await r.json();
+  if (!localId || !idToken) throw new Error('Disposable Auth signup did not return an identity');
+  const profile = await fetch(`http://${AUTH_EMU}/identitytoolkit.googleapis.com/v1/accounts:update?key=demo`, {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000), headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ idToken, displayName })
+  });
+  if (!profile.ok || (await profile.json()).displayName !== displayName) {
+    throw new Error(`Disposable Auth display name was not saved: ${profile.status}`);
+  }
+  return { uid: localId, email };
 }
 async function boot(ctx, uid, partner, partnerName, myName, email) {
   const p = await ctx.newPage();
   if (email) {
     await p.goto(BASE, { waitUntil: 'domcontentloaded' });
-    await p.waitForFunction(() => window.skh && window.skh.__authResolved !== undefined && window.skh.signInWithEmailAndPassword, null, { timeout: 60000 }).catch(() => {});
-    await p.evaluate(async ([e, pw]) => { await window.skh.signInWithEmailAndPassword(window.skh.auth, e, pw); }, [email, PW]);
-    await p.waitForTimeout(1500);
+    await verifyBrowserEmulators(p);
+    await p.evaluate(async ([e, pw, expectedUid, expectedName]) => {
+      const result = await window.skh.signInWithEmailAndPassword(window.skh.auth, e, pw);
+      if (result.user.uid !== expectedUid || result.user.displayName !== expectedName) {
+        throw new Error('Unexpected signed-in emulator identity');
+      }
+    }, [email, PW, uid, myName]);
   }
   p.on('pageerror', e => console.log('[pageerror]', uid, e.message.slice(0, 140)));
   await p.goto(BASE, { waitUntil: 'domcontentloaded' });
-  await p.waitForTimeout(6500);
-  const w = await p.$('button:has-text("ENDELEA NDANI")');
-  if (w) { try { await w.click({ timeout: 1200 }); } catch (e) {} }
+  if (email) {
+    await verifyBrowserEmulators(p);
+    await p.waitForFunction(expected => window.skh.auth.currentUser?.uid === expected && window.skh.currentUser?.uid === expected, uid, { timeout: 30000 });
+  } else await p.waitForTimeout(6500);
+  const w = p.locator('#welcomeModal .welcome-cta');
+  if (await w.isVisible()) {
+    await w.click({ timeout: 3000 });
+    await w.waitFor({ state: 'hidden', timeout: 3000 });
+    console.log('  welcome: visible CTA dismissed onboarding');
+  } else {
+    console.log('  welcome: onboarding not visible; no click');
+  }
   await p.waitForTimeout(800);
   await p.evaluate(`(${SEED.toString()})(${JSON.stringify(uid)}, ${JSON.stringify(partner)}, ${JSON.stringify(partnerName)}, ${JSON.stringify(myName)})`);
   await p.waitForTimeout(600);
@@ -78,16 +203,22 @@ const b = await chromium.launch({
     '--no-sandbox',
     '--use-fake-ui-for-media-stream',
     '--use-fake-device-for-media-stream',
-    '--autoplay-policy=no-user-gesture-required'
+    '--autoplay-policy=no-user-gesture-required',
+    ...(REAL ? ['--proxy-server=http://127.0.0.1:1', '--disable-features=WebRtcHideLocalIpsWithMdns'] : [])
   ]
 });
-const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, permissions: ['microphone', 'camera'] });
-const ctxB = REAL ? await b.newContext({ viewport: { width: 1280, height: 900 }, permissions: ['microphone', 'camera'] }) : ctx;
-const UA = REAL ? await realUser('calla') : { uid: 'userA' }, UB = REAL ? await realUser('callb') : { uid: 'userB' };
+try {
+const ctxOptions = { viewport: { width: 1280, height: 900 }, permissions: ['microphone', 'camera'], ...(REAL ? { serviceWorkers: 'block' } : {}) };
+const ctx = await b.newContext(ctxOptions);
+const ctxB = REAL ? await b.newContext(ctxOptions) : ctx;
+if (REAL) await Promise.all([isolateContext(ctx, sdk), isolateContext(ctxB, sdk)]);
+const callerName = 'Duka la Kariakoo', calleeName = 'Amina Mwikwabe';
+const UA = REAL ? await realUser('calla', callerName) : { uid: 'userA' };
+const UB = REAL ? await realUser('callb', calleeName) : { uid: 'userB' };
 
 console.log('\n[1] Vifaa viwili: A (mwigizaji) na B (mpokeaji)');
-const A = await boot(ctx, UA.uid, UB.uid, 'Duka la Kariakoo', 'Duka la Kariakoo', UA.email);
-const B = await boot(ctxB, UB.uid, UA.uid, 'Amina Mwikwabe', 'Amina Mwikwabe', UB.email);
+const A = await boot(ctx, UA.uid, UB.uid, calleeName, callerName, UA.email);
+const B = await boot(ctxB, UB.uid, UA.uid, callerName, calleeName, UB.email);
 console.log('  transport: ' + (REAL ? 'firestore (real users, emulator rules)' : 'local BroadcastChannel'));
 
 await A.bringToFront();
@@ -101,7 +232,7 @@ const incVisible = await B.evaluate(() => {
 });
 ok('B anaona simu inayoingia', incVisible);
 const incName = await B.evaluate(() => (document.getElementById('skhCiName') || {}).textContent || '');
-ok('jina la mpigaji linaonekana kwa B', incName.indexOf('Duka') !== -1, incName);
+ok('jina la mpigaji linaonekana kwa B', incName.trim() === callerName, incName);
 
 await B.screenshot({ path: 'audit-shots/call-incoming-desktop.png' });
 
@@ -130,13 +261,50 @@ const media = async (page) => page.evaluate(() => {
     status: (document.getElementById('skhCallStatus') || {}).textContent
   };
 });
+async function verifyMedia(label, kinds) {
+  if (!REAL) return;
+  const sample = () => Promise.all([A, B].map(page => page.evaluate(() => window.__skhTestMedia())));
+  const before = await sample();
+  await A.waitForTimeout(2000);
+  const after = await sample();
+  const endpoints = after.map((current, i) => {
+    if (!current) return null;
+    const previous = new Map((before[i]?.rtp || []).map(row => [row.id, row]));
+    const deltas = current.rtp.flatMap(row => {
+      const old = previous.get(row.id);
+      return old ? [{ type: row.type, kind: row.kind, packets: row.packets - old.packets, bytes: row.bytes - old.bytes }] : [];
+    });
+    const { rtp, ...state } = current;
+    return { ...state, deltas };
+  });
+  ok(label + ': same-machine UDP host pairs and bidirectional RTP', endpoints.every(s =>
+    s && ['connected', 'completed'].includes(s.ice) && s.pairs.length > 0 &&
+    s.pairs.every(p => p.state === 'succeeded' && p.nominated && p.local === 'host' && p.remote === 'host' && p.protocol === 'udp' && p.sameMachine) &&
+    kinds.every(kind => s.receivers.some(t => t.kind === kind && t.state === 'live') &&
+      ['inbound-rtp', 'outbound-rtp'].every(type => s.deltas.some(r => r.type === type && r.kind === kind && r.packets > 0 && r.bytes > 0)))),
+    JSON.stringify(endpoints));
+  console.log('  media evidence ' + label + ': ' + JSON.stringify(endpoints));
+}
 const mA = await media(A), mB = await media(B);
 ok('A anapokea video halisi ya B', mA.remoteVideo && mA.remoteVideo[0] > 0, JSON.stringify(mA.remoteVideo));
 ok('B anapokea video halisi ya A', mB.remoteVideo && mB.remoteVideo[0] > 0, JSON.stringify(mB.remoteVideo));
 ok('video ya mbali inaonekana (full screen)', mA.hasRemoteClass && mB.hasRemoteClass);
 ok('muda wa simu unahesabiwa', /^\d+:\d\d$/.test(String(mA.status || '')), mA.status);
+if (REAL) {
+  const names = await Promise.all([A, B].map(page => page.locator('#skhCallName').textContent()));
+  ok('both active overlays name the other authenticated participant', names[0]?.trim() === calleeName && names[1]?.trim() === callerName, JSON.stringify(names));
+  ok('both endpoints agree on call identity and opposite roles', !!sA?.call?.id && sA.call.id === sB?.call?.id &&
+    [sA.call, sB.call].every(c => c.from === UA.uid && c.to === UB.uid) && sA.call.role === 'caller' && sB.call.role === 'callee');
+}
 
+await verifyMedia('desktop video', ['audio', 'video']);
 await A.waitForTimeout(2200);
+if (REAL) {
+  const seconds = text => /^\d+:\d{2}$/.test(text || '') ? text.split(':').reduce((m, s) => +m * 60 + +s) : NaN;
+  const later = await Promise.all([A, B].map(media));
+  ok('elapsed time advances on both connected overlays', later.every((sample, i) => seconds(sample.status) > seconds([mA, mB][i].status)),
+    JSON.stringify([[mA.status, mB.status], later.map(s => s.status)]));
+}
 await A.bringToFront();
 await A.screenshot({ path: 'audit-shots/call-video-desktop.png' });
 await B.bringToFront();
@@ -175,6 +343,7 @@ const audioOnly = await A.evaluate(() => {
   return { video: ov.classList.contains('is-video'), badge: (document.getElementById('skhCallBadge') || {}).textContent };
 });
 ok('skrini ya sauti haina video (avatar pekee)', audioOnly.video === false && /Sauti/.test(audioOnly.badge || ''), JSON.stringify(audioOnly));
+await verifyMedia('desktop audio', ['audio']);
 await A.screenshot({ path: 'audit-shots/call-audio-desktop.png' });
 
 await A.evaluate(() => window.skhCall.hangup('ended'));
@@ -198,6 +367,7 @@ const sM = await waitState(A, 'connected');
 const sM2 = await waitState(B, 'connected');
 ok('simu ya video inaunganishwa kwenye simu', !!sM && sM.state === 'connected' && !!sM2 && sM2.state === 'connected',
    JSON.stringify([sM, sM2]));
+await verifyMedia('mobile viewport video', ['audio', 'video']);
 await A.waitForTimeout(1500);
 await A.screenshot({ path: 'audit-shots/call-video-mobile.png' });
 const ctrlFits = await A.evaluate(() => {
@@ -211,7 +381,8 @@ ok('vitufe vya simu vinaingia kwenye skrini ya simu', ctrlFits && !ctrlFits.over
 await A.evaluate(() => window.skhCall.hangup('ended'));
 await A.waitForTimeout(800);
 
-await ctx.close(); if (ctxB !== ctx) await ctxB.close();
-await b.close();
 console.log('\nCALLS (WebRTC): ' + pass + '/' + (pass + fail) + ' passed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;
+} finally {
+  await b.close();
+}

@@ -9,7 +9,7 @@
 import { skh } from './00-bootstrap.js';
 
 const TRACK_GEO_CACHE = {};
-let liveWatchId = null;   // watch id ya GPS ya dereva (share location)
+let liveWatch = null; // one foreground driver session, including callbacks already queued
 let trackUnsub = null;    // onSnapshot ya ufuatiliaji live
 
 // Forward geocode ya jina la mahali -> [lat, lon] (cache ndani ya kumbukumbu)
@@ -284,38 +284,60 @@ window.shareMyLocation = function(rideId) {
     if (!skh.currentUser) { alert("Ingia kwanza!"); return; }
     if (!rideId) { alert("Safari haijabainishwa."); return; }
     if (!navigator.geolocation) { alert("Kifaa chako hakina GPS."); return; }
-    alert(" Tunaanza kushirikisha location yako LIVE kwa mnunuzi. Bonyeza 'Ruhusu' ukiombwa.");
-
-    const push = (pos) => {
-        const lat = pos.coords.latitude, lon = pos.coords.longitude;
-        if (typeof skh.getAddressName === 'function') {
-            skh.getAddressName(lat, lon).then(n => {
-                skh.updateDoc(skh.doc(skh.db, "ride_requests", rideId), {
-                    driverLat: lat, driverLon: lon,
-                    driverLocAt: new Date().toISOString(),
-                    driverLocName: n || 'Safarini'
-                }).catch(() => {});
-            }).catch(() => {});
-        } else {
-            skh.updateDoc(skh.doc(skh.db, "ride_requests", rideId), {
-                driverLat: lat, driverLon: lon,
-                driverLocAt: new Date().toISOString(),
-                driverLocName: 'Safarini'
-            }).catch(() => {});
+    stopDriverWatch();
+    const session = { id: null, uid: skh.currentUser.uid, revision: 0, warned: false };
+    liveWatch = session;
+    const current = () => liveWatch === session && skh.currentUser?.uid === session.uid;
+    const warn = text => {
+        if (session.warned) return;
+        session.warned = true;
+        if (typeof window.sokohaiToast === 'function') window.sokohaiToast(text, 'warn', 4500);
+        else alert(text);
+    };
+    const push = async (pos) => {
+        if (!current()) return;
+        const { latitude: lat, longitude: lon } = pos.coords;
+        if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
+        const revision = ++session.revision;
+        const observedAt = new Date(pos.timestamp || Date.now()).toISOString();
+        let name;
+        try { name = await skh.getAddressName?.(lat, lon); } catch (_) {}
+        if (!current() || revision !== session.revision) return;
+        try {
+            await skh.updateDoc(skh.doc(skh.db, 'ride_requests', rideId), {
+                driverLat: lat, driverLon: lon, driverLocAt: observedAt, driverLocName: name || 'Safarini'
+            });
+            if (current()) session.warned = false;
+        } catch (_) {
+            if (current()) warn('Imeshindikana kushirikisha eneo. Angalia muunganisho wako.');
         }
     };
-
-    // [LOCATION 2026-11-21] a failed fix is reported, never replaced by a guessed position
-    navigator.geolocation.getCurrentPosition(push, (err) => { if (typeof window.sokohaiToast === 'function') window.sokohaiToast(err && err.code === 1 ? 'Ruhusa ya eneo imezimwa — mahali pako hapashirikiwi.' : 'GPS haipatikani kwa sasa — mahali pako hapashirikiwi.', 'warn', 4500); });
-    if (liveWatchId) { try { navigator.geolocation.clearWatch(liveWatchId); } catch(e){} }
-    liveWatchId = navigator.geolocation.watchPosition(push, () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 });
+    const error = err => {
+        if (!current()) return;
+        if (err?.code === 1) stopDriverWatch();
+        warn(err?.code === 1 ? 'Ruhusa ya eneo imezimwa — mahali pako hapashirikiwi.' : 'GPS haipatikani kwa sasa — mahali pako hapashirikiwi.');
+    };
+    try {
+        session.id = navigator.geolocation.watchPosition(push, error, { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 });
+    } catch (_) {
+        error();
+        stopDriverWatch();
+    }
 };
+
+function stopDriverWatch() {
+    const session = liveWatch;
+    liveWatch = null;
+    if (session?.id != null) navigator.geolocation.clearWatch(session.id);
+}
+window.addEventListener('pagehide', stopDriverWatch);
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopDriverWatch(); });
+document.addEventListener('skh:auth-ready', () => {
+    if (liveWatch && liveWatch.uid !== skh.currentUser?.uid) stopDriverWatch();
+});
 
 // DEREVA: acha kushirikisha location live (last location inabaki kama kumbukumbu)
 window.stopSharingMyLocation = function() {
-    try {
-        if (liveWatchId) { navigator.geolocation.clearWatch(liveWatchId); }
-    } catch (e) {}
-    liveWatchId = null;
-    alert(" Umeshacha kushirikisha location live. Mahali pa mwisho palibaki kwa mnunuzi.");
+    stopDriverWatch();
+    alert('Umeshacha kushirikisha location live. Mahali pa mwisho palibaki kwa mnunuzi.');
 };

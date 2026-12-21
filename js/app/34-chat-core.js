@@ -2236,6 +2236,7 @@ import { skh } from './00-bootstrap.js';
                 }
             }
         } catch (eName) {}
+        if (previousCore.convId !== conv.id) cancelVoiceSession();
         var core = skh.chatCore = {
             convId: conv.id,
             partnerUid: partnerUid,
@@ -2761,6 +2762,7 @@ import { skh } from './00-bootstrap.js';
         // 1. [AUTHORITATIVE STATE INITIALIZATION - MAPEMA SANA]
         // Weka skh.currentChatUid na skh.chatCore PAPO HAPO ili sendInternal isipate 'no_partner' kamwe
         var deterministicConvId = convIdFor(uid, '');
+        if (skh.chatCore?.convId !== deterministicConvId) cancelVoiceSession();
         skh.currentChatUid = uid;
         skh.currentChatEmail = email || '';
         skh.chatPartner = partnerName || (email ? email.split('@')[0] : 'Mawasiliano');
@@ -3250,6 +3252,7 @@ import { skh } from './00-bootstrap.js';
             document.head.appendChild(spinStyle);
         }
 
+        cancelVoiceSession();
         if (isDesktopChat()) {
             skh.chatCore = null;
             skh.currentChatUid = null;
@@ -3322,6 +3325,7 @@ import { skh } from './00-bootstrap.js';
        wa awali lazima kifutwe. Vinginevyo mwanachama anaona INBOX YA WAKALA
        — ndicho kilichokuwa kikitokea. */
     function wipeChatStateForIdentity() {
+        cancelVoiceSession();
         try {
             inboxItems = [];
             inboxQuery = '';
@@ -3629,6 +3633,7 @@ import { skh } from './00-bootstrap.js';
 
     // Rudi kwenye orodha ya mazungumzo (mobile back button - LEAK FREE)
     window.skhChatBackToList = function () {
+        cancelVoiceSession();
         // [BACK-TO-INBOX FIX 2026-11] Zuia `skhChatOpen` yoyote iliyo njiani:
         // token ikibadilika, attach yake itajikataa yenyewe (ona attachConversation)
         // badala ya kufufua mazungumzo na kufunga inbox baada ya mtumiaji kurudi.
@@ -4533,7 +4538,13 @@ import { skh } from './00-bootstrap.js';
                 await navigator.share({ title: 'SokoHai', text: text, url: url });
                 return;
             }
-        } catch (e) { /* mtumiaji ameghairi */ }
+        } catch (e) {
+            // Cancellation is not consent to copy a private message or attachment URL.
+            if (e?.name !== 'AbortError' && typeof window.skhToast === 'function') {
+                window.skhToast(T('ch_share_fail', 'Imeshindwa kushiriki'), 'error', 2400);
+            }
+            return;
+        }
         try {
             await navigator.clipboard.writeText(text ? (text + ' ' + url) : url);
             if (typeof window.skhToast === 'function') window.skhToast(T('ch_copied', 'Imenakiliwa'), 'success', 2000);
@@ -6936,46 +6947,91 @@ import { skh } from './00-bootstrap.js';
         if (_legacyHandleChatFileUpload) return _legacyHandleChatFileUpload(e);
     };
 
-    // [PHASE 9] Rekodi ya sauti inaelekezwa kwenye mfumo mpya.
-    // [CHAT SHELL 2026-11] Rekodi sauti: kitufe chenyewe kinabadilika (mic
-    // nyekundu inayodunda) + chip yenye muda — badala ya `alert()` na
-    // kufuta ikoni (`btn.innerText=''`). Mantiki ya kupakia haijabadilika.
+    // A recording belongs to one account and conversation, not to the current composer.
+    let voiceSession = null;
+    let voicePermissionPending = false;
+    function ownsVoiceSession(session) {
+        return voiceSession === session && myUid() === session.uid && skh.chatCore?.convId === session.convId;
+    }
+    function stopVoiceTracks(session) {
+        const stream = session.stream;
+        session.stream = null;
+        stream?.getTracks().forEach(track => track.stop());
+    }
+    function clearVoiceSession(session) {
+        if (voiceSession !== session) return;
+        voiceSession = null;
+        window.skhChatRecChip?.(false);
+    }
+    function cancelVoiceSession() {
+        const session = voiceSession;
+        if (!session) return;
+        clearVoiceSession(session);
+        try {
+            if (session.rec?.state === 'recording') session.rec.stop();
+        } catch (error) {
+            console.warn('[chat voice] Could not stop canceled recorder', error);
+        } finally { stopVoiceTracks(session); }
+    }
+    window.addEventListener('pagehide', cancelVoiceSession);
+    document.addEventListener('skh:auth-ready', () => {
+        if (voiceSession && !ownsVoiceSession(voiceSession)) cancelVoiceSession();
+    });
     window.toggleVoiceRecord = async function () {
-        var btn = document.getElementById('voiceBtn');
-        if (!btn) return;
-        var stopUI = function () {
-            skh.isRecording = false;
-            if (typeof window.skhChatRecChip === 'function') window.skhChatRecChip(false);
-        };
-        if (!skh.isRecording) {
-            try {
-                var stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                var rec = new MediaRecorder(stream);
-                skh.mediaRecorder = rec; skh.audioChunks = [];
-                skh._recStream = stream;
-                rec.ondataavailable = function (ev) { if (ev.data.size > 0) skh.audioChunks.push(ev.data); };
-                rec.onstop = async function () {
-                    stopUI();
-                    try {
-                        var blob = new Blob(skh.audioChunks, { type: 'audio/webm' });
-                        var up = await window.skhUploadFromFile(blob, { resourceType: 'video' });
-                        var url = up && up.data && up.data.secure_url;
-                        if (url) await window.skhChatAttachMedia(url, 'audio', { kind: 'audio', size: blob.size, mime: 'audio/webm' });
-                    } catch (e) {
-                        if (typeof window.sokohaiToast === 'function') window.sokohaiToast(T('ch_voice_fail', 'Imeshindwa kutuma sauti.'), 'error', 3200);
-                        else alert(T('ch_voice_fail', 'Imeshindwa kutuma sauti.'));
-                    }
-                    try { if (skh._recStream) skh._recStream.getTracks().forEach(function (t) { t.stop(); }); } catch (eT) {}
-                };
-                rec.start(); skh.isRecording = true;
-                if (typeof window.skhChatRecChip === 'function') window.skhChatRecChip(true);
-            } catch (err) {
-                stopUI();
-                if (typeof window.sokohaiToast === 'function') window.sokohaiToast(T('ch_mic', 'Ruhusu kipaza sauti kwanza.'), 'error', 3400);
-                else alert(T('ch_mic', 'Ruhusu kipaza sauti kwanza.'));
+        if (!document.getElementById('voiceBtn') || voicePermissionPending) return;
+        if (voiceSession && !ownsVoiceSession(voiceSession)) cancelVoiceSession();
+        if (voiceSession) {
+            const session = voiceSession;
+            if (session.rec?.state !== 'recording') return;
+            try { session.rec.stop(); }
+            catch (_) { clearVoiceSession(session); }
+            finally { stopVoiceTracks(session); }
+            return;
+        }
+        const uid = myUid();
+        const convId = skh.chatCore?.convId;
+        if (!uid || !convId) return;
+        const session = { uid, convId, stream: null, rec: null, chunks: [] };
+        voiceSession = session;
+        const warn = text => typeof window.sokohaiToast === 'function' ? window.sokohaiToast(text, 'error', 3200) : alert(text);
+        try {
+            voicePermissionPending = true;
+            try { session.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+            finally { voicePermissionPending = false; }
+            if (!ownsVoiceSession(session)) {
+                clearVoiceSession(session);
+                stopVoiceTracks(session);
+                return;
             }
-        } else {
-            try { skh.mediaRecorder.stop(); } catch (e) { stopUI(); }
+            const rec = session.rec = new MediaRecorder(session.stream);
+            rec.ondataavailable = ev => { if (ev.data.size > 0) session.chunks.push(ev.data); };
+            rec.onerror = () => {
+                stopVoiceTracks(session);
+                if (ownsVoiceSession(session)) warn(T('ch_voice_fail', 'Imeshindwa kutuma sauti.'));
+                clearVoiceSession(session);
+            };
+            rec.onstop = async () => {
+                stopVoiceTracks(session);
+                if (!ownsVoiceSession(session)) { clearVoiceSession(session); return; }
+                window.skhChatRecChip?.(false);
+                try {
+                    const blob = new Blob(session.chunks, { type: rec.mimeType || session.chunks[0]?.type || 'audio/webm' });
+                    if (!blob.size) throw new Error('empty recording');
+                    const up = await window.skhUploadFromFile(blob, { resourceType: 'video' });
+                    if (!ownsVoiceSession(session)) return;
+                    const url = up?.data?.secure_url;
+                    if (!url) throw new Error('no url');
+                    await window.skhChatAttachMedia(url, 'audio', { kind: 'audio', size: blob.size, mime: blob.type });
+                } catch (_) {
+                    if (ownsVoiceSession(session)) warn(T('ch_voice_fail', 'Imeshindwa kutuma sauti.'));
+                } finally { clearVoiceSession(session); }
+            };
+            rec.start();
+            window.skhChatRecChip?.(true);
+        } catch (_) {
+            stopVoiceTracks(session);
+            if (ownsVoiceSession(session)) warn(T('ch_mic', 'Imeshindwa kuanza kurekodi sauti.'));
+            clearVoiceSession(session);
         }
     };
 

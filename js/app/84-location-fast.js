@@ -105,17 +105,14 @@ import '../../shared/location-core.js';
 
     /** Omba GPS. userAction=true: mtumiaji ameomba (anaweza kubadilisha chaguo lake la mkoa). */
     function run(userAction) {
-        if (!L) return;
-        if (busy) return;
-        if (userAction) manual = null;
+        if (!L || busy) return;
+        if (!userAction) { show(current()); return; }
+        manual = null;
         var before = current();
-        if (!userAction && before.kind === 'gps') { show(before); return; }   // GPS mpya ipo tayari: usiulize tena
 
         if (!navigator.geolocation) { lastError = 'unsupported'; show(before); return; }
         busy = true;
-        // only a search the user asked for shows "Inatafuta…"; the silent start-up check keeps the current label until it
-        // has a result (it used to flash "Chagua eneo" -> "Inatafuta eneo lako…" -> "Chagua eneo" on every page load)
-        if (userAction) paint('Inatafuta eneo lako…', true, 'loading');
+        paint('Inatafuta eneo lako…', true, 'loading');
         if (deadline) clearTimeout(deadline);
         deadline = setTimeout(function () { busy = false; show(current()); }, HARD_MS);
 
@@ -187,7 +184,7 @@ import '../../shared/location-core.js';
         var sel = document.getElementById('regionFilterSelect');
         if (sel && !sel.__skhLocWatch) { sel.__skhLocWatch = true; sel.addEventListener('change', function () { onRegionChosen(sel.value); }); }
         show(current());                       // hali halisi mara moja (bila "Inatafuta…" ya uongo)
-        setTimeout(function () { run(false); }, 150);
+        // Startup only renders saved state. Even a geolocation call with low accuracy may prompt.
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

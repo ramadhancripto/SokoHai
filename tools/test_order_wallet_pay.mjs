@@ -59,6 +59,16 @@ await test('paying again is a no-op (no second debit)', async () => {
   const r = await call('orderWalletPay', B, { orderIds: ['o1' + T] });
   ok(r.ok && r.data.already === true, JSON.stringify(r)); eq(await bal(B), 59700, 'no double debit');
 });
+await test('retry after the cart changes must not report the old payment as success', async () => {
+  const newId = 'oChangedCart' + T;
+  await order(newId, 20150, 1);
+  const r = await call('orderWalletPay', B, { orderIds: ['o1' + T, newId] });
+  eq(r.code, 'failed-precondition', 'original checkout must match');
+  eq(await bal(B), 59700, 'no extra debit');
+  const fresh = (await db.doc('orders/' + newId).get()).data();
+  eq(fresh.paymentStatus, 'pending', 'new order remains unpaid');
+  eq(fresh.paymentRef, undefined, 'new order has no payment reference');
+});
 await test('insufficient balance: refused, nothing changes', async () => {
   await order('o3' + T, 80600, 4);
   const r = await call('orderWalletPay', B, { orderIds: ['o3' + T] });
@@ -79,4 +89,6 @@ await test('rules: a browser cannot write a WLT_ payment reference', async () =>
   const patch = (v) => fetch(`http://${FS_HOST}/v1/projects/${PROJECT}/databases/(default)/documents/orders/r${T}?updateMask.fieldPaths=paymentRef`, { method: 'PATCH', headers: { authorization: 'Bearer ' + su.idToken, 'content-type': 'application/json' }, body: JSON.stringify({ fields: { paymentRef: { stringValue: v } } }) }).then(r => r.status);
   eq(await patch('WLT_forged'), 403, 'WLT ref'); eq(await patch('ESCROW_123'), 200, 'normal ref still allowed');
 });
-console.log(`\nORDER WALLET PAY: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+console.log(`\nORDER WALLET PAY: ${pass} passed, ${fail} failed`);
+process.exitCode = fail ? 1 : 0;
+await admin.app().delete();

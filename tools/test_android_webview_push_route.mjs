@@ -7,14 +7,14 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Isolated browser test for the hosted deep-link router. Avoid loading product-preview modules:
 // they initialize mock auth asynchronously and made this routing test race-prone.
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, args: ['--proxy-server=http://127.0.0.1:1'] });
 let checks = 0;
 try {
   for (const [conversationId, expectedType, expectedId] of [
     ['conv_group_g_test', 'group', 'g_test'],
     ['conv_buyer_seller', 'direct', 'seller']
   ]) {
-    const page = await browser.newPage();
+    const page = await browser.newPage({ offline: true, serviceWorkers: 'block' });
     await page.route('https://sokohai.com/**', route => route.fulfill({
       status: 200,
       contentType: 'text/html',

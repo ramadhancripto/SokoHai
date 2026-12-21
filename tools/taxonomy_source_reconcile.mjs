@@ -208,10 +208,10 @@ function md(rep) {
 if (process.argv[1] && process.argv[1].endsWith('taxonomy_source_reconcile.mjs')) {
   const src = parseSource(fs.readFileSync(SRC, 'utf8'));
   const rep = reconcile(src, runtimeIndex());
-  rep.source = path.relative(ROOT, SRC);
+  rep.source = path.relative(ROOT, SRC).split(path.sep).join('/');
   const json = JSON.stringify(rep, null, 1) + '\n';
   if (process.argv.includes('--check')) {
-    const cur = fs.existsSync(OUT_JSON) ? fs.readFileSync(OUT_JSON, 'utf8') : '';
+    const cur = fs.existsSync(OUT_JSON) ? fs.readFileSync(OUT_JSON, 'utf8').replace(/\r\n/g, '\n') : '';
     if (cur !== json) { console.error('reconciliation report is stale — rerun the tool'); process.exit(1); }
     console.log('reconciliation report up to date'); process.exit(0);
   }

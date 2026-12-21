@@ -332,7 +332,7 @@ video.lv7-video { object-fit: cover; background: #000; }
 .lv7-rtcstate { position: absolute; top: 58px; left: 12px; right: 12px; z-index: 5; text-align: center;
   background: rgba(6, 32, 26, .82); border: 1px solid rgba(212, 175, 55, .45); color: #FFE9A8;
   font-size: 13px; font-weight: 700; padding: 8px 12px; border-radius: 12px; }
-.lv7-rtcstate:not([hidden]) { cursor: pointer; }
+.lv7-rtcstate.is-retryable:not([hidden]) { cursor: pointer; }
 .lv7-camctl { position: absolute; left: 0; right: 0; bottom: 78px; z-index: 5; display: flex; gap: 8px;
   justify-content: center; align-items: center; pointer-events: none; }
 .lv7-cambtn { pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(255,255,255,.25);

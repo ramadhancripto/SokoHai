@@ -1916,6 +1916,11 @@ exports.orderWalletPay = onCall({ region: REGION }, async (req) => {
     const wpRef = db.collection(ESCROW_HOLDS).doc('wltpay_' + ref);
     const wp = (await wpRef.get()).data() || {};
     if (String(wp.uid || '') !== auth.uid) throw new HttpsError('permission-denied', 'Malipo haya si yako.');
+    // A retry must be for exactly the original checkout, not a changed cart.
+    const paidOrderIds = new Set(Array.isArray(wp.orderIds) ? wp.orderIds : []);
+    if (paidOrderIds.size !== ids.length || ids.some(id => !paidOrderIds.has(id))) {
+        throw new HttpsError('failed-precondition', 'Mchanganyiko wa oda umebadilika. Hakiki kikapu kisha ujaribu tena.');
+    }
     if (wp.state === 'settled' || wp.state === 'partially_refunded') return { ok: true, already: true, paymentRef: ref, settled: wp.settled || [], refunded: wp.refunded || 0 };
     total = moneyOf(wp.amount);
     // (3) the audited settlement path

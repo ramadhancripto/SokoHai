@@ -25,7 +25,7 @@ import fs from 'fs';
 import vm from 'vm';
 import path from 'path';
 import os from 'os';
-import { execFileSync } from 'child_process';
+import { execFileSync, spawnSync } from 'child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
@@ -276,7 +276,8 @@ function fire(pc, cs, ice) {
     ok('ICE restart is caller-initiated only (the callee answers)',
         /if \(S\.call\.role !== 'caller'\) return false;/.test(calls));
     ok('live host ICE restart re-offers to the viewer doc',
-        /createOffer\(\{ iceRestart: true \}\)/.test(live) && /updateDoc\(this\.rtcDoc\(vid\), \{ offer:/.test(live));
+        /const restartHost[\s\S]*?publishHostOffer\(vid, st, true\)/.test(live) &&
+        /async publishHostOffer\(vid, st, restart = false\)[\s\S]*?const ref = this\.rtcDoc\(vid\);[\s\S]*?createOffer\(restart \? \{ iceRestart: true \} : undefined\)[\s\S]*?const data = \{ offer:[\s\S]*?updateDoc\(ref, data\)/.test(live));
     ok('live viewer applies a host re-offer', /isReoffer/.test(live));
 
     for (const page of ['index.html', 'html/21-scripts.html']) {
@@ -294,23 +295,94 @@ function fire(pc, cs, ice) {
     /* ---------------------------------------------- 7. ENV GENERATOR */
     console.log('\n[7] tools/gen_ice_env.mjs (credentials never committed)');
     const gen = path.join(ROOT, 'tools/gen_ice_env.mjs');
-    const tmp = path.join(os.tmpdir(), 'skh-ice-' + Date.now() + '.js');
-    let refused = null;
-    try {
-        execFileSync('node', [gen, '--out', tmp], { env: { ...process.env, SKH_TURN_URLS: 'turn:t.example.com:3478', SKH_TURN_USERNAME: '', SKH_TURN_CREDENTIAL: '' }, stdio: 'pipe' });
-    } catch (e) { refused = e.status; }
-    ok('refuses TURN urls without credentials (exit 1)', refused === 1, String(refused));
-    ok('… and writes nothing in that case', !fs.existsSync(tmp));
-
-    const out = execFileSync('node', [gen, '--out', tmp], {
-        env: { ...process.env, SKH_TURN_URLS: 'turn:t.example.com:3478,turns:t.example.com:5349', SKH_TURN_USERNAME: 'u', SKH_TURN_CREDENTIAL: 'C0NDIDENTIAL' },
-        encoding: 'utf8'
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skh-ice-'));
+    const tmp = path.join(dir, 'ICE test [output].js');
+    const windows = process.platform === 'win32';
+    const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^SKH_(ICE|STUN|TURN)_/i.test(name)));
+    const run = (output, credential) => spawnSync(process.execPath, [gen, '--out', output], {
+        env: { ...env, SKH_TURN_URLS: 'turn:t.example.com:3478,turns:t.example.com:5349',
+            SKH_TURN_USERNAME: credential ? 'fixture-user' : '', SKH_TURN_CREDENTIAL: credential },
+        // Up to eight individually bounded 30s helper calls (four per path).
+        // Leave time for the generator to fail closed and clean up itself.
+        encoding: 'utf8', timeout: windows ? 270000 : 45000,
     });
-    ok('generates the env file', fs.existsSync(tmp));
-    ok('generated file contains the TURN urls', /turn:t\.example\.com:3478/.test(fs.readFileSync(tmp, 'utf8')));
-    ok('stdout summary never prints the credential', !out.includes('C0NDIDENTIAL'));
-    ok('file mode is 0600', (fs.statSync(tmp).mode & 0o777) === 0o600, (fs.statSync(tmp).mode & 0o777).toString(8));
-    try { fs.unlinkSync(tmp); } catch (e) {}
+    const diagnostic = result => result.error?.code || result.stderr || `exit=${result.status}`;
+    const nativeAcl = script => {
+        const powershell = path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+        return JSON.parse(execFileSync(powershell, ['-NoProfile', '-NonInteractive', '-Command',
+            "$ErrorActionPreference = 'Stop'; " + script], {
+            env: { SystemRoot: process.env.SystemRoot, SKH_TEST_OUTPUT: tmp }, encoding: 'utf8', timeout: 30000,
+        }));
+    };
+    const verifyPrivate = label => {
+        if (windows) {
+            const acl = nativeAcl(`
+                $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value;
+                $dacl = Get-Acl -LiteralPath $env:SKH_TEST_OUTPUT;
+                $type = [Security.Principal.SecurityIdentifier];
+                $aces = @($dacl.GetAccessRules($true, $true, $type));
+                [pscustomobject]@{ protected = $dacl.AreAccessRulesProtected;
+                    owned = ($dacl.GetOwner($type).Value -eq $sid); count = $aces.Count;
+                    onlyOwnerExplicitAllowFull = ($aces.Count -eq 1 -and -not $aces[0].IsInherited -and
+                        $aces[0].IdentityReference.Value -eq $sid -and $aces[0].AccessControlType -eq 'Allow' -and
+                        $aces[0].FileSystemRights -eq 'FullControl') } | ConvertTo-Json -Compress
+            `);
+            ok(label + ': on-disk Windows DACL is protected and owner-only',
+                acl.protected && acl.owned && acl.count === 1 && acl.onlyOwnerExplicitAllowFull, JSON.stringify(acl));
+        } else {
+            const mode = fs.statSync(tmp).mode & 0o777;
+            ok(label + ': on-disk POSIX mode is 0600', mode === 0o600, mode.toString(8));
+        }
+    };
+    try {
+        const refused = run(tmp, '');
+        ok('refuses TURN urls without credentials (exit 1)', refused.status === 1, String(refused.status));
+        ok('… and writes nothing in that case', !fs.existsSync(tmp));
+
+        const credential = 'fixture-only-one';
+        const created = run(tmp, credential);
+        ok('generates the env file (exit 0)', created.status === 0 && fs.existsSync(tmp), diagnostic(created));
+        if (fs.existsSync(tmp)) {
+            ok('generated file contains the TURN urls', /turn:t\.example\.com:3478/.test(fs.readFileSync(tmp, 'utf8')));
+            verifyPrivate('new output');
+        }
+        ok('stdout and stderr never print the fixture credential',
+            !(created.stdout + created.stderr).includes(credential));
+
+        // Deliberately broaden only a harmless, disposable placeholder file.
+        fs.writeFileSync(tmp, 'old fixture, no secret', 'utf8');
+        if (windows) {
+            const icacls = path.join(process.env.SystemRoot, 'System32', 'icacls.exe');
+            execFileSync(icacls, [tmp, '/grant', '*S-1-1-0:(R)'], { stdio: 'pipe', timeout: 30000 });
+            const broad = nativeAcl(`
+                $actual = Get-Acl -LiteralPath $env:SKH_TEST_OUTPUT;
+                [bool]($actual.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) |
+                    Where-Object { $_.IdentityReference.Value -eq 'S-1-1-0' -and $_.AccessControlType -eq 'Allow' }) |
+                    ConvertTo-Json -Compress
+            `);
+            ok('old disposable output verifiably grants Everyone read on Windows', broad === true);
+        } else {
+            fs.chmodSync(tmp, 0o644);
+            ok('old disposable output verifiably has mode 0644', (fs.statSync(tmp).mode & 0o777) === 0o644);
+        }
+        const replacement = 'fixture-only-two';
+        const replaced = run(tmp, replacement);
+        ok('replaces the permissive fixture with fresh content (exit 0)',
+            replaced.status === 0 && fs.readFileSync(tmp, 'utf8').includes(replacement), diagnostic(replaced));
+        verifyPrivate('replaced output');
+        ok('replacement diagnostics do not print the fixture credential',
+            !(replaced.stdout + replaced.stderr).includes(replacement));
+
+        const blocked = fs.mkdtempSync(path.join(dir, 'existing-dir-'));
+        const sentinel = path.join(blocked, 'keep.txt');
+        fs.writeFileSync(sentinel, 'original');
+        const failed = run(blocked, replacement);
+        ok('failed installation preserves existing destination (exit 2)',
+            failed.status === 2 && failed.stderr.includes('staged rename failed') &&
+            fs.readFileSync(sentinel, 'utf8') === 'original', diagnostic(failed));
+        ok('no staged credential file remains after installation failure',
+            !fs.readdirSync(dir).some(name => name.startsWith('.ice-stage-')));
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 
     const gi = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8');
     ok('.gitignore excludes js/app/104-ice.env.js', /js\/app\/104-ice\.env\.js/.test(gi));

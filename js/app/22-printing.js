@@ -305,5 +305,5 @@ window.printPrintingReceipt = function(){
     const calc=window.calculatePrintingCost();
     const cust=document.getElementById('prCustName')?.value || 'Customer';
     const html=`PRINTING RECEIPT\nCustomer: ${cust}\nService: ${calc.jobType}\nPages: ${calc.pages}\nCopies: ${calc.copies}\nSheets: ${calc.sheetsUsed}\nTotal: TSh ${calc.total.toLocaleString()}\nBalance: TSh ${calc.balance.toLocaleString()}`;
-    alert(html);
+    alert(`Muhtasari tu — uchapishaji wa risiti haupatikani hapa.\n\n${html}`);
 };

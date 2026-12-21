@@ -64,21 +64,22 @@ function rtcCfg() {
     return { iceServers: iceConfig() };
 }
 /* Media-truth gate: 'live' is only reported once RTP actually moves. */
-function attachLiveMonitor(pc, mode, onLive, onRetry) {
-    if (window.skhRtc && window.skhRtc.createMonitor) {
+function attachLiveMonitor(pc, mode, ownsPeer, onRetry) {
+    if (window.skhRtc && window.skhRtc.createMonitor && typeof pc.getStats === 'function') {
         return window.skhRtc.createMonitor(pc, {
             mode: mode,
             onState: (st) => {
-                if (st === 'connected') onLive();
+                if (!ownsPeer()) return;
+                if (st === 'connected') this.setStatus('live');
                 else if (st === 'reconnecting') this.setStatus('connecting');
                 else if (st === 'failed') this.setStatus('failed');
             },
-            onRestart: () => { try { return !!(onRetry && onRetry()); } catch (e) { return false; } }
+            onRestart: () => ownsPeer() && onRetry()
         });
     }
+    this.setStatus('media-unverified');
     pc.onconnectionstatechange = () => {
-        if (pc.connectionState === 'failed') this.setStatus('failed');
-        else if (pc.connectionState === 'connected') onLive();
+        if (ownsPeer() && pc.connectionState === 'failed') this.setStatus('failed');
     };
     return null;
 }
@@ -102,7 +103,7 @@ function cleanCands(v) {
 /* ================= MeshRtcProvider (default; keyless, works on emulator/local) ================= */
 class MeshRtcProvider {
     constructor() {
-        this.sid = null; this.role = null; this.stream = null;
+        this.sid = null; this.role = null; this.stream = null; this.roomRevision = 0;
         this.pcs = new Map();        // viewerUid -> { pc, unsubDoc, appliedHost, appliedViewer, answeredSdp, answering, pendingIce[], waitT }
         this.unsubList = null; this.pendingOffer = new Set(); this.status = 'idle';
         this.statusCb = null; this.camOn = true; this.micOn = true; this.deviceId = null;
@@ -113,18 +114,22 @@ class MeshRtcProvider {
     rtcCol() { return skh.collection(skh.db, 'live_sessions', this.sid, 'rtc'); }
 
     async open(sid, role) {
-        await this.close(false);
+        const closing = this.close(false);
+        const revision = this.roomRevision;
+        await closing;
+        if (revision !== this.roomRevision) return;
         this.sid = sid; this.role = role;
         if (role === 'host') {
             this.setStatus('idle');
             this.unsubList = skh.onSnapshot(this.rtcCol(), (snap) => {
+                if (revision !== this.roomRevision) return;
                 snap.docChanges().forEach(ch => {
                     if (ch.type === 'added') this.serveViewer(ch.doc.id, ch.doc.data() || {});
                     else if (ch.type === 'removed') this.dropViewer(ch.doc.id);
                 });
                 // docs that existed before we subscribed
                 snap.docs.forEach(d => { if (!this.pcs.has(d.id)) this.serveViewer(d.id, d.data() || {}); });
-            }, () => this.setStatus('error'));
+            }, () => { if (revision === this.roomRevision) this.setStatus('error'); });
         } else {
             await this.subscribe();
         }
@@ -134,12 +139,20 @@ class MeshRtcProvider {
         if (this.stream) { this.stream.getTracks().forEach(t => { t.enabled = t.kind === 'video' ? this.camOn : this.micOn; }); return this.stream; }
         const gum = (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices) : null;
         if (!gum) { this.setStatus('no-device'); throw new Error('no-device'); }
+        const revision = this.roomRevision;
+        let stream;
         try {
-            this.stream = await gum({ video: this.deviceId ? { deviceId: { exact: this.deviceId } } : { width: { ideal: 640 }, height: { ideal: 360 } }, audio: true });
+            stream = await gum({ video: this.deviceId ? { deviceId: { exact: this.deviceId } } : { width: { ideal: 640 }, height: { ideal: 360 } }, audio: true });
         } catch (e) {
-            this.setStatus(e && e.name === 'NotAllowedError' ? 'denied' : 'no-device');
+            if (revision === this.roomRevision) this.setStatus(e && e.name === 'NotAllowedError' ? 'denied' : 'no-device');
             throw e;
         }
+        if (revision !== this.roomRevision || this.stream) {
+            if (stream !== this.stream) stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+            if (revision !== this.roomRevision) return null;
+            return this.stream;
+        }
+        this.stream = stream;
         const prev = document.getElementById('lv7CamPrev');
         if (prev) { try { prev.srcObject = this.stream; prev.play().catch(() => {}); } catch (e) {} }
         this.stream.getTracks().forEach(t => { t.enabled = t.kind === 'video' ? this.camOn : this.micOn; });
@@ -148,13 +161,13 @@ class MeshRtcProvider {
     /* Viewer left (rtc doc deleted) or rejoined: tear down the stale PC so a
      * rejoin (same uid, fresh doc) gets a brand-new offer. */
     dropViewer(vid) {
+        this.pendingOffer.delete(vid);
         const st = this.pcs.get(vid);
         if (!st) return;
         try { st.unsubDoc && st.unsubDoc(); } catch (e) {}
         try { st.monitor && st.monitor.stop(); } catch (e) {}      // [RTC-NAT] no leaked timers
         try { st.pc.close(); } catch (e) {}
         this.pcs.delete(vid);
-        this.pendingOffer.delete(vid);
     }
     async serveViewer(vid, data) {
         if (!this.sid || this.role !== 'host') return;
@@ -167,42 +180,52 @@ class MeshRtcProvider {
         if (!this.stream) { this.pendingOffer.add(vid); this.setStatus('waiting-cam'); return; }
         await this.offerTo(vid);
     }
+    async publishHostOffer(vid, st, restart = false) {
+        const ref = this.rtcDoc(vid);
+        const ownsPeer = () => this.pcs.get(vid) === st;
+        if (!ownsPeer()) return false;
+        const offer = await st.pc.createOffer(restart ? { iceRestart: true } : undefined);
+        if (!ownsPeer()) return false;
+        await st.pc.setLocalDescription(offer);
+        if (!ownsPeer()) return false;
+        st.offerSdp = offer.sdp;
+        const data = { offer: { type: offer.type, sdp: offer.sdp } };
+        if (!restart) data.hostCandidates = [];
+        await skh.updateDoc(ref, data);
+        return ownsPeer();
+    }
     async offerTo(vid) {
         if (this.pcs.has(vid)) return;
+        if (this.status === 'idle' || this.status === 'waiting-cam') this.setStatus('connecting');
         const pc = new RTCPeerConnection(rtcCfg());
         const st = { pc, unsubDoc: null, appliedViewer: 0, answeredSdp: null, answering: false, pendingIce: [], offerSdp: null, monitor: null };
         this.pcs.set(vid, st);
         try { this.stream.getTracks().forEach(t => pc.addTrack(t, this.stream)); } catch (e) {}
+        const ref = this.rtcDoc(vid);
+        const ownsPeer = () => this.pcs.get(vid) === st;
         pc.onicecandidate = (e) => {
-            if (e.candidate) skh.updateDoc(this.rtcDoc(vid), { hostCandidates: skh.arrayUnion({ candidate: e.candidate.candidate, sdpMid: e.candidate.sdpMid, sdpMLineIndex: e.candidate.sdpMLineIndex }) }).catch(() => {});
+            if (ownsPeer() && e.candidate) skh.updateDoc(ref, { hostCandidates: skh.arrayUnion({ candidate: e.candidate.candidate, sdpMid: e.candidate.sdpMid, sdpMLineIndex: e.candidate.sdpMLineIndex }) }).catch(() => {});
         };
         const restartHost = async () => {
+            if (!ownsPeer()) return false;
             try {
                 if (typeof pc.restartIce === 'function') pc.restartIce();
-                const offer = await pc.createOffer({ iceRestart: true });
-                await pc.setLocalDescription(offer);
-                st.offerSdp = offer.sdp;
-                await skh.updateDoc(this.rtcDoc(vid), { offer: { type: offer.type, sdp: offer.sdp } });
-                return true;
+                return await this.publishHostOffer(vid, st, true);
             } catch (e) { return false; }
         };
-        st.monitor = attachLiveMonitor.call(this, pc, 'send', () => this.setStatus('live'), restartHost);
-        try {
-            const offer = await pc.createOffer();
-            await pc.setLocalDescription(offer);
-            st.offerSdp = offer.sdp;
-            await skh.updateDoc(this.rtcDoc(vid), { offer: { type: offer.type, sdp: offer.sdp }, hostCandidates: [] });
-        } catch (e) { this.setStatus('error'); }
-        st.unsubDoc = skh.onSnapshot(this.rtcDoc(vid), (s) => {
-            if (!s.exists()) return;
+        st.monitor = attachLiveMonitor.call(this, pc, 'send', ownsPeer, restartHost);
+        try { await this.publishHostOffer(vid, st); }
+        catch (e) { if (ownsPeer()) this.setStatus('error'); }
+        if (!ownsPeer()) return;
+        st.unsubDoc = skh.onSnapshot(ref, (s) => {
+            if (!ownsPeer() || !s.exists()) return;
             const d = s.data() || {};
             const ans = cleanSdp(d.answer);
             if (ans && ans.sdp !== st.answeredSdp && !st.answering) {
                 st.answering = true;
                 pc.setRemoteDescription(new RTCSessionDescription(ans)).then(() => {
                     st.answeredSdp = ans.sdp; st.answering = false; this.flushPending(st);
-                    /* [RTC-NAT] 'live' is set by the monitor once media flows (or by the
-                     * legacy connectionState fallback above). */
+                    /* LIVE remains gated on verified RTP. */
                 }).catch(() => { st.answering = false; });
             }
             const cands = cleanCands(d.viewerCandidates);
@@ -228,18 +251,19 @@ class MeshRtcProvider {
         const pc = new RTCPeerConnection(rtcCfg());
         const st = { pc, unsubDoc: null, appliedHost: 0, pendingIce: [], answered: false, answeredSdp: '', monitor: null, attach: null };
         this.pcs.set(uid, st);
+        const ownsPeer = () => this.pcs.get(uid) === st;
         pc.ontrack = (e) => {
+            if (!ownsPeer()) return;
             const v = document.getElementById('lv7Remote');
             if (v && e.streams && e.streams[0]) { try { v.srcObject = e.streams[0]; v.play().catch(() => {}); } catch (err) {} }
             st.attach = e.streams && e.streams[0] ? e.streams[0] : null;
-            /* [RTC-NAT] a track arriving is NOT "live": the monitor proves RTP first. */
-            if (!(window.skhRtc && window.skhRtc.createMonitor)) this.setStatus('live');
+            /* A track arriving is not proof that RTP has moved. */
         };
         pc.onicecandidate = (e) => {
             if (e.candidate) skh.updateDoc(ref, { viewerCandidates: skh.arrayUnion({ candidate: e.candidate.candidate, sdpMid: e.candidate.sdpMid, sdpMLineIndex: e.candidate.sdpMLineIndex }) }).catch(() => {});
         };
         const restartViewer = () => { try { if (typeof pc.restartIce === 'function') { pc.restartIce(); return true; } } catch (e) {} return false; };
-        st.monitor = attachLiveMonitor.call(this, pc, 'recv', () => this.setStatus('live'), restartViewer);
+        st.monitor = attachLiveMonitor.call(this, pc, 'recv', ownsPeer, restartViewer);
         st.unsubDoc = skh.onSnapshot(ref, async (s) => {
             if (!s.exists()) return;
             const d = s.data() || {};
@@ -275,10 +299,16 @@ class MeshRtcProvider {
     async setCam(on) {
         this.camOn = !!on;
         if (this.role === 'host' && on) {
+            const revision = this.roomRevision;
             await this.ensureStream();
-            const pend = [...this.pendingOffer]; this.pendingOffer.clear();
-            for (const vid of pend) await this.offerTo(vid);
-            this.setStatus(this.pcs.size ? 'live' : 'idle');
+            if (revision !== this.roomRevision) return false;
+            if (!this.pcs.size) this.setStatus('idle');
+            // A peer or an SDP write alone is not media. Let signaling errors and
+            // monitor events determine the status instead of overriding them here.
+            for (const vid of [...this.pendingOffer]) {
+                if (this.pendingOffer.delete(vid)) await this.offerTo(vid);
+                if (revision !== this.roomRevision) return false;
+            }
         }
         if (this.stream) this.stream.getVideoTracks().forEach(t => { t.enabled = this.camOn; });
         return this.camOn;
@@ -290,17 +320,20 @@ class MeshRtcProvider {
     }
     async switchCamera() {
         if (this.role !== 'host') return null;
+        const revision = this.roomRevision;
         try {
             const devs = await navigator.mediaDevices.enumerateDevices();
+            if (revision !== this.roomRevision) return null;
             const cams = devs.filter(d => d.kind === 'videoinput');
             if (cams.length < 2) return this.deviceId;
             const i = Math.max(0, cams.findIndex(c => c.deviceId === this.deviceId));
             this.deviceId = cams[(i + 1) % cams.length].deviceId;
             const old = this.stream; this.stream = null;
             if (old) old.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
-            await this.ensureStream();
+            const stream = await this.ensureStream();
+            if (revision !== this.roomRevision || !stream || stream !== this.stream) return null;
             // swap sender tracks on live PCs without renegotiation
-            const vt = this.stream.getVideoTracks()[0];
+            const vt = stream.getVideoTracks()[0];
             this.pcs.forEach(({ pc }) => { try { const s = pc.getSenders().find(x => x.track && x.track.kind === 'video'); if (s && vt) s.replaceTrack(vt); } catch (e) {} });
             return this.deviceId;
         } catch (e) { return null; }
@@ -314,20 +347,19 @@ class MeshRtcProvider {
             if (st) { try { st.unsubDoc && st.unsubDoc(); } catch (e) {} try { st.monitor && st.monitor.stop(); } catch (e) {} try { st.pc.close(); } catch (e) {} try { clearTimeout(st.waitT); } catch (e) {} this.pcs.delete(uid); }
             await this.subscribe();
         } else if (role === 'host') {
-            // re-offer every viewer (ICE restart path: new offer on existing PC)
-            for (const [vid, st] of this.pcs) {
-                try {
-                    const offer = await st.pc.createOffer({ iceRestart: true });
-                    await st.pc.setLocalDescription(offer);
-                    st.offerSdp = offer.sdp;
-                    await skh.updateDoc(this.rtcDoc(vid), { offer: { type: offer.type, sdp: offer.sdp } });
-                    this.setStatus('live');
-                } catch (e) {}
+            // A re-offer is negotiation, not proof of media.
+            if (this.pcs.size && this.status !== 'live') this.setStatus('connecting');
+            const revision = this.roomRevision;
+            for (const [vid, st] of [...this.pcs]) {
+                try { await this.publishHostOffer(vid, st, true); }
+                catch (e) { if (this.pcs.get(vid) === st) this.setStatus('error'); }
+                if (revision !== this.roomRevision) return;
             }
             if (!this.stream) { try { await this.setCam(true); } catch (e) {} }
         }
     }
     async close(deleteOwnDoc) {
+        this.roomRevision++;
         this.pcs.forEach((st) => {
             try { st.unsubDoc && st.unsubDoc(); } catch (e) {}
             try { clearTimeout(st.waitT); } catch (e) {}
@@ -392,18 +424,13 @@ class MeshRtcProvider {
     }
 }
 
-/* ============ SfuRtcProvider (STUB — needs provider account + token endpoint) ============
- * Same interface as MeshRtcProvider. To migrate: implement open() to fetch a viewer/
- * publisher token from a server callable (e.g. liveSfuToken), connect to the SFU,
- * publish/subscribe there; host upload becomes ONE stream. No 120 changes needed:
- *   skhLiveVideo.useProvider(new SfuRtcProvider({ tokenFn: 'liveSfuToken' }));
- * Server needs (not built — provider-gated): token minting callable + webhook for
- * room events. Cost/latency comparison lives in the scalability report. */
+/* SFU placeholder only. No provider client or room admission endpoint exists.
+ * The default remains mesh; see docs/live/TURN-SFU-SETUP.md. */
 class SfuRtcProvider {
     constructor(opts) { this.opts = opts || {}; this.status = 'idle'; this.statusCb = null; }
     onStatus(cb) { this.statusCb = cb; }
     setStatus(s) { this.status = s; try { this.statusCb && this.statusCb(s); } catch (e) {} }
-    async open() { this.setStatus('error'); throw new Error('sfu_haijaunganishwa'); }
+    async open() { this.setStatus('unavailable'); throw new Error('sfu_haijaunganishwa'); }
     async close() { this.setStatus('idle'); }
     async stopSession() {}
     async retry() {}
@@ -419,7 +446,9 @@ const STATUS_TXT = {
     idle: '', connecting: 'Inaunganisha video…', 'waiting-host': 'Inasubiri mwenyeji awashe kamera…',
     'waiting-cam': '', live: '', failed: 'Muunganisho wa video umeshindwa — gusa kujaribu tena.',
     error: 'Hitilafu ya video — gusa kujaribu tena.', denied: 'Ruhusa ya kamera imekataliwa. Fungua ruhusa kwenye kivinjari kisha ujaribu tena.',
-    'no-device': 'Kamera haipatikani kwenye kifaa hiki.', offline: 'Mtandao umepotea — inajaribu kuunganisha tena…', ended: 'Live imekwisha.'
+    'no-device': 'Kamera haipatikani kwenye kifaa hiki.', offline: 'Mtandao umepotea — inajaribu kuunganisha tena…', ended: 'Live imekwisha.',
+    'media-unverified': 'Hali ya video haijathibitishwa — pakia ukurasa upya.',
+    unavailable: 'Video ya SFU haipatikani — huduma haijasanidiwa.'
 };
 const V = {
     provider: new MeshRtcProvider(),
@@ -436,8 +465,6 @@ const V = {
                 + '<div class="lv7-rtcstate" id="lv7RtcState" hidden></div>';
             stage.innerHTML = '';
             stage.appendChild(box);
-            const ov = box.querySelector('#lv7RtcState');
-            ov.onclick = () => { try { window.skhLiveRtcRetry(); } catch (e) {} };
         }
         this.provider.onStatus((s) => paintOverlay(s));
         if (this.provider.sid !== sid || this.provider.role !== role) this.provider.open(sid, role).catch(() => {});
@@ -463,7 +490,7 @@ const V = {
         if (note) note.hidden = !on;
         const ov = document.getElementById('lv7RtcState');
         if (ov) {
-            if (on) { ov.hidden = false; ov.textContent = 'Live imesitishwa'; }
+            if (on) { ov.hidden = false; ov.textContent = 'Live imesitishwa'; setOverlayRetry(ov, false); }
             else { try { paintOverlay((this.provider.state() || {}).status); } catch (e) { ov.hidden = true; } }
         }
         return Promise.resolve({ paused: !!on });
@@ -478,6 +505,12 @@ function paintOverlay(s) {
     const t = STATUS_TXT[s] || '';
     ov.hidden = !t;
     if (t && ov.textContent !== t) ov.textContent = t;
+    const canRetry = s === 'error' || s === 'failed' || s === 'denied';
+    setOverlayRetry(ov, canRetry);
+}
+function setOverlayRetry(ov, canRetry) {
+    ov.classList.toggle('is-retryable', canRetry);
+    ov.onclick = canRetry ? () => { V.retry().catch(() => {}); } : null;
 }
 /* offline/online: show state; auto-retry when the network returns */
 window.addEventListener('offline', () => { if (V.provider.sid) paintOverlay('offline'); });

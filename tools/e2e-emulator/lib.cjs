@@ -3,9 +3,9 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
  * Never touches production: every non-local host is aborted (except the Firebase JS SDK
  * CDN when no local copy is given, and Cloudinary, which is answered with a fake upload).
  * Run: see tools/e2e-emulator/run.sh. Output (screenshots) goes to tools/e2e-emulator/out/ (gitignored). */
+const SDK = require('./sdk.cjs').localSdk();
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(path.join(OUT, 'e2e'), { recursive: true });
 const SCR = OUT; // screenshots/state live in out/e2e/
-const SDK = process.env.SKH_FIREBASE_SDK_DIR ? process.env.SKH_FIREBASE_SDK_DIR.replace(/\/?$/, '/') : null; // optional local firebase@10.8.1 package dir
 const BASE = 'http://localhost:5055';
 process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8085'; process.env.FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'; process.env.GCLOUD_PROJECT = 'demo-sokohai';
 const admin = require(path.join(__dirname, '..', '..', 'functions', 'node_modules', 'firebase-admin'));
@@ -13,13 +13,28 @@ if (!admin.apps.length) admin.initializeApp({ projectId: 'demo-sokohai' });
 const db = admin.firestore();
 const IMG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 async function open(viewport) {
-  const b = await chromium.launch(); // [R10] E2E_VIEWPORT=1440x900 reruns the whole suite at desktop size (default: phone).
+  const offline = process.env.SKH_E2E_OFFLINE === '1';
+  // Chrome keeps loopback direct; all other network traffic is sent to a closed local port.
+  const b = await chromium.launch(offline ? { args: ['--proxy-server=http://127.0.0.1:1'] } : {});
   const envVp = (process.env.E2E_VIEWPORT || '').match(/^(\d+)x(\d+)$/);
-  const ctx = await b.newContext({ viewport: viewport || (envVp ? { width: +envVp[1], height: +envVp[2] } : { width: 390, height: 844 }) });
+  const ctx = await b.newContext({ viewport: viewport || (envVp ? { width: +envVp[1], height: +envVp[2] } : { width: 390, height: 844 }), ...(offline ? { serviceWorkers: 'block' } : {}) });
   const p = await ctx.newPage(); const log = { errs: [], alerts: [], hosts: new Set(), uploads: 0 };
-  if (SDK) await p.route(/gstatic\.com\/firebasejs\/10\.8\.1\/(.+\.js)/, r => { const f = r.request().url().split('/').pop(); r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(SDK + f) }); });
-  await p.route(/api\.cloudinary\.com/, r => { log.uploads++; r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ secure_url: BASE + '/favicon.ico?e2e=' + log.uploads, public_id: 'e2e' + log.uploads, resource_type: 'image' }) }); });
-  await p.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, r => { const u = r.request().url(); if (u.includes('gstatic.com/firebasejs/10.8.1/') || u.includes('api.cloudinary.com')) return r.fallback(); log.hosts.add(new URL(u).host); r.abort(); });
+  if (SDK) await p.route(/^https:\/\/www\.gstatic\.com\/firebasejs\/10\.8\.1\/firebase-[\w-]+\.js$/, r => {
+    const file = path.basename(new URL(r.request().url()).pathname);
+    return r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(SDK, file)) });
+  });
+  await p.route(/^https:\/\/api\.cloudinary\.com\//, r => { log.uploads++; r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ secure_url: BASE + '/favicon.ico?e2e=' + log.uploads, public_id: 'e2e' + log.uploads, resource_type: 'image' }) }); });
+  await p.route(/^https?:\/\//, r => {
+    const u = new URL(r.request().url());
+    if (u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname) &&
+        ['5055', '8085', '9099', '9199'].includes(u.port)) return r.fallback();
+    if (u.origin === 'https://www.gstatic.com' && /^\/firebasejs\/10\.8\.1\/firebase-[\w-]+\.js$/.test(u.pathname)) {
+      if (SDK || !offline) return r.fallback();
+    }
+    if (u.origin === 'https://api.cloudinary.com') return r.fallback();
+    log.hosts.add(u.host);
+    return r.abort();
+  });
   p.on('pageerror', e => log.errs.push('PAGEERROR ' + e.message + ' @ ' + String(e.stack || '').split('\n').slice(1, 3).join(' | ')));
   p.on('console', m => { if (m.type() === 'error') log.errs.push('CONSOLE ' + m.text().slice(0, 220)); });
   p.on('dialog', d => { log.alerts.push(d.message().slice(0, 200)); (d.type() === 'prompt' ? d.accept(log.promptAnswer || '') : d.accept()).catch(() => {}); });
@@ -28,9 +43,24 @@ async function open(viewport) {
   // guarantees response headers/body began; the explicit Firebase-emulator readiness check
   // below remains the real gate before a journey uses the page.
   await p.goto(BASE + '/', { waitUntil: 'commit', timeout: 60000 });
-  await p.waitForFunction(() => window.skh && window.skh.auth && window.skh.emulator, null, { timeout: 60000 });
-  await p.waitForTimeout(2500);
-  return { b, ctx, p, log };
+  try {
+    await p.waitForFunction(() => window.skh && window.skh.auth && window.skh.emulator, null, { timeout: 60000 });
+    const isolated = await p.evaluate(() => {
+      const { fApp, auth, emulator } = window.skh;
+      const loopback = h => h === '127.0.0.1' || h === 'localhost';
+      const authEndpoint = auth.emulatorConfig;
+      return fApp?.options?.projectId === 'demo-sokohai' && emulator.projectId === 'demo-sokohai' &&
+        authEndpoint && loopback(authEndpoint.host) && Number(authEndpoint.port) === 9099 &&
+        authEndpoint.protocol === 'http' && loopback(emulator.firestore?.host) &&
+        Number(emulator.firestore.port) === 8085;
+    });
+    if (!isolated) throw new Error('Browser did not attach to the expected demo-sokohai emulators');
+    await p.waitForTimeout(2500);
+    return { b, ctx, p, log };
+  } catch (error) {
+    await b.close();
+    throw error;
+  }
 }
 const NOISE = /net::ERR|Failed to load resource|ERR_FAILED|ERR_BLOCKED|offline|Could not reach Cloud Firestore|WebChannel|transport errored|maps\.googleapis|leaflet|tile/i;
 const realErrs = log => log.errs.filter(e => !NOISE.test(e));

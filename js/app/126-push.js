@@ -15,23 +15,43 @@ const LS_TOKEN = 'skh_push_token';
  * The token is registered by THIS signed-in web session (its own auth) as platform 'android', re-registered
  * when FCM rotates it, and unregistered on logout. Ordinary browsers never see SokoHaiNative. */
 const NATIVE = (typeof window.SokoHaiNative === 'object' && window.SokoHaiNative && typeof window.SokoHaiNative.postMessage === 'function') ? window.SokoHaiNative : null;
-const nativeWaiters = {};
+const nativeWaiters = new Map();
+let nativeRequestId = 0;
+let nativeCorrelatesReplies = false;
 function nativeAsk(type, expect, extra, timeoutMs) {
     return new Promise((resolve) => {
         if (!NATIVE) return resolve(null);
-        const t = setTimeout(() => { nativeWaiters[expect] = (nativeWaiters[expect] || []).filter(f => f !== done); resolve(null); }, timeoutMs || 15000);
-        function done(msg) { clearTimeout(t); resolve(msg); }
-        (nativeWaiters[expect] = nativeWaiters[expect] || []).push(done);
-        try { NATIVE.postMessage(JSON.stringify(Object.assign({ type }, extra || {}))); } catch (e) { clearTimeout(t); resolve(null); }
+        const id = String(++nativeRequestId);
+        const t = setTimeout(() => done(null), timeoutMs || 15000);
+        function done(msg) {
+            nativeWaiters.delete(id);
+            clearTimeout(t);
+            resolve(msg);
+        }
+        nativeWaiters.set(id, { expect, done });
+        try { NATIVE.postMessage(JSON.stringify({ ...extra, type, id })); } catch (e) { done(null); }
     });
 }
 if (NATIVE && typeof NATIVE.addEventListener === 'function') {
     NATIVE.addEventListener('message', (ev) => {
         let msg = null; try { msg = JSON.parse(ev.data); } catch (e) { return; }
         if (!msg || typeof msg.type !== 'string') return;
-        const waiters = nativeWaiters[msg.type] || []; nativeWaiters[msg.type] = [];
-        waiters.forEach(f => { try { f(msg); } catch (e) {} });
-        if (msg.type === 'push:token' && msg.rotated && msg.token && skh.currentUser) registerNativeToken(msg.token).catch(() => {});
+        if (msg.type === 'push:token' && msg.rotated) {
+            const uid = skh.currentUser?.uid;
+            if (msg.token && uid && nativeTokenSaved(uid)) registerNativeToken(msg.token, uid).catch(() => {});
+            return;
+        }
+        if (typeof msg.id === 'string') {
+            const waiter = nativeWaiters.get(msg.id);
+            if (waiter?.expect === msg.type) {
+                nativeCorrelatesReplies = true;
+                waiter.done(msg);
+            }
+        } else if (!nativeCorrelatesReplies) {
+            // Older APKs do not echo IDs. Only resolve an unambiguous request.
+            const matching = [...nativeWaiters.values()].filter(waiter => waiter.expect === msg.type);
+            if (matching.length === 1 || msg.type === 'hello') matching.forEach(waiter => waiter.done(msg));
+        }
         if (msg.type === 'call:hangup' && window.skhCall && typeof window.skhCall.hangup === 'function') { try { window.skhCall.hangup(); } catch (e) {} }
     });
 }
@@ -40,33 +60,58 @@ window.skhNative = NATIVE ? {
     ask: nativeAsk
 } : null;
 const LS_NATIVE_UID = 'skh_push_native_uid';
-async function registerNativeToken(token) {
-    if (!skh.currentUser || !token) return false;
-    await callable('pushRegisterToken', { token, platform: 'android', ua: 'SokoHai Android app' });
-    try { localStorage.setItem(LS_TOKEN, token); localStorage.setItem(LS_NATIVE_UID, skh.currentUser.uid); } catch (e) {}
-    return true;
+const nativeDisabledKey = uid => `skh_push_native_disabled_${uid}`;
+function nativeTokenSaved(uid) {
+    try { return localStorage.getItem(LS_NATIVE_UID) === uid ? tokenSaved() : ''; } catch (e) { return ''; }
+}
+let nativeTokenOperation = Promise.resolve();
+function queueNativeTokenOperation(work) {
+    const result = nativeTokenOperation.then(work);
+    nativeTokenOperation = result.catch(() => {});
+    return result;
+}
+function registerNativeToken(token, uid, interactive = false) {
+    return queueNativeTokenOperation(async () => {
+        if (!uid || skh.currentUser?.uid !== uid || !token) return false;
+        try { if (!interactive && localStorage.getItem(nativeDisabledKey(uid))) return false; } catch (e) {}
+        await callable('pushRegisterToken', { token, platform: 'android', ua: 'SokoHai Android app' });
+        if (skh.currentUser?.uid !== uid) return false;
+        try {
+            localStorage.setItem(LS_TOKEN, token);
+            localStorage.setItem(LS_NATIVE_UID, uid);
+            if (interactive) localStorage.removeItem(nativeDisabledKey(uid));
+        } catch (e) {}
+        return true;
+    });
 }
 async function nativeEnable(interactive) {
-    let hello = await nativeAsk('hello', 'hello', null, 5000);
+    const uid = skh.currentUser?.uid;
+    if (!uid) return false;
+    try { if (!interactive && localStorage.getItem(nativeDisabledKey(uid))) return false; } catch (e) {}
+    const hello = await nativeAsk('hello', 'hello', null, 5000);
+    if (skh.currentUser?.uid !== uid) return false;
     let perm = hello && hello.permission;
     if (perm !== 'granted') {
-        if (!interactive && perm !== 'default') return false;
+        if (!interactive) return false;
         if (perm === 'blocked') throw new Error('Arifa za SokoHai zimezimwa kwenye simu hii. Bonyeza "Fungua Mipangilio" kuziwasha.');
         const r = await nativeAsk('push:request-permission', 'push:permission', null, 120000);
+        if (skh.currentUser?.uid !== uid) return false;
         perm = r && r.permission;
         if (perm !== 'granted') throw new Error('Ruhusa ya arifa haikutolewa. Utaona taarifa ndani ya app pekee.');
     }
     const t = await nativeAsk('push:token', 'push:token', null, 20000);
+    if (skh.currentUser?.uid !== uid) return false;
     if (!t || !t.token) throw new Error('Imeshindikana kupata kitambulisho cha kifaa. Angalia mtandao kisha ujaribu tena.');
-    return registerNativeToken(t.token);
+    return registerNativeToken(t.token, uid, interactive);
 }
-/* Auto: signed in inside the Android app -> make sure this device receives this account's push.
- * The Android permission dialog is shown at most once automatically; afterwards only from the panel. */
+/* Sign-in may reuse an existing grant. Only the notification panel may ask for one. */
+let nativeAutoTimer;
 function nativeAutoRegister() {
-    let asked = false; try { asked = localStorage.getItem('skh_native_push_asked') === '1'; } catch (err) {}
-    setTimeout(() => {
-        nativeEnable(!asked).catch(err => console.info('[push] android:', err && err.message));
-        try { localStorage.setItem('skh_native_push_asked', '1'); } catch (err) {}
+    const uid = skh.currentUser?.uid;
+    clearTimeout(nativeAutoTimer);
+    if (!uid) return;
+    nativeAutoTimer = setTimeout(() => {
+        if (skh.currentUser?.uid === uid) nativeEnable(false).catch(err => console.info('[push] android:', err && err.message));
     }, 2500);
 }
 document.addEventListener('skh:auth-ready', (e) => { if (NATIVE && e && e.detail && e.detail.user) nativeAutoRegister(); });
@@ -108,11 +153,26 @@ async function enable() {
     try { m.onMessage(inst, () => {}); } catch (e) {} // app iko wazi: kituo cha taarifa tayari kinaonyesha (listener ya notifications)
     return true;
 }
-async function disable() {
+async function disable({ logout = false } = {}) {
+    if (NATIVE) {
+        const uid = skh.currentUser?.uid;
+        if (!uid) return;
+        return queueNativeTokenOperation(async () => {
+            if (skh.currentUser?.uid !== uid) return;
+            const token = nativeTokenSaved(uid);
+            if (token) await callable('pushUnregisterToken', { token });
+            try {
+                if (!logout) localStorage.setItem(nativeDisabledKey(uid), '1');
+                if (nativeTokenSaved(uid)) {
+                    localStorage.removeItem(LS_TOKEN);
+                    localStorage.removeItem(LS_NATIVE_UID);
+                }
+            } catch (e) {}
+        });
+    }
     const token = tokenSaved();
     if (!token) return; // kifaa hiki hakijawahi kuwasha push
     try { await callable('pushUnregisterToken', { token }); } catch (e) {}
-    if (NATIVE) { try { localStorage.removeItem(LS_TOKEN); localStorage.removeItem(LS_NATIVE_UID); } catch (e) {} return; } // FCM token stays with the device; only this account is detached
     try { const { m, inst } = await messaging(); await m.deleteToken(inst); } catch (e) {}
     try { localStorage.removeItem(LS_TOKEN); } catch (e) {}
 }
@@ -136,10 +196,12 @@ function panelHtml(state, p) {
 }
 async function renderPanel() {
     const list = document.getElementById('notifList'); if (!list || !skh.currentUser) return;
+    const uid = skh.currentUser.uid;
     const s = await support();
     let nativePerm = null;
     if (NATIVE) { const h = await nativeAsk('hello', 'hello', null, 5000); nativePerm = h && h.permission; }
-    const on = NATIVE ? (nativePerm === 'granted' && !!tokenSaved()) : (s.ok && Notification.permission === 'granted' && !!tokenSaved());
+    if (skh.currentUser?.uid !== uid) return;
+    const on = NATIVE ? (nativePerm === 'granted' && !!nativeTokenSaved(uid)) : (s.ok && Notification.permission === 'granted' && !!tokenSaved());
     const old = document.getElementById('skhPushPanel'); if (old) old.remove();
     const wrap = document.createElement('div'); wrap.innerHTML = panelHtml(on ? 'on' : 'off', on ? await prefs() : null);
     const panel = wrap.firstChild; list.parentNode.insertBefore(panel, list);
@@ -171,7 +233,7 @@ if (typeof origOpen === 'function' && !origOpen.__skhPush) {
     wrapped.__skhPush = true; window.openNotifications = wrapped;
 }
 /* logout: kifaa hiki kisiendelee kupokea arifa za akaunti iliyotoka */
-window.skhPushOnLogout = disable;
+window.skhPushOnLogout = () => disable({ logout: true });
 window.skhPush = { enable, disable, support, renderPanel, _vapid: vapid };
 
 /* Notification routes: wait for Firebase auth and chat modules before opening the requested content. */

@@ -94,12 +94,14 @@ if (!runLayout) {
 }
 
 const { chromium } = await import('playwright');
-const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_EXECUTABLE || undefined });
+const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_EXECUTABLE || undefined, args: ['--proxy-server=http://127.0.0.1:1'] });
 try {
   const page = await browser.newPage({
     viewport: { width: 390, height: 700 },
     hasTouch: true,
     isMobile: true,
+    offline: true,
+    serviceWorkers: 'block',
   });
   const rows = Array.from({ length: 40 }, (_, i) =>
     `<div class="ch-contact" style="min-height:64px;padding:12px 14px;border-bottom:1px solid #eee;">Conversation ${i + 1}</div>`

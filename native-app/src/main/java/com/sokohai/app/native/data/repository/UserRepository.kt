@@ -22,7 +22,7 @@ import javax.inject.Inject
  */
 @Singleton
 class UserRepository @Inject constructor(
-    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
+    private val firestore: FirebaseFirestore
 ) {
 
     private val _currentUser = MutableLiveData<UserProfile?>()

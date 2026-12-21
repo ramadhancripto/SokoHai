@@ -9,15 +9,15 @@
  *   product types -> reported (translated / total); untranslated ones are shown as stored.
  * Usage: node tools/build_taxonomy_i18n.mjs [--check]   (--check: fail if the generated file is stale) */
 import fs from 'node:fs'; import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const SRC = path.join(ROOT, 'docs/taxonomy/i18n/taxonomy-i18n.tsv'), OUT = path.join(ROOT, 'shared/taxonomy-i18n-data.mjs');
 const rows = fs.readFileSync(SRC, 'utf8').split('\n').filter(l => l && !l.startsWith('#')).map(l => l.split('\t'));
 const map = new Map();
 for (const r of rows) { if (r.length < 3 || !r[0] || !r[1] || !r[2]) throw new Error('bad row: ' + r.join(' | ')); if (map.has(r[0])) throw new Error('duplicate: ' + r[0]); map.set(r[0], [r[1], r[2]]); }
 
-const D = (await import(path.join(ROOT, 'shared/product-taxonomy-definitions.mjs'))).default;
-const B = (await import(path.join(ROOT, 'shared/product-taxonomy-browser.mjs'))).default;
+const D = (await import(pathToFileURL(path.join(ROOT, 'shared/product-taxonomy-definitions.mjs')).href)).default;
+const B = (await import(pathToFileURL(path.join(ROOT, 'shared/product-taxonomy-browser.mjs')).href)).default;
 const tier1 = new Set(), types = new Set(); const add = (s, v) => { v = String(v || '').trim(); if (v) s.add(v); };
 B.categories.forEach(c => add(tier1, c.displayName));
 for (const subs of Object.values(D.definitions)) for (const [sub, d] of Object.entries(subs)) {

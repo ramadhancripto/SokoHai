@@ -14,7 +14,7 @@ const { window } = dom;
 globalThis.window = window;
 globalThis.document = window.document;
 globalThis.localStorage = window.localStorage;
-globalThis.navigator = window.navigator;
+Object.defineProperty(globalThis, 'navigator', { configurable: true, value: window.navigator });
 
 const store = new Map();
 const deleted = [];

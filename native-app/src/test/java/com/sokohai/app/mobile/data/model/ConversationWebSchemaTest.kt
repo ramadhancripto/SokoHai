@@ -44,8 +44,14 @@ class ConversationWebSchemaTest {
 
     @Test
     fun unknownStatusDefaultsSafelyToActive() {
-        val conversation = Conversation.fromMap(mapOf("status" to "deleted"), "conv_a_b")
+        val conversation = Conversation.fromMap(mapOf("status" to "future-status"), "conv_a_b")
         assertEquals(ConversationStatus.ACTIVE, conversation.status)
+    }
+
+    @Test
+    fun preservesKnownLowercaseDeletedStatus() {
+        val conversation = Conversation.fromMap(mapOf("status" to "deleted"), "conv_a_b")
+        assertEquals(ConversationStatus.DELETED, conversation.status)
     }
 
     @Test

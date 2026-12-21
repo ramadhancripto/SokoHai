@@ -53,9 +53,6 @@
         callHistoryUnsub: null,
         callHistory: [],
         callStateUnsub: null,
-        // [CALLS 2026-12-12] Android notification: index.html?callId=<id>&callAction=accept|decline|open
-        pendingNotificationCallId: (function () { try { var v = new URLSearchParams(location.search).get('callId'); return /^[A-Za-z0-9_-]{1,128}$/.test(v || '') ? v : null; } catch (e) { return null; } })(),
-        pendingNotificationAction: (function () { try { var v = new URLSearchParams(location.search).get('callAction'); return v === 'accept' || v === 'decline' ? v : null; } catch (e) { return null; } })(),
         nativeActive: false,
         camFacing: 'user',
         state: 'idle'
@@ -241,7 +238,7 @@
     function nativeCallState(state) {
         var n = window.skhNative;
         if (!n) return;
-        var active = !!NATIVE_ACTIVE[state];
+        var active = !!(NATIVE_ACTIVE[state] && S.localStream);
         if (S.nativeActive === active) return;
         S.nativeActive = active;
         n.post({ type: 'call:state', state: active ? 'active' : 'ended', kind: (S.call && S.call.kind) === 'video' ? 'video' : 'audio' });
@@ -367,12 +364,16 @@
             // can never leave calls without any state handling.
             pc.onconnectionstatechange = function () {
                 var cs = pc.connectionState;
-                if (cs === 'connected') { setState('connected', 'Inaunganishwa'); startTimer(); }
+                if (cs === 'connected') { startTimer(); }
                 else if (cs === 'failed') {
+                    stopTimer();
                     setState('failed', 'Muunganisho umeshindikana');
                     toast(mediaFailReason({ reason: 'ice-failed' }), 'error', 4200);
                     setTimeout(function () { hangup('failed'); }, 1600);
-                } else if (cs === 'disconnected') { setState('connecting', 'Muunganisho unadhoofika…'); }
+                } else if (cs === 'disconnected') {
+                    stopTimer();
+                    setState('connecting', 'Muunganisho unadhoofika…');
+                }
             };
             return null;
         }
@@ -384,7 +385,8 @@
                     setState('connecting', 'Inaangalia sauti/kamera…');
                 } else if (st === 'connected') {
                     S.mediaVerified = true;
-                    setState('connected', 'Inaunganishwa');
+                    // The monitor can emit connected again. Only the timer writes
+                    // connected status so a duplicate event cannot cover elapsed time.
                     startTimer();
                 } else if (st === 'reconnecting') {
                     if (S.state === 'connected') stopTimer();
@@ -575,13 +577,22 @@
         var anm = ui('skhCallArtName'); if (anm) anm.textContent = partnerName;
         setState('outgoing', 'Inaita…');
 
+        var stream;
         try {
-            S.localStream = await getMedia(kind);
+            stream = await getMedia(kind);
         } catch (e) {
+            if (S.call !== call) return;
             toast(e.userMessage || e.message, 'error', 4200);
             cleanup();
             return;
         }
+        if (S.call !== call || me() !== call.from) {
+            stream.getTracks().forEach(function (track) { track.stop(); });
+            if (S.call === call) cleanup();
+            return;
+        }
+        S.localStream = stream;
+        nativeCallState(S.state);
         var lv = ui('skhCallLocal');
         if (lv) lv.srcObject = S.localStream;
 
@@ -652,103 +663,159 @@
     }
 
     /* ---------------------------------------------- 7. KUPOKEA SIMU */
-    function incomingOffer(info) {
-        if (S.busy || (S.call && S.state !== 'idle')) {
+    var INCOMING_RING_MS = 45000;
+    // Android notification actions belong to one page load, call and signed-in account.
+    var pendingNotification = (function () {
+        try {
+            var params = new URLSearchParams(location.search);
+            var id = params.get('callId'), action = params.get('callAction');
+            if (/^[A-Za-z0-9_-]{1,128}$/.test(id || '') && (action === 'accept' || action === 'decline')) {
+                return { id: id, action: action, uid: me(), expiresAt: Date.now() + INCOMING_RING_MS };
+            }
+        } catch (e) {}
+        return null;
+    })();
+
+    function ownsIncoming(call) {
+        return !!(call && S.call === call && call.role === 'callee' && call.to === me());
+    }
+
+    function incomingStillRinging(call) {
+        if (!ownsIncoming(call)) return false;
+        if (Date.now() < call.ringUntil) return true;
+        // Permission or SDP work can resolve before a throttled background timer runs.
+        expireIncoming(call);
+        return false;
+    }
+
+    function expireIncoming(call) {
+        if (!ownsIncoming(call)) return;
+        if (S.accepted) cleanup(); // No missed/declined write from a stale answer attempt.
+        else missIncoming();
+    }
+
+    function incomingOffer(info, uid) {
+        if (!uid || uid !== me() || !info || !info.id || info.to !== uid || info.from === uid || info.state !== 'ringing' || !info.offer) return;
+        if (S.seenIncoming[info.id]) return;
+        S.seenIncoming[info.id] = true;
+        var intent = pendingNotification && pendingNotification.id === info.id ? pendingNotification : null;
+        if (intent) pendingNotification = null;
+        var now = Date.now();
+        var ringUntil = Math.min(now, callCreatedMs(info) || now) + INCOMING_RING_MS;
+        if (now >= ringUntil) return;
+        if (S.busy || S.call) {
             // Tayari kwenye simu — kataa kwa upole.
             try {
                 var t = createTransport(info.id);
-                t.update({ state: 'declined' });
+                t.update({ state: 'declined' }).catch(function () {});
+                t.close();
             } catch (e) {}
             return;
         }
-        S.call = { id: info.id, from: info.from, to: me(), fromName: info.fromName, toName: myName(), kind: info.kind, role: 'callee' };
+        var call = S.call = { id: info.id, from: info.from, to: uid, fromName: info.fromName, toName: myName(), kind: info.kind, role: 'callee', ringUntil: ringUntil };
         S.pendingOffer = info.offer;
         S.incomingTransport = createTransport(info.id);
         showIncoming(info);
-        // [CALLS 2026-12-12] Accept / Decline was already pressed on the Android notification for THIS call.
-        if (S.pendingNotificationCallId && S.pendingNotificationCallId === info.id && S.pendingNotificationAction) {
-            var act = S.pendingNotificationAction;
-            S.pendingNotificationCallId = null; S.pendingNotificationAction = null;
-            setTimeout(function () { if (act === 'accept') acceptIncoming(); else if (act === 'decline') declineIncoming(); }, 0);
-        }
-        // Funga simu yenyewe ikiisha muda (45s)
-        S.incomingTimeout = setTimeout(function () {
-            if (S.state === 'idle' || (S.call && S.call.role === 'callee' && !S.accepted)) missIncoming();
-        }, 45000);
-        // Stop ringing if the caller hangs up / the server marks the call missed before we answer.
+        S.incomingTimeout = setTimeout(function () { expireIncoming(call); }, ringUntil - now);
+        // Keep watching while the permission prompt or answer setup is in progress.
         try {
-            S.incomingUnwatch = S.incomingTransport.watchCall(function (d) {
-                if (!d || S.accepted) return;
-                if (d.state === 'ended' || d.state === 'missed' || d.state === 'failed') {
+            var unsubscribe = S.incomingTransport.watchCall(function (d) {
+                if (!d || !ownsIncoming(call)) return;
+                if (d.state === 'ended' || d.state === 'missed' || d.state === 'failed' || d.state === 'declined' || (d.state === 'accepted' && !S.accepted)) {
                     appendCallHistory(d);
-                    hideIncoming();
-                    if (S.incomingTimeout) clearTimeout(S.incomingTimeout);
-                    toast(d.state === 'missed' ? 'Simu uliyokosa' : 'Mpigaji amekata simu', 'info', 2600);
+                    if (d.state !== 'accepted' && d.state !== 'declined') {
+                        toast(d.state === 'missed' ? 'Simu uliyokosa' : 'Mpigaji amekata simu', 'info', 2600);
+                    }
                     cleanup();
                 }
             });
+            if (ownsIncoming(call)) S.incomingUnwatch = unsubscribe;
+            else unsubscribe();
         } catch (e) {}
+        if (intent && intent.uid === uid) {
+            setTimeout(function () {
+                if (Date.now() >= intent.expiresAt || !incomingStillRinging(call) || S.accepted) return;
+                if (intent.action === 'accept') acceptIncoming();
+                else declineIncoming();
+            }, 0);
+        }
     }
 
     function missIncoming() {
         hideIncoming();
         if (S.incomingTimeout) clearTimeout(S.incomingTimeout);
         try {
-            if (S.incomingTransport) S.incomingTransport.update({ state: 'missed', missedAt: new Date().toISOString() });
+            if (S.incomingTransport) S.incomingTransport.update({ state: 'missed', missedAt: new Date().toISOString() }).catch(function () {});
         } catch (e) {}
         appendCallHistory({ id: S.call && S.call.id, state: 'missed', kind: S.call && S.call.kind, from: S.call && S.call.from, to: me() });
         cleanup();
     }
 
     async function acceptIncoming() {
-        if (!S.call || !S.pendingOffer) return;
+        var call = S.call, offer = S.pendingOffer;
+        if (!offer || S.accepted || !incomingStillRinging(call)) return;
         try { if (window.skhRtc && window.skhRtc.ensureFresh) window.skhRtc.ensureFresh(); } catch (eIce) {}
         hideIncoming();
         S.accepted = true;
-        if (S.incomingTimeout) clearTimeout(S.incomingTimeout);
-        var kind = S.call.kind;
-        showOverlay(kind);
-        setAvatar('skhCallArtAv', S.call.fromName, null);
-        var nm = ui('skhCallName'); if (nm) nm.textContent = S.call.fromName;
-        var anm2 = ui('skhCallArtName'); if (anm2) anm2.textContent = S.call.fromName;
+        showOverlay(call.kind);
+        setAvatar('skhCallArtAv', call.fromName, null);
+        var nm = ui('skhCallName'); if (nm) nm.textContent = call.fromName;
+        var anm2 = ui('skhCallArtName'); if (anm2) anm2.textContent = call.fromName;
         setState('connecting', 'Inaunganisha…');
         S.busy = true;
 
+        var stream;
         try {
-            S.localStream = await getMedia(kind);
+            stream = await getMedia(call.kind);
         } catch (e) {
+            if (!incomingStillRinging(call)) return;
             toast(e.userMessage || e.message, 'error', 4200);
             declineIncoming(e.userMessage || '');
             return;
         }
+        if (!incomingStillRinging(call)) {
+            stream.getTracks().forEach(function (track) { track.stop(); });
+            return;
+        }
+        S.localStream = stream;
+        nativeCallState(S.state);
         var lv = ui('skhCallLocal');
         if (lv) lv.srcObject = S.localStream;
 
-        S.transport = S.incomingTransport || createTransport(S.call.id);
-        var pc = makePC(S.call.id, S.transport, 'callee');
+        var transport = S.transport = S.incomingTransport;
+        var pc;
         try {
-            await pc.setRemoteDescription(new RTCSessionDescription(S.pendingOffer));
-            S.lastRemoteOfferSdp = (S.pendingOffer && S.pendingOffer.sdp) || '';
+            pc = makePC(call.id, transport, 'callee');
+            await pc.setRemoteDescription(new RTCSessionDescription(offer));
+            if (!incomingStillRinging(call)) return;
+            S.lastRemoteOfferSdp = offer.sdp || '';
             var answer = await pc.createAnswer();
+            if (!incomingStillRinging(call)) return;
             await pc.setLocalDescription(answer);
         } catch (eSdp) {
+            if (!incomingStillRinging(call)) return;
             try { console.warn('[call] offer could not be answered', eSdp && (eSdp.name || eSdp.message)); } catch (e2) {}
             return failCall('Imeshindwa kupokea simu hii (taarifa za simu si sahihi).');
         }
+        if (!incomingStillRinging(call)) return;
+        if (S.incomingTimeout) clearTimeout(S.incomingTimeout);
+        S.incomingTimeout = null;
         try {
-            await S.transport.update({
+            await transport.update({
                 state: 'accepted',
                 answeredAt: new Date().toISOString(), // [CALLS UI 2026-12-12] real start time -> duration in the Calls tab
                 answer: { type: pc.localDescription.type, sdp: pc.localDescription.sdp }
             });
         } catch (eAns) {
+            if (!ownsIncoming(call)) return;
             // the caller would never learn the answer: say so instead of "connecting" forever
             return failCall('Imeshindwa kutuma jibu la simu. Angalia mtandao kisha ujaribu tena.');
         }
+        if (!ownsIncoming(call)) return;
 
-        S.unwatch = S.transport.watchCall(serialSignals(async function (d) {
-            if (!d) return;
-            if (d.state === 'ended' || d.state === 'failed' || d.state === 'missed') { setState(d.state, d.state === 'failed' ? 'Simu imeshindikana' : 'Simu imeisha'); appendCallHistory(d); setTimeout(function () { cleanup(); }, 900); return; }
+        S.unwatch = transport.watchCall(serialSignals(async function (d) {
+            if (!d || !ownsIncoming(call)) return;
+            if (d.state === 'ended' || d.state === 'failed' || d.state === 'missed') { setState(d.state, d.state === 'failed' ? 'Simu imeshindikana' : 'Simu imeisha'); appendCallHistory(d); setTimeout(function () { if (ownsIncoming(call)) cleanup(); }, 900); return; }
             // [RTC-NAT 2026-12-03] A re-offer arrives when the caller restarts ICE
             // after a NAT/firewall failure. Answer it in place — no new call doc.
             var fresh = d.offer && (!window.skhRtc || !window.skhRtc.shouldApplyReoffer
@@ -767,13 +834,16 @@
             }
             await applyRemoteCandidates(d.fromCandidates || []);
         }));
+        if (S.incomingUnwatch) S.incomingUnwatch();
+        S.incomingUnwatch = null;
     }
 
     function declineIncoming(msg) {
+        if (S.unwatch || !incomingStillRinging(S.call)) return;
         hideIncoming();
         if (S.incomingTimeout) clearTimeout(S.incomingTimeout);
         try {
-            if (S.incomingTransport) S.incomingTransport.update({ state: 'declined', declineReason: msg || 'declined' });
+            if (S.incomingTransport) S.incomingTransport.update({ state: 'declined', declineReason: msg || 'declined' }).catch(function () {});
         } catch (e) {}
         cleanup();
     }
@@ -795,37 +865,92 @@
         if (b) b.classList.toggle('is-off', !tr.enabled);
         if (ov) ov.classList.toggle('is-cam-off', !tr.enabled);
     }
+    var cameraSwitches = new WeakMap();
     async function flipCam() {
-        if (!S.pc || S.call.kind !== 'video') return;
-        S.camFacing = S.camFacing === 'user' ? 'environment' : 'user';
+        var pc = S.pc, call = S.call, local = S.localStream;
+        if (!pc || !call || call.kind !== 'video' || !local || cameraSwitches.has(pc)) return;
+        var old = local.getVideoTracks()[0];
+        var sender = old && pc.getSenders().find(function (s) { return s.track === old; });
+        if (!sender) return;
+        var facing = S.camFacing === 'user' ? 'environment' : 'user';
+        var pending = { stream: null };
+        cameraSwitches.set(pc, pending);
+        var ownsCamera = function () {
+            return S.pc === pc && S.call === call && S.localStream === local && local.getVideoTracks()[0] === old;
+        };
+        var installed = null;
         try {
-            var ns = await getMedia('video');
-            var newTrack = ns.getVideoTracks()[0];
-            var sender = S.pc.getSenders().find(function (s) { return s.track && s.track.kind === 'video'; });
-            if (sender && newTrack) await sender.replaceTrack(newTrack);
-            var old = S.localStream.getVideoTracks()[0];
-            if (old) { old.stop(); S.localStream.removeTrack(old); }
-            S.localStream.addTrack(newTrack);
+            // A camera switch must not request, replace or briefly capture the microphone.
+            pending.stream = await navigator.mediaDevices.getUserMedia({
+                audio: false, video: { facingMode: { exact: facing }, width: { ideal: 1280 }, height: { ideal: 720 } }
+            });
+            if (!ownsCamera() || sender.track !== old) return;
+            var track = pending.stream.getVideoTracks()[0];
+            if (!track) throw new Error('No replacement video track');
+            // Do not transmit the new camera while replacement is pending. The current camera
+            // toggle remains authoritative, including a mute that occurs during replaceTrack.
+            track.enabled = false;
+            await sender.replaceTrack(track);
+            if (!ownsCamera() || sender.track !== track) return;
+            local.addTrack(track);
+            local.removeTrack(old);
+            track.enabled = old.enabled;
+            installed = track;
+            old.stop();
+            S.camFacing = facing;
             var lv = ui('skhCallLocal');
-            if (lv) lv.srcObject = S.localStream;
-        } catch (e) { toast('Imeshindwa kugeuza kamera.', 'error', 2600); }
+            if (lv) lv.srcObject = local;
+        } catch (e) {
+            if (ownsCamera()) toast('Imeshindwa kugeuza kamera.', 'error', 2600);
+        } finally {
+            if (pending.stream) pending.stream.getTracks().forEach(function (track) {
+                if (track !== installed) track.stop();
+            });
+            cameraSwitches.delete(pc);
+        }
+    }
+    var AUDIO_ROUTES = { auto: 'Otomatiki', speaker: 'Spikaa', earpiece: 'Kisikio', bluetooth: 'Bluetooth', wired: 'Kifaa cha waya' };
+    function renderAudioControl() {
+        var b = ui('skhCallSpk');
+        if (!b) return;
+        var label = window.skhNative ? 'Sauti: ' + AUDIO_ROUTES[S.audioRoute || 'auto'] : (S.quietOutput ? 'Sauti: chini' : 'Sauti: kawaida');
+        b.setAttribute('aria-label', label);
+        if (b.nextElementSibling) b.nextElementSibling.textContent = label;
     }
     async function toggleSpeaker() {
         var rv = ui('skhCallRemote');
-        var b = ui('skhCallSpk');
-        if (!rv) return;
-        S.speakerOn = !S.speakerOn;
-        if (b) b.classList.toggle('is-off', !S.speakerOn);
-        rv.volume = S.speakerOn ? 1 : 0.55;
-        // setSinkId inapatikana kwenye Chrome/Android — jaribu kwa upole.
+        var n = window.skhNative;
+        var call = S.call;
+        if (!rv || !call) return;
+        if (!n || typeof n.ask !== 'function') {
+            S.quietOutput = !S.quietOutput;
+            rv.volume = S.quietOutput ? 0.55 : 1;
+            renderAudioControl();
+            return;
+        }
+        if (!S.nativeActive || S.audioRoutePending) return;
+        var request = {};
+        S.audioRoutePending = request;
+        function ownsRoute() { return S.call === call && S.nativeActive && S.audioRoutePending === request; }
         try {
-            if (S.speakerOn && rv.setSinkId && navigator.mediaDevices.enumerateDevices) {
-                var devs = await navigator.mediaDevices.enumerateDevices();
-                var spk = devs.filter(function (d) { return d.kind === 'audiooutput'; });
-                if (spk.length > 1) await rv.setSinkId(spk[0].deviceId);
-            }
-        } catch (e) {}
-        toast(S.speakerOn ? 'Spikaa imewashwa' : 'Sauti imepunguzwa', 'info', 1500);
+            var info = await n.ask('call:audio-route', 'call:audio-route', null, 2500);
+            if (!ownsRoute()) return;
+            var options = info && Array.isArray(info.options) ? info.options.filter(function (route) {
+                return Object.prototype.hasOwnProperty.call(AUDIO_ROUTES, route);
+            }) : [];
+            if (options.length < 2) throw new Error('no_audio_routes');
+            var route = options[(options.indexOf(S.audioRoute || 'auto') + 1) % options.length];
+            var result = await n.ask('call:audio-route', 'call:audio-route', { route: route }, 2500);
+            if (!ownsRoute()) return;
+            if (!result || result.accepted !== true) throw new Error('audio_route_rejected');
+            S.audioRoute = route;
+            renderAudioControl();
+            toast('Chaguo la sauti: ' + AUDIO_ROUTES[route], 'info', 1500);
+        } catch (e) {
+            if (ownsRoute()) toast('Njia ya sauti haipatikani.', 'info', 1800);
+        } finally {
+            if (S.audioRoutePending === request) S.audioRoutePending = null;
+        }
     }
 
     /* Call history: the calls/{id} document is the persisted record (party-scoped by rules);
@@ -863,11 +988,15 @@
         S.outgoingTimeout = null;
         try { if (S.incomingTimeout) clearTimeout(S.incomingTimeout); } catch (eIt) {}
         S.incomingTimeout = null;
-        setTimeout(hideOverlay, 200);
+        hideOverlay();
         try { if (S.unwatch) S.unwatch(); } catch (e) {}
         try { if (S.incomingUnwatch) S.incomingUnwatch(); } catch (eIu) {}
         S.incomingUnwatch = null;
         try { if (S.monitor) S.monitor.stop(); } catch (e0) {}
+        var pendingCamera = S.pc && cameraSwitches.get(S.pc);
+        if (pendingCamera && pendingCamera.stream) {
+            pendingCamera.stream.getTracks().forEach(function (track) { track.stop(); });
+        }
         try { if (S.pc) { S.pc.getSenders().forEach(function (s) { try { s.track && s.track.stop(); } catch (e) {} }); S.pc.close(); } } catch (e2) {}
         try { if (S.localStream) S.localStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e3) {}
         try { if (S.transport) S.transport.close(); } catch (e4) {}
@@ -875,7 +1004,9 @@
         try { if (S.videoWatch) clearInterval(S.videoWatch); } catch (e6) {}
         var lv = ui('skhCallLocal'), rv = ui('skhCallRemote');
         if (lv) lv.srcObject = null;
-        if (rv) rv.srcObject = null;
+        if (rv) { rv.srcObject = null; rv.volume = 1; }
+        S.audioRoute = null; S.audioRoutePending = null; S.quietOutput = false;
+        renderAudioControl();
         S.pc = null; S.localStream = null; S.remoteStream = null;
         S.call = null; S.transport = null; S.incomingTransport = null;
         S.pendingOffer = null; S.unwatch = null; S.appliedRemote = 0;
@@ -886,64 +1017,55 @@
     }
 
     /* --------------------------------------------- 10. KUSIKILIZA SIMU */
+    var incomingLobbyUid = null;
     function watchLobby() {
+        var uid = me(), generation = ++S.lobbyGeneration;
+        if (incomingLobbyUid !== uid) S.seenIncoming = Object.create(null);
+        incomingLobbyUid = uid;
+        if (pendingNotification) {
+            if ((pendingNotification.uid && pendingNotification.uid !== uid) || Date.now() >= pendingNotification.expiresAt) {
+                pendingNotification = null;
+            } else if (uid) pendingNotification.uid = uid; // cold start: bind on first auth resolution
+        }
+        if (S.call && S.call.role === 'callee' && S.call.to !== uid && !S.unwatch) cleanup();
         if (S.lobbyUnsub) { try { S.lobbyUnsub(); } catch (e) {} S.lobbyUnsub = null; }
         if (S.lobbyBc) { try { S.lobbyBc.close(); } catch (e) {} S.lobbyBc = null; }
 
+        function stillListening() { return generation === S.lobbyGeneration && uid === me(); }
+        function localLobby() {
+            S.mode = 'local';
+            if (!uid) return;
+            try {
+                S.lobbyBc = new BroadcastChannel('skh-calls-lobby');
+                S.lobbyBc.onmessage = function (ev) {
+                    var d = ev && ev.data;
+                    if (stillListening() && d && d.type === 'ring' && d.to === uid) incomingOffer(d.doc, uid);
+                };
+            } catch (e) {}
+        }
         if (firestoreReady()) {
             try {
-                var q = skh.query(skh.collection(skh.db, 'calls'), skh.where('to', '==', me()));
+                var q = skh.query(skh.collection(skh.db, 'calls'), skh.where('to', '==', uid));
                 S.mode = 'firestore';
-                var warned = false;
                 S.lobbyUnsub = skh.onSnapshot(q, function (snap) {
+                    if (!stillListening()) return;
                     snap.docChanges().forEach(function (ch) {
-                        if (ch.type !== 'added') return;
-                        var d = ch.doc.data() || {};
-                        if (d.state !== 'ringing' || !d.offer) return;
-                        if (String(d.from) === me()) return;
-                        // Ignore stale ringing docs (e.g. app reopened long after); server marks them missed.
-                        var age = Date.now() - callCreatedMs(d);
-                        if (callCreatedMs(d) && age > 60000) return;
-                        if (S.seenIncoming[d.id]) return;
-                        S.seenIncoming[d.id] = true;
-                        incomingOffer(d);
+                        if (ch.type === 'added') incomingOffer(ch.doc.data(), uid);
                     });
                 }, function (err) {
+                    if (!stillListening()) return;
                     var denied = String((err && (err.code || err.message)) || '').toLowerCase().indexOf('permission') !== -1;
-                    if (!warned) {
-                        warned = true;
-                        toast(denied
-                            ? 'Simu za wateja zinaita tu ndani ya kifaa hiki — Firestore rules za `calls` zinahitajika kuwashwa.'
-                            : 'Usikilizaji wa simu umeshindikana; natumia hali ya kifaa.', 'info', 5200);
-                    }
+                    toast(denied
+                        ? 'Simu za wateja zinaita tu ndani ya kifaa hiki — Firestore rules za `calls` zinahitajika kuwashwa.'
+                        : 'Usikilizaji wa simu umeshindikana; natumia hali ya kifaa.', 'info', 5200);
                     try { if (S.lobbyUnsub) S.lobbyUnsub(); } catch (e2) {}
                     S.lobbyUnsub = null;
-                    S.mode = 'local';
-                    try {
-                        S.lobbyBc = new BroadcastChannel('skh-calls-lobby');
-                        S.lobbyBc.onmessage = function (ev) {
-                            var d = ev && ev.data;
-                            if (!d || d.type !== 'ring') return;
-                            if (String(d.to) !== me()) return;
-                            incomingOffer(d.doc);
-                        };
-                    } catch (e3) {}
+                    localLobby();
                 });
                 return;
             } catch (e) {}
         }
-
-        // Fallback: kivinjari kimoja (majaribio)
-        try {
-            S.mode = 'local';
-            S.lobbyBc = new BroadcastChannel('skh-calls-lobby');
-            S.lobbyBc.onmessage = function (ev) {
-                var d = ev && ev.data;
-                if (!d || d.type !== 'ring') return;
-                if (String(d.to) !== me()) return;
-                incomingOffer(d.doc);
-            };
-        } catch (e) {}
+        localLobby();
     }
 
     // Caller hutangaza kwenye lobby (kwa hali ya local tu).
@@ -1011,11 +1133,12 @@
     function init() {
         ensureUI();
         watchLobbyIfNeeded();
-        // Ikiwa auth inakuja baadaye, jaribu tena kupata Firestore.
-        setInterval(function () {
-            if (!lobbyStarted) return;
-            if (S.mode === 'local' && firestoreReady()) { watchLobby(); }
-        }, 5000);
+        function refreshLobby() {
+            if (incomingLobbyUid !== me() || (S.mode === 'local' && firestoreReady())) watchLobby();
+        }
+        document.addEventListener('skh:auth-ready', refreshLobby);
+        // Retry if auth/Firestore was not ready yet, or auth changed without an event.
+        setInterval(refreshLobby, 5000);
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
     else init();

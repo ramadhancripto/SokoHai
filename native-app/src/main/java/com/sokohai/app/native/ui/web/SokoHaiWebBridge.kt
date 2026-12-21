@@ -34,13 +34,37 @@ import org.json.JSONObject
  *   push:request-permission  -> Android 13+ POST_NOTIFICATIONS prompt (user-initiated in the web UI)
  *   push:open-settings       -> app notification settings (permission permanently denied / channel off)
  *   call:state active|ended  -> start/stop the ongoing-call foreground service
+ *   call:audio-route         -> select a communication output while this page owns a call
  * Nothing else is reachable: no file, account, contacts or arbitrary intent access.
  */
 class SokoHaiWebBridge(
     private val context: Context,
-    private val requestNotificationPermission: (onResult: (Boolean) -> Unit) -> Unit
+    private val requestNotificationPermission: (onResult: (androidResponded: Boolean) -> Unit) -> Unit
 ) {
     private var replyProxy: JavaScriptReplyProxy? = null
+    private var pageRevision = 0L
+    private var pageOwnsCall = false
+    private val callAudio = CallAudioRoute(context)
+    private var installedView: WebView? = null
+
+    fun detach(webView: WebView) {
+        if (installedView !== webView) return
+        installedView = null
+        clearPage()
+    }
+
+    fun clearPage() {
+        pageRevision++
+        replyProxy = null
+        endPageCall()
+    }
+
+    private fun endPageCall() {
+        if (!pageOwnsCall) return
+        pageOwnsCall = false
+        callAudio.clear()
+        CallForegroundService.stop(context)
+    }
     private val prefs = context.getSharedPreferences("sokohai_bridge", Context.MODE_PRIVATE)
 
     @SuppressLint("RequiresFeature")
@@ -49,11 +73,12 @@ class SokoHaiWebBridge(
             Log.w(TAG, "WebView too old for WEB_MESSAGE_LISTENER; native push/call bridge unavailable")
             return false
         }
-        WebViewCompat.addWebMessageListener(webView, OBJECT_NAME, ALLOWED_ORIGINS) { _, message, sourceOrigin, isMainFrame, proxy ->
-            if (!isMainFrame || !isAllowed(sourceOrigin)) return@addWebMessageListener
+        WebViewCompat.addWebMessageListener(webView, OBJECT_NAME, ALLOWED_ORIGINS) { sourceView, message, sourceOrigin, isMainFrame, proxy ->
+            if (installedView !== sourceView || !isMainFrame || !isAllowed(sourceOrigin)) return@addWebMessageListener
             replyProxy = proxy
             handle(message, proxy)
         }
+        installedView = webView
         return true
     }
 
@@ -65,21 +90,48 @@ class SokoHaiWebBridge(
         val raw = message.data ?: return
         if (raw.length > 2_000) return
         val json = try { JSONObject(raw) } catch (_: Exception) { return }
+        val revision = pageRevision
+        val requestId = (json.opt("id") as? String)?.takeIf { it.length in 1..64 }
+        val respond: (JSONObject) -> Unit = { response ->
+            if (pageRevision == revision) {
+                if (requestId != null) response.put("id", requestId)
+                reply(proxy, response)
+            }
+        }
         when (json.optString("type")) {
-            "hello" -> reply(proxy, JSONObject()
-                .put("type", "hello").put("v", 1)
+            "hello" -> respond(JSONObject()
+                .put("type", "hello").put("v", 2)
                 .put("permission", notificationPermission())
                 .put("fullScreenCalls", CallNotifications.canUseFullScreenIntent(context)))
-            "push:token" -> sendToken(proxy)
-            "push:request-permission" -> requestNotificationPermission { granted ->
-                prefs.edit().putBoolean(KEY_ASKED, true).apply()
-                reply(proxy, JSONObject().put("type", "push:permission").put("permission", if (granted) "granted" else notificationPermission()))
-                if (granted) sendToken(proxy)
+            "push:token" -> sendToken(respond)
+            "push:request-permission" -> {
+                val current = notificationPermission()
+                if (current == "default" || current == "denied") {
+                    requestNotificationPermission { androidResponded ->
+                        if (androidResponded) prefs.edit().putBoolean(KEY_ASKED, true).apply()
+                        respond(JSONObject().put("type", "push:permission")
+                            .put("permission", notificationPermission())
+                            .put("cancelled", !androidResponded))
+                    }
+                } else {
+                    respond(JSONObject().put("type", "push:permission").put("permission", current))
+                }
             }
             "push:open-settings" -> openNotificationSettings()
+            "call:audio-route" -> {
+                val requested = json.optString("route")
+                val options = if (pageOwnsCall) callAudio.options() else emptyList()
+                val selected = requested in options && callAudio.select(requested)
+                respond(JSONObject().put("type", "call:audio-route")
+                    .put("options", org.json.JSONArray(options))
+                    .put("accepted", selected))
+            }
             "call:state" -> when (json.optString("state")) {
-                "active" -> CallForegroundService.start(context, isVideo = json.optString("kind") == "video")
-                "ended" -> CallForegroundService.stop(context)
+                "active" -> {
+                    pageOwnsCall = true
+                    CallForegroundService.start(context, isVideo = json.optString("kind") == "video")
+                }
+                "ended" -> endPageCall()
             }
         }
     }
@@ -96,17 +148,25 @@ class SokoHaiWebBridge(
         return if (canAskAgain) "denied" else "blocked"
     }
 
-    private fun sendToken(proxy: JavaScriptReplyProxy) {
+    private fun sendToken(respond: (JSONObject) -> Unit) {
+        fun result(token: String?, error: String? = null) {
+            val permission = notificationPermission()
+            respond(JSONObject().put("type", "push:token").put("permission", permission)
+                .put("token", (if (permission == "granted") token else null) ?: JSONObject.NULL)
+                .put("error", error))
+        }
         if (notificationPermission() != "granted") {
-            reply(proxy, JSONObject().put("type", "push:token").put("token", JSONObject.NULL).put("permission", notificationPermission()))
+            result(null)
             return
         }
-        FirebaseMessaging.getInstance().token
-            .addOnSuccessListener { token -> reply(proxy, JSONObject().put("type", "push:token").put("token", token).put("permission", "granted")) }
-            .addOnFailureListener { error ->
-                Log.w(TAG, "FCM token unavailable", error)
-                reply(proxy, JSONObject().put("type", "push:token").put("token", JSONObject.NULL).put("error", "token_unavailable"))
-            }
+        val tokenTask = try {
+            FirebaseMessaging.getInstance().token
+        } catch (_: IllegalStateException) {
+            result(null, "messaging_unavailable")
+            return
+        }
+        tokenTask.addOnSuccessListener { token -> result(token) }
+            .addOnFailureListener { result(null, "token_unavailable") }
     }
 
     /** Native-originated events (token rotation, hang-up from the ongoing-call notification). */

@@ -186,4 +186,5 @@ await test('create with livePaused=true is refused; clean create allowed (rules)
 
 console.log(`\nAUCTION-LIVE IMPL: ${pass} passed, ${fail} failed`);
 if (fails.length) console.log(fails.join('\n'));
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;
+await admin.app().delete();

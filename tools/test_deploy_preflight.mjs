@@ -107,10 +107,14 @@ const pl = (ids) => { const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 
 await t('full phase: project present in `firebase projects:list --json` passes', () => { const r = run(base, 'staging', STG, ['--phase', 'full', '--projects-file', pl([PROD, STG])]); ok(r.code === 0, r.out); });
 await t('full phase: project missing from the signed-in account is refused', () => refused(run(base, 'staging', STG, ['--phase', 'full', '--projects-file', pl([PROD])]), /haupo kwenye akaunti/));
 await t('full phase: unreadable CLI output / no file is refused', () => { refused(run(base, 'staging', STG, ['--phase', 'full', '--projects-file', pl('Error: not logged in')]), /haisomeki/); refused(run(base, 'staging', STG, ['--phase', 'full']), /projects-file/); });
-await t('this repository: functions/ holds no backups or key files (only the env file is missing here)', () => {
-  const r = spawnSync(process.execPath, [PRE, '--target', 'production', '--project', PROD, '--skip-ports', '--skip-git'], { encoding: 'utf8' });
-  const lines = r.stdout.split('\n').filter(l => /^\s+\* /.test(l));
-  ok(lines.every(l => /\.env\.sokonet-3b847 haipo/.test(l)), 'unexpected findings:\n' + lines.join('\n'));
+await t('an ignored project env backup blocks production even when the expected env is missing', () => {
+  const d = makeRepo();
+  const backup = path.join(d, 'functions', `.env.${PROD}.backup`);
+  fs.writeFileSync(backup, 'synthetic fixture\n');
+  const r = run(d, 'production', PROD);
+  refused(r, /functions\/\.env\.sokonet-3b847\.backup: faili la \.env lisilohusika/);
+  refused(r, /functions\/\.env\.sokonet-3b847 haipo/);
+  ok(fs.existsSync(backup), 'the backup must be left in place');
 });
 await t('DEPLOY-FIREBASE.bat runs the gate before login, after login and after npm ci, and never deploys by alias', () => {
   const bat = fs.readFileSync(path.join(ROOT, 'tools', 'deploy', 'DEPLOY-FIREBASE.bat'), 'utf8');

@@ -1770,47 +1770,66 @@ window.spCodeInputChanged = function(val) {
     }
 };
 
-// Skanisha QR code (kamera) — inatumia BarcodeDetector ikiwepo, vinginevyo file input
-window.spScanQr = function() {
-    // Njia A: BarcodeDetector (Chrome/Android) — kamera moja kwa moja
-    if (typeof window.BarcodeDetector === 'function') {
-        window.toggleSokoPayTab('pay');
-        const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
-        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-            navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
-                .then(stream => {
-                    const video = document.createElement('video');
-                    video.autoplay = true;
-                    video.playsInline = true;
-                    video.muted = true;
-                    video.srcObject = stream;
-                    video.style.cssText = 'position:fixed; top:0; left:0; width:100%; height:100%; object-fit:cover; z-index:100000; background:#000;';
-                    document.body.appendChild(video);
-                    const stopBtn = document.createElement('button');
-                    stopBtn.innerText = 'GHARISHA';
-                    stopBtn.style.cssText = 'position:fixed; bottom:30px; left:50%; transform:translateX(-50%); z-index:100001; padding:14px 30px; background:#ef4444; color:#fff; border:none; border-radius:999px; font-weight:900;';
-                    document.body.appendChild(stopBtn);
-                    const scanLoop = window.setInterval(async () => {
-                        try {
-                            const codes = await detector.detect(video);
-                            if (codes && codes.length) {
-                                window.clearInterval(scanLoop);
-                                window.spApplyScannedValue(codes[0].rawValue || '');
-                                window.spStopQrCamera(stream, video, stopBtn);
-                            }
-                        } catch (e) {}
-                    }, 600);
-                    stopBtn.onclick = () => {
-                        window.clearInterval(scanLoop);
-                        window.spStopQrCamera(stream, video, stopBtn);
-                    };
-                })
-                .catch(() => { window.spScanQrFromFilePicker(); });
-            return;
-        }
+let stopActiveQrScan = null;
+function spManualQrEntry() {
+    window.toggleSokoPayTab('pay');
+    alert('QR haipatikani kwa sasa. Andika au bandika token au linki uliyopewa.');
+    document.getElementById('spCodeInputPay')?.focus();
+}
+async function spQrDetector() {
+    const Detector = window.BarcodeDetector;
+    if (typeof Detector !== 'function') return null;
+    try {
+        if (typeof Detector.getSupportedFormats === 'function' && !(await Detector.getSupportedFormats()).includes('qr_code')) return null;
+        return new Detector({ formats: ['qr_code'] });
+    } catch (_) { return null; }
+}
+window.spScanQr = async function() {
+    stopActiveQrScan?.();
+    window.toggleSokoPayTab('pay');
+    let active = true, stream, video, stopBtn, timer;
+    const onHidden = () => { if (document.hidden) stop(); };
+    function stop() {
+        active = false;
+        window.clearTimeout(timer);
+        window.spStopQrCamera(stream, video, stopBtn);
+        window.removeEventListener('pagehide', stop);
+        document.removeEventListener('visibilitychange', onHidden);
+        if (stopActiveQrScan === stop) stopActiveQrScan = null;
     }
-    // Njia B: chagua picha ya QR kutoka kwenye kifaa
-    window.spScanQrFromFilePicker();
+    stopActiveQrScan = stop;
+    window.addEventListener('pagehide', stop);
+    document.addEventListener('visibilitychange', onHidden);
+    const fallback = () => { if (active) { stop(); spManualQrEntry(); } };
+    try {
+        const detector = await spQrDetector();
+        if (!active) return;
+        if (!detector || !navigator.mediaDevices?.getUserMedia) { fallback(); return; }
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+        if (!active) { window.spStopQrCamera(stream); return; }
+        video = document.createElement('video');
+        video.playsInline = true;
+        video.muted = true;
+        video.srcObject = stream;
+        video.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:100000;background:#000';
+        stopBtn = document.createElement('button');
+        stopBtn.type = 'button';
+        stopBtn.textContent = 'Ghairi';
+        stopBtn.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);z-index:100001;padding:14px 30px';
+        stopBtn.onclick = () => { stop(); document.getElementById('spCodeInputPay')?.focus(); };
+        document.body.append(video, stopBtn);
+        await video.play();
+        async function scan() {
+            if (!active) return;
+            try {
+                const codes = await detector.detect(video);
+                if (!active) return;
+                if (codes[0]?.rawValue) { stop(); window.spApplyScannedValue(codes[0].rawValue); return; }
+                timer = window.setTimeout(scan, 600);
+            } catch (_) { fallback(); }
+        }
+        void scan();
+    } catch (_) { fallback(); }
 };
 
 window.spStopQrCamera = function(stream, video, stopBtn) {
@@ -1828,24 +1847,14 @@ window.spScanQrFromFilePicker = function() {
 // Soma QR kutoka kwenye picha iliyochaguliwa
 window.spScanQrFromFile = async function(fileList) {
     if (!fileList || !fileList.length) return;
-    const file = fileList[0];
     try {
-        if (typeof window.BarcodeDetector === 'function') {
-            const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
-            const codes = await detector.detect(file);
-            if (codes && codes.length) {
-                window.spApplyScannedValue(codes[0].rawValue || '');
-                return;
-            }
-            alert(" QR haikusomeka kwenye picha hiyo. Bandika token au linki kwa mkono.");
-            return;
+        const detector = await spQrDetector();
+        if (detector) {
+            const codes = await detector.detect(fileList[0]);
+            if (codes[0]?.rawValue) { window.spApplyScannedValue(codes[0].rawValue); return; }
         }
-        // Bila BarcodeDetector: mwelekezo wa kuandika kwa mkono
-        const val = window.prompt ? window.prompt("QR haikuweza kusomwa moja kwa moja kwenye kifaa hiki. Bandika token (SP-XXXXXX) au linki uliyopewa:", "") : "";
-        if (val) window.spApplyScannedValue(val);
-    } catch (e) {
-        alert(" Haikuweza kusoma QR. Bandika token au linki kwa mkono.");
-    }
+    } catch (_) {}
+    spManualQrEntry();
 };
 
 // Tumia thamani iliyosomwa (kutoka QR au linki) — jaza token na hakiki mkataba

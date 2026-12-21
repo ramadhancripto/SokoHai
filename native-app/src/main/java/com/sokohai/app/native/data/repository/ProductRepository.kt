@@ -21,7 +21,7 @@ import javax.inject.Inject
  */
 @Singleton
 class ProductRepository @Inject constructor(
-    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
+    private val firestore: FirebaseFirestore
 ) {
 
     private val _products = MutableLiveData<List<Product>>()

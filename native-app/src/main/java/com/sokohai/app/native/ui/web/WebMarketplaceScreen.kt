@@ -46,6 +46,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import android.graphics.BitmapFactory
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -54,7 +56,11 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.app.ActivityCompat
 import android.app.Activity
+import android.content.ClipData
+import android.provider.MediaStore
 import android.provider.Settings
+import androidx.core.content.FileProvider
+import java.io.File
 import com.sokohai.app.mobile.notifications.NativeBridgeEvent
 import com.sokohai.app.mobile.notifications.NativeBridgeEvents
 import org.json.JSONObject
@@ -78,13 +84,18 @@ fun WebMarketplaceScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var webView by remember { mutableStateOf<WebView?>(null) }
+    var rendererLost by remember { mutableStateOf(false) }
     var canGoBack by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableIntStateOf(0) }
     var isOnline by remember { mutableStateOf(isNetworkAvailable(context)) }
     var pageLoaded by remember { mutableStateOf(false) }
-    var pendingFileCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
+    var fileLaunch by rememberSaveable { mutableStateOf<String?>(null) }
+    var captureName by rememberSaveable { mutableStateOf<String?>(null) }
+    val fileResult = remember { ActivityResultSlot<Array<Uri>>(fileLaunch != null) }
+    var runtimeInFlight by rememberSaveable { mutableStateOf(false) }
+    var permissionOwner by remember { mutableStateOf<Any?>(null) }
     var pendingMediaRequest by remember { mutableStateOf<PermissionRequest?>(null) }
     var pendingGeoCallback by remember { mutableStateOf<GeolocationPermissions.Callback?>(null) }
     var pendingGeoOrigin by remember { mutableStateOf<String?>(null) }
@@ -93,68 +104,144 @@ fun WebMarketplaceScreen(
     var pendingPermissions by remember { mutableStateOf<List<String>>(emptyList()) }
     // [PERMISSIONS 2026-12-12] permanently denied -> explain and offer the app's Settings page.
     var settingsHint by remember { mutableStateOf<String?>(null) }
-    var pendingNotificationResult by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        val callback = pendingNotificationResult
-        pendingNotificationResult = null
-        callback?.invoke(granted)
-    }
-    val bridge = remember(context) {
-        SokoHaiWebBridge(context) { onResult ->
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-            ) {
-                onResult(true)
-            } else {
-                pendingNotificationResult?.invoke(false)
-                pendingNotificationResult = onResult
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-    }
-    LaunchedEffect(bridge) {
-        NativeBridgeEvents.flow.collect { event ->
-            when (event) {
-                is NativeBridgeEvent.PushToken -> bridge.post(JSONObject().put("type", "push:token").put("token", event.token).put("rotated", true))
-                NativeBridgeEvent.HangUpCall -> bridge.post(JSONObject().put("type", "call:hangup"))
-            }
-        }
+    fun cancelRuntimePermission(owner: Any? = null) {
+        if (owner != null && permissionOwner !== owner) return
+        val callback = pendingRuntimeResult
+        permissionOwner = null
+        pendingRuntimeResult = null
+        permissionExplanation = null
+        pendingPermissions = emptyList()
+        callback?.invoke(emptyMap())
     }
 
     val runtimePermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
+        runtimeInFlight = false
         val callback = pendingRuntimeResult
         pendingRuntimeResult = null
-        callback?.invoke(result)
+        permissionOwner = null
+        if (callback != null) callback(result)
         val activity = context as? Activity
         val permanentlyDenied = result.filterValues { !it }.keys.filter { permission ->
-            activity != null && !ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
+            callback != null && activity != null &&
+                !(permission == Manifest.permission.ACCESS_FINE_LOCATION &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) &&
+                !ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
         }
         if (permanentlyDenied.isNotEmpty()) {
             settingsHint = when {
                 permanentlyDenied.any { it == Manifest.permission.RECORD_AUDIO || it == Manifest.permission.CAMERA } ->
                     "Ruhusa ya kipaza sauti/kamera imezuiwa. Ili kupiga au kupokea simu, iwashe kwenye Mipangilio > Ruhusa."
+                Manifest.permission.POST_NOTIFICATIONS in permanentlyDenied ->
+                    "Ruhusa ya arifa imezuiwa. Unaweza kuiwasha kwenye Mipangilio > Ruhusa."
                 else -> "Ruhusa ya eneo imezuiwa. Unaweza kuiwasha kwenye Mipangilio > Ruhusa."
             }
         }
     }
+    fun completeFile(launch: String, result: Array<Uri>?) {
+        if (fileLaunch != launch) return
+        fileLaunch = null
+        fileResult.complete(result)
+    }
     val singleDocumentLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        pendingFileCallback?.onReceiveValue(uri?.let { arrayOf(it) })
-        pendingFileCallback = null
+        completeFile("single", uri?.takeIf { it.scheme == "content" }?.let { arrayOf(it) })
     }
     val multipleDocumentLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
-        pendingFileCallback?.onReceiveValue(uris.takeIf { it.isNotEmpty() }?.toTypedArray())
-        pendingFileCallback = null
+        completeFile("multiple", uris.filter { it.scheme == "content" }.takeIf { it.isNotEmpty() }?.toTypedArray())
+    }
+    val captureDirectory = remember(context) { File(context.cacheDir, "marketplace-photos") }
+    val captureFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+    fun captureUri(file: File) = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    val cameraLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { outcome ->
+        if (fileLaunch == "camera") {
+            val file = captureName?.let { File(captureDirectory, it) }
+            captureName = null
+            val uri = file?.let { captureUri(it) }
+            if (uri != null) context.revokeUriPermission(uri, captureFlags)
+            val valid = file != null && fileResult.hasRecipient && outcome.resultCode == Activity.RESULT_OK &&
+                BitmapFactory.Options().apply {
+                    inJustDecodeBounds = true
+                    BitmapFactory.decodeFile(file.path, this)
+                }.let { it.outWidth > 0 && it.outHeight > 0 && it.outMimeType == "image/jpeg" }
+            if (!valid) file?.delete()
+            completeFile("camera", uri?.takeIf { valid }?.let { arrayOf(it) })
+        }
+    }
+
+    fun launchDocument(mimeTypes: Array<String>, multiple: Boolean) {
+        val launch = if (multiple) "multiple" else "single"
+        fileLaunch = launch
+        try {
+            if (multiple) multipleDocumentLauncher.launch(mimeTypes) else singleDocumentLauncher.launch(mimeTypes)
+        } catch (_: ActivityNotFoundException) {
+            completeFile(launch, null)
+        } catch (_: SecurityException) {
+            completeFile(launch, null)
+        } catch (_: IllegalStateException) {
+            completeFile(launch, null)
+        }
+    }
+
+    fun launchPhoto(mimeTypes: Array<String>) {
+        var output: File? = null
+        try {
+            captureDirectory.mkdirs()
+            val expired = System.currentTimeMillis() - 86_400_000L
+            captureDirectory.listFiles()?.filter { it.name.startsWith("photo-") && it.lastModified() < expired }
+                ?.forEach { it.delete() }
+            val file = File.createTempFile("photo-", ".jpg", captureDirectory)
+            output = file
+            val uri = captureUri(file)
+            captureName = file.name
+            fileLaunch = "camera"
+            cameraLauncher.launch(Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                putExtra(MediaStore.EXTRA_OUTPUT, uri)
+                clipData = ClipData.newRawUri("SokoHai photo", uri)
+                addFlags(captureFlags)
+            })
+            return
+        } catch (_: ActivityNotFoundException) {
+            // No installed camera handler; let the user choose an existing image.
+        } catch (_: SecurityException) {
+        } catch (_: IllegalStateException) {
+        } catch (_: java.io.IOException) {
+        } catch (_: IllegalArgumentException) {
+        }
+        output?.delete()
+        captureName = null
+        launchDocument(mimeTypes, multiple = false)
+    }
+
+    fun cancelFileRecipient(notify: Boolean = true) {
+        fileResult.cancelRecipient(notify)
+        if (fileLaunch == null) fileResult.complete(null)
+    }
+
+    fun clearPageRecipients(rendererAlive: Boolean = true) {
+        val media = pendingMediaRequest
+        val geo = pendingGeoCallback
+        val origin = pendingGeoOrigin
+        pendingMediaRequest = null
+        pendingGeoCallback = null
+        pendingGeoOrigin = null
+        cancelFileRecipient(notify = rendererAlive)
+        cancelRuntimePermission()
+        settingsHint = null
+        if (rendererAlive) {
+            media?.deny()
+            geo?.invoke(origin.orEmpty(), false, false)
+        }
     }
 
     fun askRuntimePermissions(
+        owner: Any,
         permissions: List<String>,
         explanation: String,
         onResult: (Map<String, Boolean>) -> Unit
@@ -167,10 +254,38 @@ fun WebMarketplaceScreen(
             onResult(uniquePermissions.associateWith { true })
             return
         }
-        pendingRuntimeResult?.invoke(emptyMap())
+        if (runtimeInFlight || pendingRuntimeResult != null || settingsHint != null) {
+            onResult(emptyMap())
+            return
+        }
+        permissionOwner = owner
         pendingRuntimeResult = onResult
         pendingPermissions = missing
         permissionExplanation = explanation
+    }
+
+    val bridge = remember(context) {
+        SokoHaiWebBridge(context) { onResult ->
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                onResult(false)
+            } else {
+                val permission = Manifest.permission.POST_NOTIFICATIONS
+                askRuntimePermissions(
+                    onResult, listOf(permission),
+                    "Washa arifa za SokoHai ili kupata taarifa za oda, ujumbe na simu."
+                ) { result -> onResult(result.containsKey(permission)) }
+            }
+        }
+    }
+    LaunchedEffect(bridge) {
+        NativeBridgeEvents.flow.collect { event ->
+            when (event) {
+                is NativeBridgeEvent.PushToken -> if (bridge.notificationPermission() == "granted") {
+                    bridge.post(JSONObject().put("type", "push:token").put("token", event.token).put("rotated", true))
+                }
+                NativeBridgeEvent.HangUpCall -> bridge.post(JSONObject().put("type", "call:hangup"))
+            }
+        }
     }
 
     val networkCallback = remember {
@@ -232,37 +347,19 @@ fun WebMarketplaceScreen(
     DisposableEffect(lifecycleOwner, webView) {
         val currentWebView = webView
         val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> currentWebView?.onResume()
-                Lifecycle.Event.ON_PAUSE -> currentWebView?.onPause()
-                else -> Unit
+            if (webView === currentWebView) {
+                when (event) {
+                    Lifecycle.Event.ON_RESUME -> currentWebView?.onResume()
+                    Lifecycle.Event.ON_PAUSE -> currentWebView?.onPause()
+                    else -> Unit
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    DisposableEffect(Unit) {
-        onDispose {
-            pendingMediaRequest?.deny()
-            pendingMediaRequest = null
-            pendingGeoCallback?.invoke(pendingGeoOrigin.orEmpty(), false, false)
-            pendingGeoCallback = null
-            pendingGeoOrigin = null
-            pendingFileCallback?.onReceiveValue(null)
-            pendingFileCallback = null
-            pendingRuntimeResult?.invoke(emptyMap())
-            pendingRuntimeResult = null
-            permissionExplanation = null
-            pendingPermissions = emptyList()
-            webView?.stopLoading()
-            webView?.webChromeClient = null
-            webView?.destroy()
-            webView = null
-        }
-    }
-
-    LaunchedEffect(requestedUrl, webView) {
+    LaunchedEffect(requestedUrl) {
         val destination = requestedUrl?.takeIf(::isTrustedSokoHaiUrl) ?: DEFAULT_MARKETPLACE_URL
         val current = webView?.url
         if (webView != null && current != destination) {
@@ -280,14 +377,7 @@ fun WebMarketplaceScreen(
     Box(Modifier.fillMaxSize()) {
         if (permissionExplanation != null) {
             AlertDialog(
-                onDismissRequest = {
-                    permissionExplanation = null
-                    pendingRuntimeResult?.invoke(emptyMap())
-                    pendingRuntimeResult = null
-                    pendingPermissions = emptyList()
-                    pendingMediaRequest?.deny()
-                    pendingMediaRequest = null
-                },
+                onDismissRequest = { cancelRuntimePermission() },
                 title = { Text("Ruhusa ya SokoHai") },
                 text = { Text(permissionExplanation.orEmpty()) },
                 confirmButton = {
@@ -295,18 +385,22 @@ fun WebMarketplaceScreen(
                         val requested = pendingPermissions.toTypedArray()
                         permissionExplanation = null
                         pendingPermissions = emptyList()
-                        if (requested.isNotEmpty()) runtimePermissionLauncher.launch(requested)
+                        if (requested.isNotEmpty() && pendingRuntimeResult != null) {
+                            runtimeInFlight = true
+                            try {
+                                runtimePermissionLauncher.launch(requested)
+                            } catch (_: IllegalStateException) {
+                                runtimeInFlight = false
+                                cancelRuntimePermission()
+                            } catch (_: SecurityException) {
+                                runtimeInFlight = false
+                                cancelRuntimePermission()
+                            }
+                        }
                     }) { Text("Endelea") }
                 },
                 dismissButton = {
-                    Button(onClick = {
-                        permissionExplanation = null
-                        pendingPermissions = emptyList()
-                        pendingRuntimeResult?.invoke(emptyMap())
-                        pendingRuntimeResult = null
-                        pendingMediaRequest?.deny()
-                        pendingMediaRequest = null
-                    }) { Text("Sio sasa") }
+                    Button(onClick = { cancelRuntimePermission() }) { Text("Sio sasa") }
                 }
             )
         }
@@ -329,10 +423,11 @@ fun WebMarketplaceScreen(
                 dismissButton = { Button(onClick = { settingsHint = null }) { Text("Sio sasa") } }
             )
         }
-        AndroidView(
+        if (!rendererLost) AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { viewContext ->
-                WebView(viewContext).apply {
+                val browser = WebView(viewContext)
+                browser.apply {
                     layoutParams = ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
@@ -365,27 +460,24 @@ fun WebMarketplaceScreen(
                         }
 
                         override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                            if (webView !== view) return
                             super.onPageStarted(view, url, favicon)
                             pageLoaded = false
+                            bridge.clearPage()
+                            clearPageRecipients()
                             if (url != null && !isTrustedSokoHaiUrl(url)) {
                                 view.stopLoading()
                                 loadError = "Kiungo hiki hakiruhusiwi ndani ya SokoHai."
                                 isLoading = false
                                 return
                             }
-                            pendingMediaRequest?.deny()
-                            pendingMediaRequest = null
-                            pendingGeoCallback?.invoke(pendingGeoOrigin.orEmpty(), false, false)
-                            pendingGeoCallback = null
-                            pendingGeoOrigin = null
-                            pendingFileCallback?.onReceiveValue(null)
-                            pendingFileCallback = null
                             loadError = null
                             isLoading = true
                             canGoBack = view.canGoBack()
                         }
 
                         override fun onPageFinished(view: WebView, url: String?) {
+                            if (webView !== view) return
                             super.onPageFinished(view, url)
                             pageLoaded = true
                             isLoading = false
@@ -399,6 +491,7 @@ fun WebMarketplaceScreen(
                             request: WebResourceRequest,
                             error: WebResourceError
                         ) {
+                            if (webView !== view) return
                             super.onReceivedError(view, request, error)
                             if (request.isForMainFrame) {
                                 pageLoaded = false
@@ -416,6 +509,7 @@ fun WebMarketplaceScreen(
                             request: WebResourceRequest,
                             errorResponse: android.webkit.WebResourceResponse
                         ) {
+                            if (webView !== view) return
                             super.onReceivedHttpError(view, request, errorResponse)
                             if (request.isForMainFrame && errorResponse.statusCode >= 500) {
                                 isLoading = false
@@ -425,25 +519,35 @@ fun WebMarketplaceScreen(
 
                         override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
                             handler.cancel()
+                            if (webView !== view) return
                             isLoading = false
                             loadError = "Muunganisho salama haukuweza kuthibitishwa. Taarifa zako zinalindwa."
                         }
 
                         override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
-                            isLoading = false
-                            loadError = "Ukurasa ulianza upya baada ya hitilafu. Gusa Jaribu tena."
-                            canGoBack = false
+                            if (webView === view) {
+                                webView = null
+                                bridge.detach(view)
+                                clearPageRecipients(rendererAlive = false)
+                                rendererLost = true // Remove the AndroidView; onRelease destroys it.
+                                pageLoaded = false
+                                isLoading = false
+                                canGoBack = false
+                                loadError = "Ukurasa ulifungwa baada ya hitilafu. Gusa Jaribu tena."
+                            }
                             return true
                         }
                     }
 
                     webChromeClient = object : WebChromeClient() {
                         override fun onProgressChanged(view: WebView, newProgress: Int) {
+                            if (webView !== view) return
                             progress = newProgress
                             isLoading = newProgress < 100 && loadError == null
                         }
 
                         override fun onPermissionRequest(request: PermissionRequest) {
+                            if (webView !== browser) return
                             if (!isTrustedSokoHaiOrigin(request.origin) || !isTrustedSokoHaiUrl(url.orEmpty())) {
                                 request.deny()
                                 return
@@ -461,7 +565,10 @@ fun WebMarketplaceScreen(
                                 request.deny()
                                 return
                             }
-                            pendingMediaRequest?.deny()
+                            if (pendingMediaRequest != null) {
+                                request.deny()
+                                return
+                            }
                             pendingMediaRequest = request
                             val permissionReason = when {
                                 Manifest.permission.CAMERA in androidPermissions && Manifest.permission.RECORD_AUDIO in androidPermissions ->
@@ -470,7 +577,7 @@ fun WebMarketplaceScreen(
                                     "SokoHai inahitaji kamera kwa kipengele hiki cha video."
                                 else -> "SokoHai inahitaji kipaza sauti ili kuunganisha simu ya sauti uliyoanzisha."
                             }
-                            askRuntimePermissions(androidPermissions, permissionReason) { results ->
+                            askRuntimePermissions(request, androidPermissions, permissionReason) { results ->
                                 if (pendingMediaRequest !== request) return@askRuntimePermissions
                                 pendingMediaRequest = null
                                 val granted = allowedResources.filter { resource ->
@@ -490,21 +597,27 @@ fun WebMarketplaceScreen(
                         }
 
                         override fun onPermissionRequestCanceled(request: PermissionRequest) {
-                            if (pendingMediaRequest === request) pendingMediaRequest = null
+                            if (pendingMediaRequest === request) {
+                                pendingMediaRequest = null
+                                cancelRuntimePermission(request)
+                            }
                         }
 
                         override fun onGeolocationPermissionsShowPrompt(
                             origin: String,
                             callback: GeolocationPermissions.Callback
                         ) {
-                            if (!isTrustedSokoHaiOrigin(Uri.parse(origin))) {
+                            if (webView !== browser) return
+                            if (!isTrustedSokoHaiOrigin(Uri.parse(origin)) ||
+                                !isTrustedSokoHaiUrl(url.orEmpty()) || pendingGeoCallback != null
+                            ) {
                                 callback.invoke(origin, false, false)
                                 return
                             }
-                            pendingGeoCallback?.invoke(pendingGeoOrigin.orEmpty(), false, false)
                             pendingGeoCallback = callback
                             pendingGeoOrigin = origin
                             askRuntimePermissions(
+                                callback,
                                 listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION),
                                 "SokoHai inahitaji eneo lako ili kuonyesha matokeo na ramani zilizo karibu nawe."
                             ) { results ->
@@ -526,9 +639,11 @@ fun WebMarketplaceScreen(
                         }
 
                         override fun onGeolocationPermissionsHidePrompt() {
-                            pendingGeoCallback?.invoke(pendingGeoOrigin.orEmpty(), false, false)
+                            if (webView !== browser) return
+                            val callback = pendingGeoCallback
                             pendingGeoCallback = null
                             pendingGeoOrigin = null
+                            if (callback != null) cancelRuntimePermission(callback)
                         }
 
                         override fun onShowFileChooser(
@@ -536,12 +651,13 @@ fun WebMarketplaceScreen(
                             filePathCallback: ValueCallback<Array<Uri>>,
                             fileChooserParams: FileChooserParams
                         ): Boolean {
-                            if (!isTrustedSokoHaiUrl(view.url.orEmpty())) {
+                            if (webView !== view) return false
+                            if (!isTrustedSokoHaiUrl(view.url.orEmpty()) ||
+                                !fileResult.begin { uris -> filePathCallback.onReceiveValue(uris) }
+                            ) {
                                 filePathCallback.onReceiveValue(null)
-                                return false
+                                return true
                             }
-                            pendingFileCallback?.onReceiveValue(null)
-                            pendingFileCallback = filePathCallback
                             val mimeTypes = fileChooserParams.acceptTypes
                                 .flatMap { it.split(',') }
                                 .map { it.trim() }
@@ -549,10 +665,20 @@ fun WebMarketplaceScreen(
                                 .distinct()
                                 .ifEmpty { listOf("*/*") }
                                 .toTypedArray()
-                            if (fileChooserParams.mode == FileChooserParams.MODE_OPEN_MULTIPLE) {
-                                multipleDocumentLauncher.launch(mimeTypes)
+                            val multiple = fileChooserParams.mode == FileChooserParams.MODE_OPEN_MULTIPLE
+                            val capture = !multiple && fileChooserParams.isCaptureEnabled &&
+                                mimeTypes.any { it.equals("image/*", true) || it.equals("image/jpeg", true) }
+                            if (capture) {
+                                askRuntimePermissions(
+                                    fileResult, listOf(Manifest.permission.CAMERA),
+                                    "Ruhusu kamera kupiga picha. Usiporuhusu, unaweza kuchagua picha iliyopo."
+                                ) { granted ->
+                                    if (!fileResult.hasRecipient) return@askRuntimePermissions
+                                    if (granted[Manifest.permission.CAMERA] == true) launchPhoto(mimeTypes)
+                                    else launchDocument(mimeTypes, multiple = false)
+                                }
                             } else {
-                                singleDocumentLauncher.launch(mimeTypes)
+                                launchDocument(mimeTypes, multiple)
                             }
                             return true
                         }
@@ -570,11 +696,15 @@ fun WebMarketplaceScreen(
                     loadUrl(requestedUrl?.takeIf(::isTrustedSokoHaiUrl) ?: DEFAULT_MARKETPLACE_URL)
                 }
             },
-            update = { view ->
-                if (view.url.isNullOrBlank()) {
-                    view.loadUrl(requestedUrl?.takeIf(::isTrustedSokoHaiUrl) ?: DEFAULT_MARKETPLACE_URL)
+            onRelease = { view ->
+                if (webView === view) {
+                    webView = null
+                    bridge.detach(view)
+                    clearPageRecipients()
+                    view.stopLoading()
                 }
-                webView = view
+                (view.parent as? ViewGroup)?.removeView(view)
+                view.destroy()
             }
         )
 
@@ -590,7 +720,8 @@ fun WebMarketplaceScreen(
                     loadError = null
                     isLoading = true
                     progress = 0
-                    webView?.reload() ?: webView?.loadUrl(DEFAULT_MARKETPLACE_URL)
+                    pageLoaded = false
+                    if (rendererLost) rendererLost = false else webView?.reload()
                 }) { Text("Jaribu tena") }
                 if (!isOnline) Text("Mtandao haupatikani", color = MaterialTheme.colorScheme.error)
             }
