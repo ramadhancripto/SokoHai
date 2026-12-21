@@ -954,7 +954,11 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.senderUid == request.auth.uid
         && request.resource.data.receiverUid is string
-        && request.resource.data.receiverUid.size() > 0;
+        && request.resource.data.receiverUid.size() > 0
+        && request.resource.data.receiverUid != request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 10000
+        && !isBlockedPair(request.auth.uid, request.resource.data.receiverUid);
       allow update, delete: if false;
     }
 
@@ -1297,7 +1301,7 @@ service cloud.firestore {
         let mine = current.get(request.auth.uid, []);
         return current is map
           && previous is map
-          && current.keys().hasOnly(resource.data.get('participants', []))
+          && current.keys().hasOnly(convParticipants(convId))
           && current.diff(previous).affectedKeys().hasOnly([request.auth.uid])
           && mine is list
           && mine.size() <= 6

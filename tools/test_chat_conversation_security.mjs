@@ -516,6 +516,24 @@ async function main() {
   }
 
   /* ============================================================
+   * G12. LEGACY CHATS — block and payload enforcement
+   * ========================================================== */
+  console.log('\n[G12] Legacy chats — block na payload validation');
+  {
+    await wipe();
+    const baseMessage = { senderUid: uA, receiverUid: uB, text: 'Habari', createdAt: ISO() };
+    check('G12', 'valid legacy message is allowed', (await restCreate(A.token, 'chats', 'legacy_valid', baseMessage)) === 200);
+
+    await db.doc('chatBlocks/' + uA + '__' + uB).set({ blockerId: uA, blockedId: uB, createdAt: ISO() });
+    check('G12', 'blocker cannot bypass block via legacy chats', (await restCreate(A.token, 'chats', 'legacy_blocker', { ...baseMessage, createdAt: ISO() })) === 403);
+    check('G12', 'blocked user cannot send through legacy chats', (await restCreate(B.token, 'chats', 'legacy_blocked', { senderUid: uB, receiverUid: uA, text: 'Habari', createdAt: ISO() })) === 403);
+    check('G12', 'legacy chat rejects missing text', (await restCreate(A.token, 'chats', 'legacy_missing_text', { senderUid: uA, receiverUid: uB, createdAt: ISO() })) === 403);
+    check('G12', 'legacy chat rejects oversized text', (await restCreate(A.token, 'chats', 'legacy_oversized', { ...baseMessage, text: 'x'.repeat(10001), createdAt: ISO() })) === 403);
+    check('G12', 'legacy chat rejects self-addressed message', (await restCreate(A.token, 'chats', 'legacy_self', { senderUid: uA, receiverUid: uA, text: 'Habari', createdAt: ISO() })) === 403);
+    check('G12', 'legacy chat rejects spoofed sender', (await restCreate(B.token, 'chats', 'legacy_spoof', { ...baseMessage, createdAt: ISO() })) === 403);
+  }
+
+  /* ============================================================
    * MUHTASARI
    * ========================================================== */
   console.log('\n==========================================================');

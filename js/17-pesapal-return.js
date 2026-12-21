@@ -473,6 +473,7 @@
         var now = new Date().toISOString();
         var ctx = pending.context || {};
         var summary = 'Malipo yamethibitishwa.';
+        var completionOk = true;
         var tid = pending.orderTrackingId || pending.txRef || 'N/A';
 
         switch (pending.kind) {
@@ -484,6 +485,7 @@
                     summary = ' Oda #' + esc(negoRes.orderId) + ' imelipwa na <b>fedha zimehifadhiwa kwenye SokoPay Escrow</b>. Muuzaji amearifiwa atayarishe oda.';
                 } else {
                     summary = 'Malipo yamethibitishwa lakini kufunga oda kumeshindikana — wasiliana na usaidizi.';
+                    completionOk = false;
                 }
                 break;
 
@@ -553,7 +555,7 @@
             default:
                 summary = 'Malipo yamethibitishwa (Ref: ' + esc(tid) + ').';
         }
-        return summary;
+        return { ok: completionOk, summary: summary };
     }
 
     // ---------- mtiririko mkuu ----------
@@ -581,6 +583,7 @@
             if (st.state === 'success') {
                 var summary = 'Malipo yamethibitishwa na PesaPal.';
                 var extra = '';
+                var completionSucceeded = true;
                 if (checkoutPending) {
                     var fin = { ok: false };
                     try { fin = await finishCheckout(checkoutPending, st); } catch (e) { fin = { ok: false, error: e && e.message }; }
@@ -588,14 +591,25 @@
                         extra = (fin.created || 0) > 0 ? '<br>Oda yako <b>' + fin.created + '</b> imeumbwa na pesa zapo kwenye <b>Escrow</b>.' : '<br>Oda yako ipo tayari kwenye Escrow.';
                         window.skhPesaPalPendingClear();
                     } else {
+                        completionSucceeded = false;
                         extra = '<br>Malipo yamethibitishwa lakini kumalizia oda kumeshindikana kidogo — wasiliana na usaidizi.';
                     }
                 } else if (paymentPending) {
-                    try { summary = await completePayment(paymentPending); } catch (e) { summary = 'Malipo yamethibitishwa, lakini kukamilisha kumeshindikana: ' + esc((e && e.message) || ''); }
-                    window.skhPesaPalPendingClear();
+                    var completion = { ok: false, summary: '' };
+                    try {
+                        completion = await completePayment(paymentPending);
+                    } catch (e) {
+                        completion.summary = 'Malipo yamethibitishwa, lakini kukamilisha kumeshindikana: ' + esc((e && e.message) || '');
+                    }
+                    summary = completion.summary;
+                    if (completion.ok) {
+                        window.skhPesaPalPendingClear();
+                    } else {
+                        completionSucceeded = false;
+                    }
                 }
                 await settleWithServer(st.transactionId || orderTrackingId);
-                setModal(mi('check'), 'Malipo Yamekamilika!', summary + extra + '<br><small style="color:#94a3b8;">Ref: ' + esc(orderTrackingId) + '</small>',
+                setModal(mi('check'), completionSucceeded ? 'Malipo Yamekamilika!' : 'Malipo Yamehakikiwa', summary + extra + '<br><small style="color:#94a3b8;">Ref: ' + esc(orderTrackingId) + '</small>',
                     btn(' Endelea', 'window.skhPesaPalReturnClose(); if(window.openBuyerOrdersModal) window.openBuyerOrdersModal();', '#e2e8f0', '#334155') +
                     btn('Funga', 'window.skhPesaPalReturnClose()'));
                 return;

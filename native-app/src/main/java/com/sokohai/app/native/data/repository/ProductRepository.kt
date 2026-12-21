@@ -109,6 +109,9 @@ class ProductRepository @Inject constructor(
 
             val snapshot = query.get().await()
             val products = snapshot.documents.map { Product.fromMap(it.data ?: emptyMap(), it.id) }
+            if (snapshot.metadata.isFromCache && products.isEmpty()) {
+                throw OfflineProductCacheEmptyException()
+            }
 
             _isLoading.postValue(false)
             Result.success(products)
@@ -140,6 +143,9 @@ class ProductRepository @Inject constructor(
 
             val snapshot = searchQuery.get().await()
             val products = snapshot.documents.map { Product.fromMap(it.data ?: emptyMap(), it.id) }
+            if (snapshot.metadata.isFromCache && products.isEmpty()) {
+                throw OfflineProductCacheEmptyException()
+            }
 
             _isLoading.postValue(false)
             Result.success(products)
@@ -331,3 +337,7 @@ enum class ProductSort {
     PRICE_HIGH_LOW,
     POPULAR
 }
+
+internal class OfflineProductCacheEmptyException : IllegalStateException(
+    "Hakuna bidhaa zilizohifadhiwa kwenye kifaa. Unganisha intaneti kisha ujaribu tena."
+)

@@ -41,6 +41,11 @@ ok('live PesaPal host blocked outside production', fn.includes('PAYMENTS_LIVE_BL
 ok('orderWalletPay exists', fn.includes('exports.orderWalletPay'));
 ok('escrowRelease exists', fn.includes('exports.escrowRelease'));
 
+const paymentReturn = read('js/17-pesapal-return.js');
+ok('payment intent is cleared only after fulfillment succeeds', /if \(completion\.ok\) \{\s*window\.skhPesaPalPendingClear\(\);/s.test(paymentReturn));
+ok('verified payment with failed fulfillment is not labeled fully completed', /completionSucceeded \? 'Malipo Yamekamilika!' : 'Malipo Yamehakikiwa'/.test(paymentReturn));
+ok('negotiation fulfillment failure is reported as incomplete', /completionOk = false/.test(paymentReturn));
+
 const rules = read('firestore.rules');
 ok('order create requires paymentVerified false', rules.includes("request.resource.data.get('paymentVerified', false) == false"));
 ok('orderPaymentInfoOk refuses paid/verified upgrades', rules.includes('function orderPaymentInfoOk()') && rules.includes("request.resource.data.get('paymentVerified', false) == false"));
