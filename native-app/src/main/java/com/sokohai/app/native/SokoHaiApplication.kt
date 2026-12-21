@@ -41,7 +41,7 @@ class SokoHaiApplication : Application() {
             configureFirestore()
             initializeCrashlytics()
         } else {
-            Log.w("SokoHai", "google-services.json missing — FCM/Crashlytics/native auth blocked. WebView still loads https://sokohai.com")
+            Log.w("SokoHai", "Firebase default app unavailable — generated Firebase resources are absent; FCM/Crashlytics/native auth blocked. WebView still loads https://sokohai.com")
         }
 
         // Initialize notification channels (does not need Firebase)
@@ -60,7 +60,7 @@ class SokoHaiApplication : Application() {
 
     private fun initializeFirebase() {
         try {
-            FirebaseApp.initializeApp(this)
+            FirebaseApp.initializeApp(this) ?: return
             // App Check: callables may run with enforceAppCheck (functions/.env APP_CHECK_ENFORCE).
             // Release builds attest with Play Integrity; debug/sideloaded builds cannot pass Play
             // Integrity, so they skip installation and rely on enforcement being off for development.
