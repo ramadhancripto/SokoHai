@@ -142,8 +142,18 @@ window.setDeliverySection = function(section, btnElement) {
     window.scrollTo({top: 0, behavior: 'smooth'});
 };
 
+window.closeAuthModal = function() {
+    const authModal = document.getElementById('authModal');
+    if (authModal) {
+        authModal.style.display = 'none';
+        authModal.classList.remove('open');
+    }
+    if (typeof window.skhNavForget === 'function') window.skhNavForget('authModal');
+    if (typeof window.skhNavSettle === 'function') window.skhNavSettle();
+};
+
 window.openAuthModal = function() { 
-        closeModals(); 
+        window.closeModals();
         const am = document.getElementById('authModal');
         if(am) am.style.display = 'flex'; 
         // [OFFLINE 2026-09] Mtu aliyejisajili awali asilazimishwe kuandika email
@@ -173,7 +183,7 @@ window.doLogin = async function(event) {
             const cred = await skh.signInWithEmailAndPassword(skh.auth, e, p); 
             // [OFFLINE 2026-09] Kumbuka email — akipoteza session, isimwombe tena.
             try { skh.localStorage.setItem('sokohai_last_email', e); } catch (e2) {}
-            closeModals(); 
+            window.closeAuthModal();
             const user = cred.user;
             const displayName = user?.displayName || (e.indexOf('@') > 0 ? e.split('@')[0] : 'Mwanachama');
             setTimeout(function() {
@@ -237,7 +247,7 @@ window.doSignup = async function(event) {
 
         // [OFFLINE 2026-09] Kumbuka email ya usajili kwa kuingia baadaye.
         try { skh.localStorage.setItem('sokohai_last_email', e); } catch (e2) {}
-        closeModals();
+        window.closeAuthModal();
 
         // Onyesha Welcome Alert yenye jina lake halisi mara moja baada ya signup
         setTimeout(function () {
@@ -260,41 +270,50 @@ window.doGoogleLogin = async function() {
         const result = await skh.signInWithPopup(skh.auth, provider);
         const user = result.user;
 
-        // Kagua kama huyu ni user mpya, kama ndio msajili Firestore
-        const userDoc = await skh.getDoc(skh.doc(skh.db, "users", user.uid));
-        if (!userDoc.exists()) {
-            // Profile bootstrap with bounded retry for Firestore transaction failures
-            const uid = user.uid;
-            const bootstrapKey = `google_${uid}`;
-            await retryProfileBootstrap(bootstrapKey, async () => {
-              await skh.setDoc(skh.doc(skh.db, "users", uid), {
-                  uid: uid,
-                  fullName: user.displayName,
-                  email: user.email,
-                  photoURL: user.photoURL,
-                  createdAt: new Date().toISOString(),
-                  walletBalance: 0
-              });
-            }, {
-              maxRetries: 5,
-              initialDelay: 1000,
-              maxDelay: 16000,
-              shouldRetry: (err) =>
+        const profileRef = skh.doc(skh.db, "users", user.uid);
+        const userDoc = await skh.getDoc(profileRef);
+        const currentProfile = userDoc.exists() ? userDoc.data() : {};
+        const profilePatch = {};
+        const displayName = typeof user.displayName === 'string' ? user.displayName.trim() : '';
+        const email = typeof user.email === 'string' ? user.email.trim() : '';
+        const photoURL = typeof user.photoURL === 'string' ? user.photoURL.trim() : '';
+        if (displayName && !(typeof currentProfile.fullName === 'string' && currentProfile.fullName.trim())) profilePatch.fullName = displayName;
+        if (email) profilePatch.email = email;
+        if (photoURL && !(typeof currentProfile.photoURL === 'string' && currentProfile.photoURL.trim())) profilePatch.photoURL = photoURL;
+        const bootstrapKey = `google_${user.uid}`;
+        const retryOptions = {
+            maxRetries: 5,
+            initialDelay: 1000,
+            maxDelay: 16000,
+            shouldRetry: (err) =>
                 err &&
                 err.code &&
                 (
-                  err.code.includes('transaction') ||
-                  err.code.includes('aborted') ||
-                  err.code.includes('failed-precondition') ||
-                  err.code === 'permission-denied' ||
-                  err.code === 'unavailable'
+                    err.code.includes('transaction') ||
+                    err.code.includes('aborted') ||
+                    err.code.includes('failed-precondition') ||
+                    err.code === 'permission-denied' ||
+                    err.code === 'unavailable'
                 ),
-              logPrefix: '[GOOGLE-BOOTSTRAP]'
-            });
-            // Clear retry state on success
+            logPrefix: '[GOOGLE-BOOTSTRAP]'
+        };
+        if (!userDoc.exists()) {
+            await retryProfileBootstrap(bootstrapKey, async () => {
+                await skh.setDoc(profileRef, {
+                    uid: user.uid,
+                    ...profilePatch,
+                    createdAt: new Date().toISOString(),
+                    walletBalance: 0
+                });
+            }, retryOptions);
+            clearProfileBootstrapRetryState(bootstrapKey);
+        } else if (Object.keys(profilePatch).length) {
+            await retryProfileBootstrap(bootstrapKey, async () => {
+                await skh.setDoc(profileRef, profilePatch, { merge: true });
+            }, retryOptions);
             clearProfileBootstrapRetryState(bootstrapKey);
         }
-        closeModals();
+        window.closeAuthModal();
         setTimeout(function() {
             if (typeof window.skhShowWelcomeAlert === 'function') {
                 window.skhShowWelcomeAlert(user.displayName);

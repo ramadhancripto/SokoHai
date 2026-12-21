@@ -369,6 +369,15 @@ import { skh } from './00-bootstrap.js';
     window.skhNavDepth = function () { return stack.length; };
     window.skhNavRestoring = function () { return H.restoring > 0; };
     window.skhNavState = function () { return { i: H.i, tab: H.tab, ov: snapshot() }; };
+    window.skhNavForget = function (id) {
+        var before = stack.length;
+        stack = stack.filter(function (entry) { return entry.type !== 'modal' || entry.id !== id; });
+        if (stack.length !== before) {
+            H.lastClosed = null;
+            writeState(false);
+            settle();
+        }
+    };
 
     /** Funga kilicho juu pekee */
     window.skhCloseTop = function () {

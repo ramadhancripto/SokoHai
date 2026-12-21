@@ -93,19 +93,74 @@ ok(dialogs.some(m => /link ya kubadili nenosiri/i.test(m)) && (oob.oobCodes || [
 //    signInWithPopup(auth, GoogleAuthProvider) and then run its normal post-sign-in path (profile + close).
 //    The boundary returns an emulator account in place of Google's popup result. Test on a phone before release.
 const gmail = 'g-' + T + '@example.test';
-await fetch(`http://${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: gmail, password: pass, returnSecureToken: true }) });
-await page.evaluate(({ e, p }) => {
-  window.__gcalls = [];
+const googleSignup = await fetch(`http://${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: gmail, password: pass, returnSecureToken: true }) });
+assert.equal(googleSignup.status, 200, 'Google-flow emulator account created');
+const googleUid = (await googleSignup.json()).localId;
+const googleMode = mode => page.evaluate(m => {
+  window.__googleMode = m;
+  window.__gcalls = window.__gcalls || [];
   const real = window.skh.signInWithPopup;
-  window.skh.signInWithPopup = async (auth, provider) => { window.__gcalls.push({ sameAuth: auth === window.skh.auth, providerId: provider && provider.providerId, real: typeof real === 'function' });
-    return window.skh.signInWithEmailAndPassword(auth, e, p); };
-}, { e: gmail, p: pass });
+  window.skh.signInWithPopup = async (auth, provider) => {
+    window.__gcalls.push({ sameAuth: auth === window.skh.auth, providerId: provider && provider.providerId, real: typeof real === 'function' });
+    const result = await window.skh.signInWithEmailAndPassword(auth, 'g-' + window.__testSuffix + '@example.test', window.__testPassword);
+    await window.skh.updateProfile(result.user, window.__googleMode === 'empty'
+      ? { displayName: null, photoURL: null }
+      : { displayName: 'Asha Google', photoURL: 'https://example.test/google-avatar.png' });
+    return result;
+  };
+}, mode);
+await page.evaluate(({ suffix, password }) => { window.__testSuffix = suffix; window.__testPassword = password; }, { suffix: T, password: pass });
+await googleMode('profile');
+await page.evaluate(() => window.openAuthModal());
 await page.click('#authModal .google-btn');
 await page.waitForFunction(e => window.skh.currentUser && window.skh.currentUser.email === e, gmail, { timeout: 20000 });
 const g = await page.evaluate(() => window.__gcalls);
 ok(g.length === 1 && g[0].sameAuth && g[0].providerId === 'google.com' && g[0].real, 'Google button runs the original doGoogleLogin -> signInWithPopup(auth, GoogleAuthProvider)');
 ok(await hiddenWait(), 'auth screen closes after the Google sign-in result');
-ok(await page.evaluate(async () => (await window.skh.getDoc(window.skh.doc(window.skh.db, 'users', window.skh.currentUser.uid))).exists()), 'first Google sign-in creates the profile (original handler)');
+const firstGoogleProfile = await page.evaluate(async () => {
+  const uid = window.skh.currentUser.uid;
+  const snap = await window.skh.getDoc(window.skh.doc(window.skh.db, 'users', uid));
+  return { uid, docId: snap.id, data: snap.data() };
+});
+ok(firstGoogleProfile.docId === firstGoogleProfile.uid && firstGoogleProfile.data.fullName === 'Asha Google' && firstGoogleProfile.data.email === gmail && firstGoogleProfile.data.photoURL === 'https://example.test/google-avatar.png', 'first Google sign-in stores nonempty provider metadata at the canonical UID profile');
+await page.evaluate(async () => {
+  const ref = window.skh.doc(window.skh.db, 'users', window.skh.currentUser.uid);
+  await window.skh.setDoc(ref, { fullName: '', email: '', photoURL: '', legacyProfileField: 'retain' }, { merge: true });
+  await window.skh.signOut(window.skh.auth);
+});
+await page.waitForFunction(() => !window.skh.currentUser, null, { timeout: 10000 });
+await googleMode('profile');
+await page.evaluate(() => window.openAuthModal());
+await page.click('#authModal .google-btn');
+await page.waitForFunction(e => window.skh.currentUser && window.skh.currentUser.email === e, gmail, { timeout: 20000 });
+ok(await hiddenWait(), 'repeat Google sign-in closes the auth screen');
+const repeatedGoogleProfile = await page.evaluate(async () => {
+  const uid = window.skh.currentUser.uid;
+  const snap = await window.skh.getDoc(window.skh.doc(window.skh.db, 'users', uid));
+  return { uid, docId: snap.id, data: snap.data() };
+});
+ok(repeatedGoogleProfile.docId === repeatedGoogleProfile.uid && repeatedGoogleProfile.data.fullName === 'Asha Google' && repeatedGoogleProfile.data.email === gmail && repeatedGoogleProfile.data.photoURL === 'https://example.test/google-avatar.png', 'repeat Google sign-in fills missing profile metadata without creating another UID profile');
+ok(repeatedGoogleProfile.data.walletBalance === 0 && repeatedGoogleProfile.data.legacyProfileField === 'retain', 'repeat Google profile merge preserves existing wallet and legacy profile fields');
+const emptyProviderPatch = await page.evaluate(async ({ uid, email }) => {
+  const originals = {
+    signInWithPopup: window.skh.signInWithPopup,
+    getDoc: window.skh.getDoc,
+    setDoc: window.skh.setDoc
+  };
+  const writes = [];
+  window.skh.signInWithPopup = async () => ({ user: { uid, email, displayName: null, photoURL: null } });
+  window.skh.getDoc = async () => ({ exists: () => true, data: () => ({ fullName: 'Custom Profile Name', email: '', photoURL: 'https://example.test/saved-avatar.png', walletBalance: 12 }) });
+  window.skh.setDoc = async (ref, data, options) => writes.push({ data, options });
+  try {
+    await window.doGoogleLogin();
+    return writes;
+  } finally {
+    Object.assign(window.skh, originals);
+  }
+}, { uid: googleUid, email: gmail });
+const preservedProviderPatch = emptyProviderPatch[0] && emptyProviderPatch[0].data;
+ok(preservedProviderPatch.email === gmail && !Object.hasOwn(preservedProviderPatch, 'fullName') && !Object.hasOwn(preservedProviderPatch, 'photoURL') && !Object.hasOwn(preservedProviderPatch, 'walletBalance'), 'empty Google name/photo do not overwrite a populated profile and only email is patched');
+ok((await page.evaluate(() => window.__gcalls.length)) === 2, 'same emulator email completes first and repeated Google-handler sign-ins');
 // [AUTH 2026-11-24] Google errors: a cancelled popup is the user's choice (no alert); a blocked popup gets a clear
 // message in the interface language; unknown errors get a generic message (never the raw Firebase text)
 await page.evaluate(() => window.skh.signOut(window.skh.auth)); await page.waitForTimeout(800);   // the welcome card opens 300 ms after sign-in
