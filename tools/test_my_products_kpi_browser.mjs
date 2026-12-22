@@ -10,6 +10,8 @@ import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 
 const URL = process.env.BOS_URL || 'http://127.0.0.1:5055/';
+const targetHost = new URL(URL).hostname;
+if (!['127.0.0.1', 'localhost'].includes(targetHost)) throw new Error('Seller dashboard browser tests are restricted to loopback hosts.');
 const SHOTS = process.env.MP_SHOTS || '/home/user/sokohai-business-os/shots/bidhaa-zangu';
 mkdirSync(SHOTS, { recursive: true });
 
@@ -83,6 +85,18 @@ const POS_PREVIOUS = {
 };
 
 const page = await b.newPage({ viewport: { width: 1440, height: 1000 } });
+const testUrl = new URL(URL);
+if (!['localhost', '127.0.0.1', '[::1]'].includes(testUrl.hostname)) {
+    throw new Error('This browser contract test must use a loopback URL and the demo Firebase emulator.');
+}
+await page.addInitScript(() => {
+    window.SKH_LOCAL_FUNCTIONS_SERVER = true;
+    window.SKH_EMULATOR = {
+        projectId: 'demo-sokohai',
+        firestore: { host: '127.0.0.1', port: 8085 },
+        authUrl: 'http://127.0.0.1:9099'
+    };
+});
 /* [2026-11-20] Offline/CI machines: serve the Firebase SDK from a local firebase@10.8.1 package when
    SKH_FIREBASE_SDK_DIR is set (same convention as tools/e2e-emulator/lib.cjs). No effect otherwise. */
 if (process.env.SKH_FIREBASE_SDK_DIR) {
