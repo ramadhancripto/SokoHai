@@ -9,8 +9,8 @@
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 
-const URL = process.env.BOS_URL || 'http://127.0.0.1:5055/';
-const targetHost = new URL(URL).hostname;
+const BROWSER_URL = process.env.BOS_URL || 'http://127.0.0.1:5055/';
+const targetHost = new URL(BROWSER_URL).hostname;
 if (!['127.0.0.1', 'localhost'].includes(targetHost)) throw new Error('Seller dashboard browser tests are restricted to loopback hosts.');
 const SHOTS = process.env.MP_SHOTS || '/home/user/sokohai-business-os/shots/bidhaa-zangu';
 mkdirSync(SHOTS, { recursive: true });
@@ -85,7 +85,7 @@ const POS_PREVIOUS = {
 };
 
 const page = await b.newPage({ viewport: { width: 1440, height: 1000 } });
-const testUrl = new URL(URL);
+const testUrl = new URL(BROWSER_URL);
 if (!['localhost', '127.0.0.1', '[::1]'].includes(testUrl.hostname)) {
     throw new Error('This browser contract test must use a loopback URL and the demo Firebase emulator.');
 }
@@ -109,7 +109,7 @@ page.on('pageerror', e => errors.push(String(e && e.message || e)));
 page.on('dialog', d => d.dismiss().catch(() => {}));
 page.on('console', m => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errors.push('console: ' + m.text().slice(0, 160)); });
 
-await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+await page.goto(BROWSER_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
 await page.waitForFunction(() => !!window.skh && !!window.skhRenderMyProducts, null, { timeout: 30000 });
 // [2026-11-20] With the SDK available the app's real onAuthStateChanged runs; wait for it before injecting a test
 // user, otherwise it can reset skh.currentUser to null mid-test (flaky steps).
@@ -125,6 +125,7 @@ await page.evaluate(async ({ products, orders, posCur, posPrev }) => {
     window.skh.query = (col, ...rest) => ({ col, rest });
     window.skh.getDocs = async (q) => {
         const name = q && q.col ? q.col.__name : '';
+        if (name === 'products') window.__productQueryCount = (window.__productQueryCount || 0) + 1;
         let rows = name === 'orders' ? orders.slice() : (name === 'products' ? window.__prods.slice() : []);
         (q.rest || []).forEach(c => { if (c && c.f) rows = rows.filter(r => r[c.f] === c.v); });
         rows.sort((a, b) => String(a.id).localeCompare(String(b.id)));
@@ -516,16 +517,28 @@ await step('18. products dashboard loads beyond 300 records and keeps owner UID 
             id: 'legacy_' + String(i).padStart(4, '0'), userId: 'u1', title: 'Bidhaa ya zamani ' + i,
             price: 1000, stock: 1, status: 'active', publicationStatus: 'published'
         })).concat([{ id: 'legacy_other_owner', userId: 'u2', title: 'Si bidhaa yangu', price: 1000, stock: 1, status: 'active' }]);
+        window.__productQueryCount = 0;
         await window.skhRenderMyProducts();
         const meta = window.skhMpKpi.meta();
+        const ids = meta.rows.map(row => row.id);
+        const idSet = new Set(ids);
+        const missingCount = Array.from({ length: 305 }, (_, i) => 'legacy_' + String(i).padStart(4, '0')).filter(id => !idSet.has(id)).length;
         return {
-            count: meta.rows.length,
-            hasLastPageRecord: meta.rows.some(row => row.id === 'legacy_0304'),
-            hasOtherOwner: meta.rows.some(row => row.id === 'legacy_other_owner'),
+            count: ids.length,
+            uniqueCount: idSet.size,
+            missingCount,
+            productQueries: window.__productQueryCount,
+            kpiTotal: window.skhMpKpi.kpis().total,
+            hasLastPageRecord: idSet.has('legacy_0304'),
+            hasOtherOwner: idSet.has('legacy_other_owner'),
             hasMissingTimestamp: meta.rows.some(row => row.id === 'legacy_0000' && !row.createdAt)
         };
     });
+    eq(r.productQueries, 2, 'loader fetches both pages beyond the 300-record query limit');
     eq(r.count, 305, 'records beyond initial 300-page boundary are included');
+    eq(r.uniqueCount, 305, 'no duplicate owner records across pages');
+    eq(r.missingCount, 0, 'all owner records across both pages are present');
+    eq(r.kpiTotal, 305, 'KPI total matches the complete paginated owner dataset');
     eq(r.hasLastPageRecord, true, 'last record on second page is included');
     eq(r.hasOtherOwner, false, 'other owner remains excluded');
     eq(r.hasMissingTimestamp, true, 'owner record without createdAt remains manageable');
