@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.google.firebase.FirebaseApp
@@ -28,11 +29,14 @@ class MainActivity : ComponentActivity() {
     private var pendingNotificationRoute by mutableStateOf<android.os.Bundle?>(null)
     private var pendingNotificationRouteVersion by mutableStateOf(0)
     private var showBrandIntro by mutableStateOf(false)
+    private var startupProgress by mutableIntStateOf(0)
+    private var startupReady by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(com.sokohai.app.R.style.Theme_SokoHai_NoActionBar)
         super.onCreate(savedInstanceState)
         showBrandIntro = savedInstanceState == null
+        startupReady = savedInstanceState != null
         pendingDeepLink = intent?.data
         pendingNotificationRoute = intent?.extras?.let { android.os.Bundle(it) }
         pendingNotificationRouteVersion = if (pendingNotificationRoute == null) 0 else 1
@@ -52,10 +56,16 @@ class MainActivity : ComponentActivity() {
                             initialDeepLink = pendingDeepLink,
                             notificationRoute = pendingNotificationRoute,
                             notificationRouteVersion = pendingNotificationRouteVersion,
-                            onDeepLinkConsumed = { pendingDeepLink = null; pendingNotificationRoute = null }
+                            onDeepLinkConsumed = { pendingDeepLink = null; pendingNotificationRoute = null },
+                            onStartupProgress = { startupProgress = it },
+                            onStartupReady = { startupReady = true }
                         )
                         if (showBrandIntro) {
-                            BrandIntro(onFinished = { showBrandIntro = false })
+                            BrandIntro(
+                                startupProgress = startupProgress,
+                                appReady = startupReady,
+                                onFinished = { showBrandIntro = false }
+                            )
                         }
                     }
                 }
@@ -116,13 +126,17 @@ fun MainNavHost(
     initialDeepLink: android.net.Uri? = null,
     notificationRoute: Bundle? = null,
     notificationRouteVersion: Int = 0,
-    onDeepLinkConsumed: () -> Unit = {}
+    onDeepLinkConsumed: () -> Unit = {},
+    onStartupProgress: (Int) -> Unit = {},
+    onStartupReady: () -> Unit = {}
 ) {
     SokoHaiNavHost(
         navController = navController,
         initialDeepLink = initialDeepLink,
         notificationRoute = notificationRoute,
         notificationRouteVersion = notificationRouteVersion,
-        onDeepLinkConsumed = onDeepLinkConsumed
+        onDeepLinkConsumed = onDeepLinkConsumed,
+        onStartupProgress = onStartupProgress,
+        onStartupReady = onStartupReady
     )
 }

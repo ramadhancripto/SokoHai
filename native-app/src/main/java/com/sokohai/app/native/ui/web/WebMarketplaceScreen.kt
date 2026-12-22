@@ -82,7 +82,9 @@ private val DEFAULT_MARKETPLACE_URL = BuildConfig.MARKETPLACE_URL
 @Composable
 fun WebMarketplaceScreen(
     requestedUrl: String?,
-    onOpenExternalLink: (String) -> Unit = {}
+    onOpenExternalLink: (String) -> Unit = {},
+    onStartupProgress: (Int) -> Unit = {},
+    onStartupReady: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -473,10 +475,13 @@ fun WebMarketplaceScreen(
                                 view.stopLoading()
                                 loadError = "Kiungo hiki hakiruhusiwi ndani ya SokoHai."
                                 isLoading = false
+                                onStartupReady()
                                 return
                             }
                             loadError = null
                             isLoading = true
+                            progress = 0
+                            onStartupProgress(0)
                             canGoBack = view.canGoBack()
                         }
 
@@ -487,6 +492,8 @@ fun WebMarketplaceScreen(
                             hasSuccessfulPage = true
                             isLoading = false
                             progress = 100
+                            onStartupProgress(100)
+                            onStartupReady()
                             canGoBack = view.canGoBack()
                             CookieManager.getInstance().flush()
                         }
@@ -506,6 +513,7 @@ fun WebMarketplaceScreen(
                                 } else {
                                     "Ukurasa haukupatikana kwa sasa. Tafadhali jaribu tena."
                                 }
+                                onStartupReady()
                             }
                         }
 
@@ -519,6 +527,7 @@ fun WebMarketplaceScreen(
                             if (request.isForMainFrame && errorResponse.statusCode >= 500) {
                                 isLoading = false
                                 loadError = "Huduma haipatikani kwa sasa (${errorResponse.statusCode}). Jaribu tena."
+                                onStartupReady()
                             }
                         }
 
@@ -527,6 +536,7 @@ fun WebMarketplaceScreen(
                             if (webView !== view) return
                             isLoading = false
                             loadError = "Muunganisho salama haukuweza kuthibitishwa. Taarifa zako zinalindwa."
+                            onStartupReady()
                         }
 
                         override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
@@ -540,6 +550,7 @@ fun WebMarketplaceScreen(
                                 isLoading = false
                                 canGoBack = false
                                 loadError = "Ukurasa ulifungwa baada ya hitilafu. Gusa Jaribu tena."
+                                onStartupReady()
                             }
                             return true
                         }
@@ -549,6 +560,7 @@ fun WebMarketplaceScreen(
                         override fun onProgressChanged(view: WebView, newProgress: Int) {
                             if (webView !== view) return
                             progress = newProgress
+                            onStartupProgress(newProgress)
                             isLoading = newProgress < 100 && loadError == null
                         }
 
