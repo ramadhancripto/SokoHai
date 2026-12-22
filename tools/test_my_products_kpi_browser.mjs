@@ -11,7 +11,7 @@ import { mkdirSync } from 'node:fs';
 
 const BROWSER_URL = process.env.BOS_URL || 'http://127.0.0.1:5055/';
 const targetHost = new URL(BROWSER_URL).hostname;
-if (!['127.0.0.1', 'localhost'].includes(targetHost)) throw new Error('Seller dashboard browser tests are restricted to loopback hosts.');
+if (!['127.0.0.1', 'localhost', '[::1]'].includes(targetHost)) throw new Error('Seller dashboard browser tests are restricted to loopback hosts.');
 const SHOTS = process.env.MP_SHOTS || '/home/user/sokohai-business-os/shots/bidhaa-zangu';
 mkdirSync(SHOTS, { recursive: true });
 

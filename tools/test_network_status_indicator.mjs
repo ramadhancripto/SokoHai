@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { chromium } from 'playwright';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const script = readFileSync(path.join(root, 'js/09-states.js'), 'utf8');
@@ -128,4 +129,36 @@ assert.match(networkStyles, /max-width:\s*calc\(100vw\s*-\s*16px\)/);
 assert.match(networkStyles, /pointer-events:\s*none/);
 assert.match(networkStyles, /font-size:\s*11px/);
 
-console.log('NETWORK STATUS INDICATOR: 32 assertions passed');
+const browser = await chromium.launch({ args: ['--no-sandbox'] });
+try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.setContent('<main id="content" style="height:1800px">Cached marketplace</main>');
+    await page.addStyleTag({ content: styles });
+    await page.addScriptTag({ content: script });
+    const before = await page.locator('#content').boundingBox();
+    await page.context().setOffline(true);
+    const pill = page.locator('#skhNetPill');
+    await pill.waitFor({ state: 'visible' });
+    assert.equal(await pill.evaluate(element => element.textContent.trim()), 'Bila mtandao');
+    const offlineAppearance = await pill.evaluate(element => {
+        const style = getComputedStyle(element);
+        return { position: style.position, pointerEvents: style.pointerEvents, fontSize: style.fontSize, top: style.top };
+    });
+    assert.equal(offlineAppearance.position, 'fixed');
+    assert.equal(offlineAppearance.pointerEvents, 'none');
+    assert.equal(offlineAppearance.fontSize, '11px');
+    assert.equal((await page.locator('#content').boundingBox()).y, before.y);
+    await page.context().setOffline(false);
+    await page.waitForFunction(() => document.querySelector('#skhNetPill')?.textContent.includes('Muunganisho umerudi'));
+    await page.waitForFunction(() => document.querySelector('#skhNetPill')?.style.display === 'none', { timeout: 5000 });
+    await page.context().setOffline(true);
+    await pill.waitFor({ state: 'visible' });
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('skh:native-network', { detail: { online: true } })));
+    await page.waitForFunction(() => document.querySelector('#skhNetPill')?.classList.contains('skh-online'));
+    await page.waitForFunction(() => document.querySelector('#skhNetPill')?.style.display === 'none', { timeout: 5000 });
+    console.log('NETWORK STATUS INDICATOR BROWSER: offline/online/native recovery passed; compact fixed pill does not change content layout');
+} finally {
+    await browser.close();
+}
+
+console.log('NETWORK STATUS INDICATOR: 32 mocked assertions and browser transitions passed');

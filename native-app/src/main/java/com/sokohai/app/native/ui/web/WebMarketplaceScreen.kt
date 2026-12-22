@@ -37,6 +37,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -91,6 +92,7 @@ fun WebMarketplaceScreen(
     var progress by remember { mutableIntStateOf(0) }
     var isOnline by remember { mutableStateOf(isNetworkAvailable(context)) }
     var pageLoaded by remember { mutableStateOf(false) }
+    var hasSuccessfulPage by remember { mutableStateOf(false) }
     var fileLaunch by rememberSaveable { mutableStateOf<String?>(null) }
     var captureName by rememberSaveable { mutableStateOf<String?>(null) }
     val fileResult = remember { ActivityResultSlot<Array<Uri>>(fileLaunch != null) }
@@ -480,6 +482,7 @@ fun WebMarketplaceScreen(
                             if (webView !== view) return
                             super.onPageFinished(view, url)
                             pageLoaded = true
+                            hasSuccessfulPage = true
                             isLoading = false
                             progress = 100
                             canGoBack = view.canGoBack()
@@ -531,6 +534,7 @@ fun WebMarketplaceScreen(
                                 clearPageRecipients(rendererAlive = false)
                                 rendererLost = true // Remove the AndroidView; onRelease destroys it.
                                 pageLoaded = false
+                                hasSuccessfulPage = false
                                 isLoading = false
                                 canGoBack = false
                                 loadError = "Ukurasa ulifungwa baada ya hitilafu. Gusa Jaribu tena."
@@ -709,21 +713,46 @@ fun WebMarketplaceScreen(
         )
 
         if (loadError != null) {
-            Column(
-                modifier = Modifier.align(Alignment.Center).padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text("SokoHai", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
-                Text(loadError.orEmpty(), style = MaterialTheme.typography.bodyMedium)
-                Button(onClick = {
-                    loadError = null
-                    isLoading = true
-                    progress = 0
-                    pageLoaded = false
-                    if (rendererLost) rendererLost = false else webView?.reload()
-                }) { Text("Jaribu tena") }
-                if (!isOnline) Text("Mtandao haupatikani", color = MaterialTheme.colorScheme.error)
+            if (hasSuccessfulPage) {
+                Column(
+                    modifier = Modifier.align(Alignment.TopCenter).padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.errorContainer) {
+                        Text(
+                            loadError.orEmpty(),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Button(onClick = {
+                        loadError = null
+                        isLoading = true
+                        progress = 0
+                        pageLoaded = false
+                        if (rendererLost) rendererLost = false else webView?.reload()
+                    }) { Text("Jaribu tena") }
+                    if (!isOnline) Text("Mtandao haupatikani", color = MaterialTheme.colorScheme.error)
+                }
+            } else {
+                Column(
+                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("SokoHai", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(loadError.orEmpty(), style = MaterialTheme.typography.bodyMedium)
+                    Button(onClick = {
+                        loadError = null
+                        isLoading = true
+                        progress = 0
+                        pageLoaded = false
+                        if (rendererLost) rendererLost = false else webView?.reload()
+                    }) { Text("Jaribu tena") }
+                    if (!isOnline) Text("Mtandao haupatikani", color = MaterialTheme.colorScheme.error)
+                }
             }
         } else if (isLoading && progress < 100) {
             Column(
