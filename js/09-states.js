@@ -19,7 +19,10 @@
         pill.setAttribute('aria-live', 'polite');
         pill.setAttribute('aria-atomic', 'true');
         pill.style.display = 'none';
-        document.body.appendChild(pill);
+        var header = document.querySelector('.sticky-top-section');
+        var topRow = header && header.querySelector('.top-nav-row');
+        if (header) header.insertBefore(pill, topRow || header.firstChild);
+        else document.body.appendChild(pill);
         return pill;
     }
 

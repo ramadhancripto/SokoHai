@@ -51,13 +51,16 @@
 
 /* ---------- Online/Offline pill (js/09) ---------- */
 #skhNetPill {
-    position: fixed;
-    top: calc(env(safe-area-inset-top, 0px) + 6px);
-    right: 8px;
+    position: relative;
+    top: auto;
+    right: auto;
     left: auto;
-    z-index: 40;
+    z-index: 1;
     box-sizing: border-box;
+    width: fit-content;
     max-width: calc(100vw - 16px);
+    min-height: 24px;
+    margin: calc(env(safe-area-inset-top, 0px) + 4px) 8px 4px auto;
     padding: 5px 9px;
     border-radius: 999px;
     font-size: 11px;
