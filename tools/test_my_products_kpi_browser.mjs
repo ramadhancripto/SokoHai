@@ -107,12 +107,17 @@ await page.evaluate(async ({ products, orders, posCur, posPrev }) => {
     window.skh.collection = (db, name) => ({ __name: name });
     window.skh.where = (f, o, v) => ({ f, o, v });
     window.skh.limit = (n) => ({ n });
+    window.skh.startAfter = (doc) => ({ after: doc.id });
     window.skh.query = (col, ...rest) => ({ col, rest });
     window.skh.getDocs = async (q) => {
         const name = q && q.col ? q.col.__name : '';
         let rows = name === 'orders' ? orders.slice() : (name === 'products' ? window.__prods.slice() : []);
-        // Firestore enforces where(): scope ya mmiliki/business
         (q.rest || []).forEach(c => { if (c && c.f) rows = rows.filter(r => r[c.f] === c.v); });
+        rows.sort((a, b) => String(a.id).localeCompare(String(b.id)));
+        const cursor = (q.rest || []).find(c => c && c.after);
+        if (cursor) rows = rows.filter(r => String(r.id).localeCompare(String(cursor.after)) > 0);
+        const pageSize = (q.rest || []).find(c => c && c.n);
+        if (pageSize) rows = rows.slice(0, pageSize.n);
         const docs = rows.map(r => ({ id: r.id, data: () => JSON.parse(JSON.stringify(r)) }));
         return { empty: docs.length === 0, docs, size: docs.length, forEach: cb => docs.forEach(cb) };
     };
@@ -489,6 +494,27 @@ await step('17. load-more na filters hazibadilishi KPI 1–5', async () => {
         return { snap, after: { total: after.total, low: after.low, out: after.out, draft: after.draft, sellable: after.sellable } };
     });
     eq(JSON.stringify(r.snap), JSON.stringify(r.after), 'KPI snapshot hazibadiliki');
+});
+
+await step('18. products dashboard loads beyond 300 records and keeps owner UID scope', async () => {
+    const r = await page.evaluate(async () => {
+        window.__prods = Array.from({ length: 305 }, (_, i) => ({
+            id: 'legacy_' + String(i).padStart(4, '0'), userId: 'u1', title: 'Bidhaa ya zamani ' + i,
+            price: 1000, stock: 1, status: 'active', publicationStatus: 'published'
+        })).concat([{ id: 'legacy_other_owner', userId: 'u2', title: 'Si bidhaa yangu', price: 1000, stock: 1, status: 'active' }]);
+        await window.skhRenderMyProducts();
+        const meta = window.skhMpKpi.meta();
+        return {
+            count: meta.rows.length,
+            hasLastPageRecord: meta.rows.some(row => row.id === 'legacy_0304'),
+            hasOtherOwner: meta.rows.some(row => row.id === 'legacy_other_owner'),
+            hasMissingTimestamp: meta.rows.some(row => row.id === 'legacy_0000' && !row.createdAt)
+        };
+    });
+    eq(r.count, 305, 'records beyond initial 300-page boundary are included');
+    eq(r.hasLastPageRecord, true, 'last record on second page is included');
+    eq(r.hasOtherOwner, false, 'other owner remains excluded');
+    eq(r.hasMissingTimestamp, true, 'owner record without createdAt remains manageable');
 });
 
 /* ---------------- screenshots za mwisho (full) ---------------- */
