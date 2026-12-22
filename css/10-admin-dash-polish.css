@@ -52,27 +52,29 @@
 /* ---------- Online/Offline pill (js/09) ---------- */
 #skhNetPill {
     position: fixed;
-    top: 10px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 2147483200;
-    padding: 7px 14px;
+    top: calc(env(safe-area-inset-top, 0px) + 6px);
+    right: 8px;
+    left: auto;
+    z-index: 40;
+    box-sizing: border-box;
+    max-width: calc(100vw - 16px);
+    padding: 5px 9px;
     border-radius: 999px;
-    font-size: 13px;
-    font-weight: 800;
-    letter-spacing: .3px;
-    box-shadow: 0 8px 24px rgba(2, 13, 28, .25);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .1px;
+    box-shadow: 0 2px 8px rgba(2, 13, 28, .12);
     display: flex;
     align-items: center;
-    gap: 7px;
-    animation: skhNetIn .25s var(--skh-ease, ease-out);
+    gap: 5px;
+    pointer-events: none;
+    animation: skhNetIn .18s ease-out;
     font-family: var(--skh-font, 'Segoe UI', system-ui, sans-serif);
 }
-@keyframes skhNetIn { from { opacity: 0; transform: translateX(-50%) translateY(-10px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+@keyframes skhNetIn { from { opacity: 0; } to { opacity: 1; } }
 #skhNetPill.skh-offline { background: #FEF2F2; color: #B63E3A; border: 1px solid #F2C9C7; }
 #skhNetPill.skh-online { background: #EAF8F2; color: #17604E; border: 1px solid #CCEBDD; }
-#skhNetPill .skh-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: skhNetBlink 1.2s infinite; }
-@keyframes skhNetBlink { 50% { opacity: .35; } }
+#skhNetPill .skh-dot { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: currentColor; }
 
 /* ---------- PWA install banner (js/10) ---------- */
 #skhInstallBanner {
