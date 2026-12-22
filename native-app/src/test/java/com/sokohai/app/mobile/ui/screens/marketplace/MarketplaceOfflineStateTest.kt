@@ -1,6 +1,7 @@
 package com.sokohai.app.mobile.ui.screens.marketplace
 
 import com.sokohai.app.mobile.data.model.Product
+import com.sokohai.app.mobile.ui.web.isTrustedMarketplaceUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -42,5 +43,36 @@ class MarketplaceOfflineStateTest {
         assertFalse(result.isLoading)
         assertEquals(listOf(cachedProduct), result.searchResults)
         assertNotNull(result.error)
+    }
+
+    @Test
+    fun debugMarketplaceTrustIsLimitedToConfiguredLocalhostOrigin() {
+        val configured = "http://localhost:5055/index.html?source=android-hybrid"
+
+        assertTrue(isTrustedMarketplaceUrl("http://localhost:5055/product/1", configured, true))
+        assertFalse(isTrustedMarketplaceUrl("http://localhost:5056/product/1", configured, true))
+        assertFalse(isTrustedMarketplaceUrl("http://127.0.0.1:5055/product/1", configured, true))
+        assertFalse(isTrustedMarketplaceUrl("https://sokohai.com/product/1", configured, true))
+        assertFalse(isTrustedMarketplaceUrl("http://user@localhost:5055/product/1", configured, true))
+    }
+
+    @Test
+    fun releaseMarketplaceTrustRejectsLoopbackAndNonSokoHaiOrigins() {
+        val configured = "https://sokohai.com/index.html?source=android-hybrid"
+
+        assertTrue(isTrustedMarketplaceUrl("https://sokohai.com/product/1", configured, false))
+        assertFalse(isTrustedMarketplaceUrl("http://localhost:5055/product/1", configured, false))
+        assertFalse(isTrustedMarketplaceUrl("https://example.test/product/1", configured, false))
+        assertFalse(isTrustedMarketplaceUrl("https://user@sokohai.com/product/1", configured, false))
+    }
+
+    @Test
+    fun debugMarketplaceTrustAllowsOnlyConfiguredOfficialHttpsOrigins() {
+        val configured = "https://www.sokohai.com/index.html"
+
+        assertTrue(isTrustedMarketplaceUrl("https://www.sokohai.com/catalog", configured, true))
+        assertFalse(isTrustedMarketplaceUrl("https://sokohai.com/catalog", configured, true))
+        assertFalse(isTrustedMarketplaceUrl("https://preview.sokohai.test/catalog", "https://preview.sokohai.test/index.html", true))
+        assertFalse(isTrustedMarketplaceUrl("http://www.sokohai.com/catalog", configured, true))
     }
 }

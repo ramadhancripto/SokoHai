@@ -68,14 +68,16 @@ import org.json.JSONObject
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.sokohai.app.BuildConfig
+import java.net.URI
 
-private const val DEFAULT_MARKETPLACE_URL = "https://sokohai.com/index.html?source=android-hybrid"
+private val DEFAULT_MARKETPLACE_URL = BuildConfig.MARKETPLACE_URL
 
 /**
  * Live SokoHai marketplace hosted inside the native Compose application.
  * No addJavascriptInterface is exposed. A narrow origin-locked message channel (SokoHaiWebBridge) handles
  * push-token registration and ongoing-call state only. Web-to-native media permissions are granted only
- * for trusted HTTPS SokoHai origins and only after Android runtime permission succeeds.
+ * for the configured trusted origin and only after Android runtime permission succeeds.
  */
 @Composable
 fun WebMarketplaceScreen(
@@ -767,14 +769,34 @@ fun WebMarketplaceScreen(
 }
 
 internal fun isTrustedSokoHaiOrigin(uri: Uri): Boolean =
-    uri.scheme.equals("https", ignoreCase = true) &&
-        uri.host?.lowercase() in setOf("sokohai.com", "www.sokohai.com") &&
-        (uri.port == -1 || uri.port == 443) && uri.userInfo == null
+    isTrustedSokoHaiUrl(uri.toString())
 
-internal fun isTrustedSokoHaiUrl(rawUrl: String): Boolean = try {
-    isTrustedSokoHaiOrigin(Uri.parse(rawUrl))
-} catch (_: Exception) {
-    false
+internal fun isTrustedSokoHaiUrl(rawUrl: String): Boolean =
+    isTrustedMarketplaceUrl(rawUrl, BuildConfig.MARKETPLACE_URL, BuildConfig.DEBUG)
+
+internal fun isTrustedMarketplaceUrl(rawUrl: String, configuredUrl: String, debug: Boolean): Boolean {
+    val target = try { URI(rawUrl) } catch (_: Exception) { return false }
+    val configured = try { URI(configuredUrl) } catch (_: Exception) { return false }
+    val targetScheme = target.scheme?.lowercase() ?: return false
+    val configuredScheme = configured.scheme?.lowercase() ?: return false
+    val targetHost = target.host?.lowercase() ?: return false
+    val configuredHost = configured.host?.lowercase() ?: return false
+    if (!target.isAbsolute || !configured.isAbsolute || target.rawUserInfo != null || configured.rawUserInfo != null ||
+        target.rawFragment != null || configured.rawFragment != null
+    ) return false
+
+    val targetPort = if (target.port >= 0) target.port else if (targetScheme == "https") 443 else 80
+    val configuredPort = if (configured.port >= 0) configured.port else if (configuredScheme == "https") 443 else 80
+    val configuredIsAllowed =
+        (configuredScheme == "https" && configuredHost in setOf("sokohai.com", "www.sokohai.com") && configuredPort == 443) ||
+            (debug && configuredScheme == "http" && configuredHost == "localhost" && configured.port in 1..65535)
+    if (!configuredIsAllowed) return false
+
+    val targetIsAllowed =
+        (targetScheme == "https" && targetHost in setOf("sokohai.com", "www.sokohai.com") && targetPort == 443) ||
+            (debug && targetScheme == "http" && targetHost == "localhost" && target.port in 1..65535)
+    return targetIsAllowed && targetScheme == configuredScheme &&
+        targetHost == configuredHost && targetPort == configuredPort
 }
 
 private fun openSafeExternalUrl(context: Context, rawUrl: String, onOpen: (String) -> Unit) {

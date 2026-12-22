@@ -3,6 +3,7 @@ package com.sokohai.app.mobile.ui.screens
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,9 +27,12 @@ class MainActivity : ComponentActivity() {
     private var pendingDeepLink by mutableStateOf<android.net.Uri?>(null)
     private var pendingNotificationRoute by mutableStateOf<android.os.Bundle?>(null)
     private var pendingNotificationRouteVersion by mutableStateOf(0)
+    private var showBrandIntro by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(com.sokohai.app.R.style.Theme_SokoHai_NoActionBar)
         super.onCreate(savedInstanceState)
+        showBrandIntro = savedInstanceState == null
         pendingDeepLink = intent?.data
         pendingNotificationRoute = intent?.extras?.let { android.os.Bundle(it) }
         pendingNotificationRouteVersion = if (pendingNotificationRoute == null) 0 else 1
@@ -42,13 +46,18 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    MainNavHost(
-                        navController = navController,
-                        initialDeepLink = pendingDeepLink,
-                        notificationRoute = pendingNotificationRoute,
-                        notificationRouteVersion = pendingNotificationRouteVersion,
-                        onDeepLinkConsumed = { pendingDeepLink = null; pendingNotificationRoute = null }
-                    )
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        MainNavHost(
+                            navController = navController,
+                            initialDeepLink = pendingDeepLink,
+                            notificationRoute = pendingNotificationRoute,
+                            notificationRouteVersion = pendingNotificationRouteVersion,
+                            onDeepLinkConsumed = { pendingDeepLink = null; pendingNotificationRoute = null }
+                        )
+                        if (showBrandIntro) {
+                            BrandIntro(onFinished = { showBrandIntro = false })
+                        }
+                    }
                 }
             }
         }

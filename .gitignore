@@ -76,6 +76,7 @@ twa-project/**/*.aab
 # wrapper ARE tracked so the hybrid APK can be rebuilt from source. Local SDK paths, build
 # outputs, Firebase client config, signing keys and generated APKs are never committed.
 /.gradle/
+/.cache/
 /build/
 /local.properties
 native-app/.gradle/

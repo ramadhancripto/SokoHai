@@ -58,7 +58,7 @@
             android:name="com.sokohai.app.mobile.ui.screens.MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.SokoHai.NoActionBar"
+            android:theme="@style/Theme.SokoHai.Launch"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
