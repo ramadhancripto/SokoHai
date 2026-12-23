@@ -229,8 +229,18 @@ window.doSignup = async function(event) {
             linkedProfile = linkedProfileSnapshot.exists() ? linkedProfileSnapshot.data() : {};
             buildFirebaseProfilePatch(currentUser, linkedProfile);
             const credential = skh.EmailAuthProvider.credential(e, p);
-            const linked = await skh.linkWithCredential(currentUser, credential);
-            user = linked.user;
+            try {
+                const linked = await skh.linkWithCredential(currentUser, credential);
+                user = linked.user;
+            } catch (linkError) {
+                if (linkError?.code !== 'auth/email-already-in-use') throw linkError;
+                await skh.updatePassword(currentUser, p);
+                await currentUser.reload();
+                user = currentUser;
+                if (!user.providerData.some((provider) => provider.providerId === 'password')) {
+                    throw new Error('Email/password provider was not confirmed after updating the authenticated Google account');
+                }
+            }
             if (!(typeof user.displayName === 'string' && user.displayName.trim())) {
                 await skh.updateProfile(user, { displayName: n });
             }

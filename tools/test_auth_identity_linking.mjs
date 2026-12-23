@@ -64,9 +64,13 @@ assert.throws(() => buildFirebaseProfilePatch(googleUser, { uid: 'different-uid'
 
 assert.match(bootstrapSource, /EmailAuthProvider, linkWithCredential/);
 assert.match(bootstrapSource, /skh\.linkWithCredential = linkWithCredential/);
+assert.match(bootstrapSource, /skh\.updatePassword = updatePassword/);
 assert.match(authSource, /canCompleteGoogleLink\(cred\.user, pendingGoogleLink\.email\)/);
 assert.match(authSource, /canLinkPasswordToGoogle\(currentUser, e\)/);
+assert.match(authSource, /linkError\?\.code !== 'auth\/email-already-in-use'/);
+assert.match(authSource, /await skh\.updatePassword\(currentUser, p\)/);
+assert.match(authSource, /provider\.providerId === 'password'/);
 assert.match(authSource, /GoogleAuthProvider\.credentialFromError\(error\)/);
 assert.match(authSource, /normalizeAuthEmail\(document\.getElementById\('signupEmail'\)\?\.value\)/);
 
-console.log('AUTH IDENTITY LINKING: 25 assertions passed');
+console.log('AUTH IDENTITY LINKING: 29 assertions passed');
