@@ -4,6 +4,7 @@ import kotlinx.coroutines.tasks.await
 import android.util.Log
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import androidx.core.net.toUri
 import androidx.lifecycle.map
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
@@ -171,7 +172,7 @@ class AuthRepository @Inject constructor(
         return try {
             val profileChangeRequest = UserProfileChangeRequest.Builder()
                 .apply { displayName?.let { setDisplayName(it) } }
-                .apply { photoUrl?.let { setPhotoUri(android.net.Uri.parse(it)) } }
+                .apply { photoUrl?.let { setPhotoUri(it.toUri()) } }
                 .build()
             user.updateProfile(profileChangeRequest).await()
 

@@ -27,7 +27,7 @@ class MainActivity : ComponentActivity() {
     private var authListener: FirebaseAuth.IdTokenListener? = null
     private var pendingDeepLink by mutableStateOf<android.net.Uri?>(null)
     private var pendingNotificationRoute by mutableStateOf<android.os.Bundle?>(null)
-    private var pendingNotificationRouteVersion by mutableStateOf(0)
+    private var pendingNotificationRouteVersion by mutableIntStateOf(0)
     private var showBrandIntro by mutableStateOf(false)
     private var startupProgress by mutableIntStateOf(0)
     private var startupReady by mutableStateOf(false)

@@ -137,6 +137,14 @@ try {
   await signOut(auth);
   const googleSession = await signInWithCredential(auth, googleCredential);
   check('Google login after linking resolves to the original UID', googleSession.user.uid === originalUid);
+  const tokenBeforeRefresh = await googleSession.user.getIdTokenResult();
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+  const refreshedIdToken = await googleSession.user.getIdToken(true);
+  const tokenAfterRefresh = await googleSession.user.getIdTokenResult();
+  check('forced ID token refresh returns a token', typeof refreshedIdToken === 'string' && refreshedIdToken.split('.').length === 3);
+  check('forced ID token refresh advances token issue time', Date.parse(tokenAfterRefresh.issuedAtTime) > Date.parse(tokenBeforeRefresh.issuedAtTime));
+  check('refreshed ID token remains bound to the canonical UID', tokenAfterRefresh.claims.sub === originalUid && auth.currentUser?.uid === originalUid);
+  check('refreshed ID token remains valid for the existing profile', (await getDoc(doc(db, 'users', originalUid))).exists());
 
   const googleFirstToken = createGoogleToken(GOOGLE_TO_EMAIL, `google-first-${SUFFIX}`);
   const googleFirstCredential = GoogleAuthProvider.credential(googleFirstToken);

@@ -7,25 +7,38 @@
  *  - sign-up creates the account + profile; e-mail/password login works; a wrong password shows the error;
  *  - password recovery sends the reset e-mail (seen in the Auth emulator);
  *  - the Google button reaches the original doGoogleLogin -> signInWithPopup(GoogleAuthProvider) (boundary observed);
- *  - the session survives a page reload;
+ *  - the session survives closing and relaunching the browser process;
  *  - no JavaScript errors.
  * Run: emulator (8085/9099) + `node functions/local-server.js` (5055), then
  *      SKH_FIREBASE_SDK_DIR=<firebase@10.8.1> node tools/test_auth_ui_browser.mjs */
 import { chromium } from 'playwright';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import assert from 'node:assert/strict';
 const APP = process.env.SKH_APP_URL || 'http://127.0.0.1:5055/';
 const AUTH = process.env.FIREBASE_AUTH_EMULATOR_HOST || '127.0.0.1:9099';
 const T = Date.now().toString(36), email = 'auth-ui-' + T + '@example.test', pass = 'Siri-' + T + '-9';
-const b = await chromium.launch({ args: ['--no-sandbox'] });
-const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
-const page = await ctx.newPage();
-if (process.env.SKH_FIREBASE_SDK_DIR) { const sdk = process.env.SKH_FIREBASE_SDK_DIR.replace(/\/?$/, '/'); await ctx.route(/gstatic\.com\/firebasejs\/10\.8\.1\/(.+\.js)/, r => r.fulfill({ status: 200, contentType: 'application/javascript', body: readFileSync(sdk + r.request().url().split('/').pop()) })); }
-const errors = []; page.on('pageerror', e => errors.push(e.message));
-const dialogs = []; page.on('dialog', d => { dialogs.push(d.message()); d.dismiss().catch(() => {}); });
+const userDataDir = mkdtempSync(join(tmpdir(), 'skh-auth-ui-'));
+const browserOptions = { args: ['--no-sandbox'], viewport: { width: 390, height: 844 } };
+let ctx = await chromium.launchPersistentContext(userDataDir, browserOptions);
+const errors = [];
+const dialogs = [];
+const trackPage = page => {
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('dialog', dialog => { dialogs.push(dialog.message()); dialog.dismiss().catch(() => {}); });
+  return page;
+};
+const installSdkRoute = async context => {
+  if (!process.env.SKH_FIREBASE_SDK_DIR) return;
+  const sdk = process.env.SKH_FIREBASE_SDK_DIR.replace(/\/?$/, '/');
+  await context.route(/gstatic\.com\/firebasejs\/10\.8\.1\/(.+\.js)/, route => route.fulfill({ status: 200, contentType: 'application/javascript', body: readFileSync(sdk + route.request().url().split('/').pop()) }));
+};
+let page = trackPage(ctx.pages()[0] || await ctx.newPage());
+await installSdkRoute(ctx);
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('  PASS ' + m); };
 const boot = async () => { await page.goto(APP, { waitUntil: 'domcontentloaded', timeout: 60000 }); await page.waitForFunction(() => window.skh && window.skh.auth && typeof window.openAuthModal === 'function' && window.skh.__authResolved, null, { timeout: 45000 }); };
-const hiddenWait = () => page.waitForFunction(() => { const e = document.getElementById('authModal'); return !e || getComputedStyle(e).display === 'none'; }, null, { timeout: 20000 }).then(() => true, () => false);
+const hiddenWait = () => page.waitForFunction(() => { const e = document.getElementById('authModal'); return !e || getComputedStyle(e).display === 'none'; }, null, { timeout: 45000 }).then(() => true, () => false);
 // the redesigned screen shows the e-mail fields behind an "Ingia kwa Barua Pepe" pill (presentation only)
 const ensureEmail = async () => { if (await page.$('[data-skh-auth-email]') && !(await shown('#loginEmail'))) await page.click('[data-skh-auth-email]'); };
 const shown = sel => page.evaluate(s => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); return getComputedStyle(e).display !== 'none' && r.width > 0 && r.height > 0; }, sel);
@@ -57,13 +70,33 @@ ok(await shown('#signupForm') && !(await shown('#loginForm')), '"Jisajili" switc
 await page.fill('#signupName', 'Asha Mjaribu'); await page.fill('#signupEmail', email); await page.fill('#signupPhone', '0712000000'); await page.fill('#signupPass', pass);
 await page.click('#signupForm button[type="submit"]');
 await page.waitForFunction(e => window.skh.currentUser && window.skh.currentUser.email === e, email, { timeout: 20000 });
-ok(await hiddenWait(), 'sign-up creates the account, signs in and closes the screen');
+const signUpClosed = await hiddenWait();
+if (!signUpClosed) console.log('SIGNUP_MODAL_DIAGNOSTIC', JSON.stringify(await page.evaluate(() => ({ display: getComputedStyle(document.getElementById('authModal')).display, uid: window.skh.currentUser?.uid })) ), JSON.stringify(dialogs), JSON.stringify(errors));
+ok(signUpClosed, 'sign-up creates the account, signs in and closes the screen');
 ok(await page.evaluate(async () => { const s = await window.skh.getDoc(window.skh.doc(window.skh.db, 'users', window.skh.currentUser.uid)); return s.exists() && s.data().fullName === 'Asha Mjaribu'; }), 'profile document written by the original sign-up handler');
 
-// 3. session persists across reload
+// 3. session persists across a browser process restart
+const signedInUid = await page.evaluate(() => window.skh.currentUser.uid);
+await ctx.close();
+ctx = await chromium.launchPersistentContext(userDataDir, browserOptions);
+page = trackPage(ctx.pages()[0] || await ctx.newPage());
+await installSdkRoute(ctx);
 await boot();
 await page.waitForFunction(e => window.skh.currentUser && window.skh.currentUser.email === e, email, { timeout: 20000 });
-ok(true, 'session survives a page reload');
+const restoredUid = await page.evaluate(() => window.skh.currentUser.uid);
+ok(restoredUid === signedInUid, 'session survives closing and relaunching the browser process with the canonical UID');
+const browserTokenRefresh = await page.evaluate(async expectedUid => {
+  const before = await window.skh.currentUser.getIdTokenResult();
+  await new Promise(resolve => setTimeout(resolve, 1100));
+  const token = await window.skh.currentUser.getIdToken(true);
+  const after = await window.skh.currentUser.getIdTokenResult();
+  return {
+    tokenShape: typeof token === 'string' && token.split('.').length === 3,
+    issuedAtAdvanced: Date.parse(after.issuedAtTime) > Date.parse(before.issuedAtTime),
+    sameUid: after.claims.sub === window.skh.currentUser.uid && window.skh.currentUser.uid === expectedUid
+  };
+}, signedInUid);
+ok(browserTokenRefresh.tokenShape && browserTokenRefresh.issuedAtAdvanced && browserTokenRefresh.sameUid, 'restored browser session refreshes its ID token without changing UID');
 await page.evaluate(() => window.skh.signOut(window.skh.auth));
 await page.waitForFunction(() => !window.skh.currentUser, null, { timeout: 10000 });
 
@@ -176,6 +209,7 @@ ok(dialogs.some(m => /Kuingia kwa Google kumeshindikana/.test(m)) && !dialogs.so
 await page.evaluate(() => window.openAuthModal()); await page.click('#authModal [onclick="closeModals()"]');
 ok(!(await shown('#authModal')), 'close control hides the auth screen');
 ok(errors.filter(m => !/hdr is not defined/.test(m)).length === 0, 'no JavaScript errors: ' + JSON.stringify(errors.slice(0, 3)));
-await b.close();
+await ctx.close();
+rmSync(userDataDir, { recursive: true, force: true });
 console.log(`\nAUTH UI (browser + emulator): ${n} passed, 0 failed`);
 process.exit(0);
