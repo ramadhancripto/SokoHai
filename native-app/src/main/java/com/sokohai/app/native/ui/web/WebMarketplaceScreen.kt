@@ -628,7 +628,7 @@ fun WebMarketplaceScreen(
                             callback: GeolocationPermissions.Callback
                         ) {
                             if (webView !== browser) return
-                            if (!isTrustedSokoHaiOrigin(toUri(origin)) ||
+                            if (!isTrustedSokoHaiOrigin(origin.toUri()) ||
                                 !isTrustedSokoHaiUrl(url.orEmpty()) || pendingGeoCallback != null
                             ) {
                                 callback.invoke(origin, false, false)
@@ -814,7 +814,7 @@ internal fun isTrustedMarketplaceUrl(rawUrl: String, configuredUrl: String, debu
 }
 
 private fun openSafeExternalUrl(context: Context, rawUrl: String, onOpen: (String) -> Unit) {
-    val uri = try { toUri(rawUrl) } catch (_: Exception) { return }
+    val uri = try { rawUrl.toUri() } catch (_: Exception) { return }
     if (isTrustedSokoHaiOrigin(uri)) return
     val scheme = uri.scheme?.lowercase() ?: return
     if (scheme !in setOf("https", "http", "mailto", "tel") || uri.userInfo != null) return
