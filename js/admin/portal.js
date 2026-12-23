@@ -13,6 +13,7 @@
  *     granted by a Super Admin (adminSetRole), which also records an audit entry.
  * Roles: superAdmin (everything incl. roles), admin (operations), support (support requests only). */
 import { skh } from '../app/00-bootstrap.js';
+import { browserSessionPersistence, getMultiFactorResolver, multiFactor, setPersistence, TotpMultiFactorGenerator } from 'https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js';
 import '../app/98-admin-control-center.js';
 import '../app/130-support-center.js';
 import '../app/131-search-insights.js';
@@ -34,6 +35,9 @@ const TX = {
   back: ['Back to the marketplace', 'Rudi sokoni'], sign_out: ['Sign out', 'Toka'], loading: ['Loading…', 'Inapakia…'], menu: ['Menu', 'Menyu'], nav: ['Administration sections', 'Sehemu za utawala'],
   lang_other: ['Kiswahili', 'English'],
   role_super: ['Super Admin', 'Super Admin'], role_admin: ['Admin', 'Admin'], role_support: ['Support', 'Msaada'],
+  role_finance: ['Finance Admin', 'Msimamizi wa Fedha'], role_marketplace: ['Marketplace Admin', 'Msimamizi wa Soko'],
+  role_moderation: ['Moderation Admin', 'Msimamizi wa Udhibiti'], role_security: ['Security Admin', 'Msimamizi wa Usalama'],
+  mfa_unavailable: ['Secure authenticator setup is unavailable. Contact a Super Admin.', 'Usanidi salama wa uthibitishaji haupatikani. Wasiliana na Super Admin.'],
   no_access: ['This account has no administration access. Contact a Super Admin.', 'Akaunti hii haina ruhusa ya utawala. Wasiliana na Super Admin.'],
   bad_login: ['Wrong email or password.', 'Barua pepe au nenosiri si sahihi.'], too_many: ['Too many attempts. Wait a little and try again.', 'Majaribio mengi. Subiri kidogo kisha ujaribu tena.'],
   login_fail: ['Sign-in failed. Try again.', 'Imeshindikana kuingia. Jaribu tena.'], google_fail: ['Google sign-in did not complete.', 'Kuingia kwa Google hakukukamilika.'],
@@ -67,7 +71,11 @@ function setLang(l) {
   if (CURRENT.startsWith('unavailable:')) return open(CURRENT);
   const it = CURRENT && find(CURRENT); if (it && it[2].records) records(it[2].records, L2(it[1]));
 }
-function setRoleLabel() { const el = $('apRole'); if (el && (ROLE.admin || ROLE.support)) el.textContent = tr(ROLE.superAdmin ? 'role_super' : ROLE.admin ? 'role_admin' : 'role_support'); }
+function setRoleLabel() {
+  const labels = { superAdmin: 'role_super', admin: 'role_admin', support: 'role_support', financeAdmin: 'role_finance', marketplaceAdmin: 'role_marketplace', moderationAdmin: 'role_moderation', securityAdmin: 'role_security' };
+  const el = $('apRole');
+  if (el) el.textContent = labels[ROLE.role] ? tr(labels[ROLE.role]) : '';
+}
 
 /* Sections. `cc` = a view of the existing Admin Control Center; `records` = read-only list of real documents. */
 const SECTIONS = [
@@ -90,7 +98,7 @@ const SECTIONS = [
   { group: ['Security', 'Usalama'], items: [['security', ['Security events', 'Matukio ya usalama'], { records: { col: 'security_events', fields: ['type', 'uid', 'by', 'at', 'createdAt'] } }],
     ['audit', ['Audit log', 'Kumbukumbu za ukaguzi'], { cc: 'audit' }], ['errors', ['Application errors', 'Hitilafu za programu'], { records: { col: 'client_errors', fields: ['message', 'page', 'at', 'createdAt'] } }]] }
 ];
-const allowed = (o) => ROLE.superAdmin || (ROLE.admin && !o.superOnly) || (ROLE.support && o.support === true);
+const allowed = (o, key) => ROLE.superAdmin || (ROLE.legacyAdmin && !o.superOnly) || (ROLE.support && o.support === true) || (key === 'audit' && ROLE.permissions.includes('audit.read'));
 const ROUTE_SECTIONS = Object.freeze({
   login: 'overview', dashboard: 'overview', users: 'users', sellers: 'accounts', products: 'products',
   orders: 'orders', payments: 'sokopay', finance: null, escrow: null, services: 'services', transport: 'drivers',
@@ -99,8 +107,19 @@ const ROUTE_SECTIONS = Object.freeze({
 });
 const ROUTE_LABELS = {
   finance: ['Finance', 'Fedha'], escrow: ['Escrow', 'Escrow'], notifications: ['Notifications', 'Arifa'],
-  roles: ['Roles', 'Majukumu'], settings: ['Settings', 'Mipangilio']
+  roles: ['Roles', 'Majukumu'], settings: ['Settings', 'Mipangilio'], denied: ['Access denied', 'Huna ruhusa']
 };
+const ROUTE_PERMISSIONS = Object.freeze({
+  users: 'users.read', sellers: 'marketplace.read', products: 'marketplace.read', orders: 'orders.read',
+  payments: 'finance.read', finance: 'finance.read', escrow: 'finance.read', services: 'marketplace.read',
+  transport: 'marketplace.read', live: 'moderation.read', auctions: 'marketplace.read', reports: 'reports.read',
+  security: 'security.read', support: 'support.read', 'audit-logs': 'audit.read'
+});
+function canOpenRoute(slug) {
+  if (ROLE.superAdmin || ROLE.legacyAdmin) return true;
+  const permission = ROUTE_PERMISSIONS[slug];
+  return !!permission && ROLE.permissions.includes(permission);
+}
 function requestedSection() {
   const slug = location.pathname.split('/').filter(Boolean).pop() || '';
   if (Object.prototype.hasOwnProperty.call(ROUTE_SECTIONS, slug)) {
@@ -109,16 +128,27 @@ function requestedSection() {
   return (location.hash || '').slice(1);
 }
 function initialSection() {
+  const slug = location.pathname.split('/').filter(Boolean).pop() || '';
+  if (ROLE.admin && !ROLE.legacyAdmin && !ROLE.superAdmin) {
+    if (slug && Object.prototype.hasOwnProperty.call(ROUTE_SECTIONS, slug)) {
+      if (!canOpenRoute(slug)) return 'unavailable:denied';
+      return slug === 'audit-logs' ? 'audit' : 'unavailable:' + slug;
+    }
+    if (ROLE.permissions.includes('audit.read')) return 'audit';
+    const defaults = { financeAdmin: 'finance', marketplaceAdmin: 'products', customerSupportAdmin: 'support', moderationAdmin: 'reports', securityAdmin: 'security' };
+    const route = defaults[ROLE.role];
+    return route && canOpenRoute(route) ? 'unavailable:' + route : 'unavailable:denied';
+  }
   const key = requestedSection();
   if (key.startsWith('unavailable:')) return ROLE.admin || ROLE.superAdmin ? key : 'support';
   const item = find(key);
-  return item && allowed(item[2]) ? key : (ROLE.admin || ROLE.superAdmin ? 'overview' : 'support');
+  return item && allowed(item[2], key) ? key : (ROLE.admin || ROLE.superAdmin ? 'overview' : 'support');
 }
 
 function show(el, on) { if (el) el.hidden = !on; }
 function nav() {
   $('apNav').innerHTML = SECTIONS.map(g => {
-    const items = g.items.filter(([, , o]) => allowed(o));
+    const items = g.items.filter(([key, , o]) => allowed(o, key));
     if (!items.length) return '';
     return '<div class="ap-nav-g"><span>' + esc(L2(g.group)) + '</span>' + items.map(([k, label]) =>
       '<button type="button" data-ap="' + esc(k) + '"' + (k === CURRENT ? ' aria-current="page"' : '') + '>' + esc(L2(label)) + '</button>').join('') + '</div>';
@@ -149,14 +179,16 @@ async function records(spec, title) {
 async function open(key) {
   if (typeof key === 'string' && key.startsWith('unavailable:')) {
     if (!ROLE.admin && !ROLE.superAdmin) return;
-    const slug = key.slice(12), label = L2(ROUTE_LABELS[slug] || slug), main = $('apMain');
+    const slug = key.slice(12);
+    if (slug !== 'denied' && !canOpenRoute(slug)) return;
+    const label = L2(ROUTE_LABELS[slug] || slug), main = $('apMain');
     CURRENT = key; nav();
     try { history.replaceState(null, '', '/' + slug); } catch (e) {}
     main.innerHTML = '<h1 class="ap-h1">' + esc(label) + '</h1><div class="ap-empty">' + esc(tr('module_unavailable')) + '</div>';
     main.focus({ preventScroll: true });
     return;
   }
-  const it = find(key); if (!it || !allowed(it[2])) return;
+  const it = find(key); if (!it || !allowed(it[2], key)) return;
   CURRENT = key; nav();
   const o = it[2], main = $('apMain');
   try { history.replaceState(null, '', '#' + key); } catch (e) {}
@@ -172,21 +204,107 @@ async function open(key) {
 }
 
 async function claims(user) {
-  const t = await user.getIdTokenResult(true);
-  const c = t.claims || {};
-  const superAdmin = c.superAdmin === true;
-  const admin = superAdmin || c.admin === true || c.role === 'admin';
-  const support = c.role === 'support';
-  return { admin, superAdmin, support, email: user.email || '' };
+  const token = await user.getIdTokenResult(true);
+  const claims = token.claims || {};
+  const who = ((await skh.callFunction('adminWhoAmI', {})) || {}).data || {};
+  const role = who.role || '';
+  return {
+    admin: who.admin === true,
+    superAdmin: who.superAdmin === true,
+    support: role === 'support',
+    legacyAdmin: role === 'admin',
+    role,
+    permissions: Array.isArray(who.permissions) ? who.permissions : [],
+    tokenAdmin: claims.admin === true || claims.superAdmin === true || claims.role === 'admin' || claims.role === 'superAdmin',
+    email: user.email || ''
+  };
 }
 
+const ADMIN_SESSION_STARTED = 'sokohai_admin_session_started';
+const ADMIN_SESSION_ACTIVITY = 'sokohai_admin_session_activity';
+const ADMIN_SESSION_MAX_AGE = 8 * 60 * 60 * 1000;
+const ADMIN_SESSION_IDLE = 20 * 60 * 1000;
+let adminSessionTimer = null;
+let sessionListenersInstalled = false;
+let mfaResolver = null;
+let mfaEnrollmentSecret = null;
+async function startAdminSession(user) {
+  const now = Date.now();
+  const started = Number(sessionStorage.getItem(ADMIN_SESSION_STARTED)) || now;
+  const activity = Number(sessionStorage.getItem(ADMIN_SESSION_ACTIVITY)) || now;
+  if (now - started >= ADMIN_SESSION_MAX_AGE || now - activity >= ADMIN_SESSION_IDLE) {
+    await endAdminSession();
+    return false;
+  }
+  sessionStorage.setItem(ADMIN_SESSION_STARTED, String(started));
+  sessionStorage.setItem(ADMIN_SESSION_ACTIVITY, String(now));
+  if (!sessionListenersInstalled) {
+    sessionListenersInstalled = true;
+    ['pointerdown', 'keydown', 'touchstart'].forEach(type => window.addEventListener(type, () => sessionStorage.setItem(ADMIN_SESSION_ACTIVITY, String(Date.now())), { passive: true }));
+    adminSessionTimer = window.setInterval(() => {
+      const current = Date.now();
+      const lastActivity = Number(sessionStorage.getItem(ADMIN_SESSION_ACTIVITY)) || current;
+      const sessionStarted = Number(sessionStorage.getItem(ADMIN_SESSION_STARTED)) || current;
+      if (current - lastActivity >= ADMIN_SESSION_IDLE || current - sessionStarted >= ADMIN_SESSION_MAX_AGE) endAdminSession();
+    }, 30000);
+  }
+  return !!user;
+}
+async function endAdminSession() {
+  sessionStorage.removeItem(ADMIN_SESSION_STARTED);
+  sessionStorage.removeItem(ADMIN_SESSION_ACTIVITY);
+  if (adminSessionTimer) window.clearInterval(adminSessionTimer);
+  adminSessionTimer = null;
+  try { await skh.signOut(skh.auth); } catch (e) {}
+}
+function showMfaCard(title, message, secret) {
+  show($('apLoginForm'), false); show($('apActivate'), false); show($('apApp'), false); show($('apLogin'), true);
+  let card = $('apMfaCard');
+  if (!card) { card = document.createElement('section'); card.id = 'apMfaCard'; card.className = 'ap-card'; $('apLogin').appendChild(card); }
+  card.innerHTML = '<h1></h1><p class="ap-muted"></p>' + (secret ? '<p class="ap-muted">Manual authenticator key</p><code class="ap-mfa-secret"></code>' : '') + '<form><label for="apMfaCode">Authenticator code</label><input id="apMfaCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required><button type="submit" class="ap-btn">Verify</button><p class="ap-msg" role="alert"></p></form><button type="button" class="ap-btn ap-btn--ghost ap-mfa-cancel">Sign out</button>';
+  card.querySelector('h1').textContent = title;
+  card.querySelector('p').textContent = message;
+  if (secret) card.querySelector('.ap-mfa-secret').textContent = secret;
+  card.querySelector('form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const input = card.querySelector('#apMfaCode');
+    const code = input.value.trim();
+    const error = card.querySelector('.ap-msg');
+    try {
+      if (mfaResolver) {
+        const hint = mfaResolver.hints.find(item => item.factorId === TotpMultiFactorGenerator.FACTOR_ID);
+        if (!hint) throw new Error('This account has no supported TOTP factor.');
+        const assertion = TotpMultiFactorGenerator.assertionForSignIn(hint.uid, code);
+        await mfaResolver.resolveSignIn(assertion);
+        mfaResolver = null;
+        return;
+      }
+      const user = skh.auth.currentUser;
+      if (!user || !mfaEnrollmentSecret) throw new Error('MFA enrollment is no longer available.');
+      const assertion = TotpMultiFactorGenerator.assertionForEnrollment(mfaEnrollmentSecret, code);
+      await multiFactor(user).enroll(assertion, 'SokoHai Admin Portal');
+      mfaEnrollmentSecret = null;
+      await user.getIdToken(true);
+      await onUser(user);
+    } catch (e) { error.textContent = e && e.message ? e.message : 'MFA verification failed.'; input.select(); }
+  });
+  card.querySelector('.ap-mfa-cancel').addEventListener('click', endAdminSession);
+}
+async function requireMfaEnrollment(user) {
+  if (multiFactor(user).enrolledFactors.some(factor => factor.factorId === TotpMultiFactorGenerator.FACTOR_ID)) return false;
+  const session = await multiFactor(user).getSession();
+  mfaEnrollmentSecret = await TotpMultiFactorGenerator.generateSecret(session);
+  showMfaCard('Set up administrator MFA', 'Add this key to an authenticator app and enter its current six-digit code to continue.', mfaEnrollmentSecret.secretKey);
+  return true;
+}
 function showLoginForm(msg) {
+  const card = $('apMfaCard'); if (card) card.remove();
   show($('apActivate'), false); show($('apLoginForm'), true);
   show($('apApp'), false); show($('apLogin'), true);
   $('apLoginMsg').textContent = msg || '';
 }
 async function deny(msg) {
-  try { await skh.signOut(skh.auth); } catch (e) {}
+  await endAdminSession();
   showLoginForm(msg);
 }
 /* [ADMIN 2026-12-11] No claims on the token: ask the SERVER (adminWhoAmI). If its policy (functions/.env
@@ -223,7 +341,7 @@ async function activate() {
   } finally { btn.disabled = false; btn.textContent = tr('act_btn'); }
 }
 function enterServerMode(user, who) {
-  ROLE = { admin: who.admin === true || who.superAdmin === true, superAdmin: who.superAdmin === true, support: false, email: user.email || '', serverOnly: true };
+  ROLE = { admin: who.admin === true || who.superAdmin === true, superAdmin: who.superAdmin === true, legacyAdmin: who.role === 'admin', support: who.role === 'support', role: who.role || '', permissions: who.permissions || [], email: user.email || '', serverOnly: true };
   show($('apActivate'), false); show($('apLoginForm'), true);
   $('apWho').textContent = ROLE.email; setRoleLabel();
   let note = $('apServerNote');
@@ -235,9 +353,19 @@ function enterServerMode(user, who) {
 
 async function onUser(user) {
   show($('apBoot'), false);
-  if (!user) return showLoginForm('');
-  try { ROLE = await claims(user); } catch (e) { ROLE = { admin: false, superAdmin: false, support: false }; }
-  if (!ROLE.admin && !ROLE.support) return offerActivation(user);
+  if (!user) {
+    ROLE = { admin: false, superAdmin: false, support: false, role: '', permissions: [] };
+    sessionStorage.removeItem(ADMIN_SESSION_STARTED);
+    sessionStorage.removeItem(ADMIN_SESSION_ACTIVITY);
+    showLoginForm('');
+    return;
+  }
+  if (!await startAdminSession(user)) return;
+  try { ROLE = await claims(user); } catch (e) { return deny(tr('server_down')); }
+  if (!ROLE.admin && !ROLE.support) return deny(tr('no_access'));
+  if ((ROLE.role === 'admin' || ROLE.role === 'superAdmin') && !ROLE.tokenAdmin) return offerActivation(user);
+  try { if (await requireMfaEnrollment(user)) return; }
+  catch (e) { return deny(tr('mfa_unavailable')); }
   show($('apActivate'), false); show($('apLoginForm'), true);
   $('apWho').textContent = ROLE.email; setRoleLabel();
   show($('apLogin'), false); show($('apApp'), true);

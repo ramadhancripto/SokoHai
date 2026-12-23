@@ -37,15 +37,42 @@ function verifiedEmail(req) {
 // [SRV-09] the policy lives in authz.js (same rules as before); kept as local names for this module.
 function isSuperAdmin(req) { return !!(req && req.auth) && authz.isSuperAdmin(req); }
 function isAdmin(req) { return !!(req && req.auth) && authz.isAdmin(req); }
-function requireAdmin(req) {
+async function requireAdmin(req, permission, action, target) {
     if (!req || !req.auth) throw new HttpsError('unauthenticated', 'Login inahitajika.');
-    if (!isAdmin(req)) throw new HttpsError('permission-denied', 'Admin pekee.');
+    const allowed = permission ? authz.hasPermission(req, permission) : isAdmin(req);
+    if (!allowed) {
+        await recordDenied(req, action || 'ADMIN_ACTION_DENIED', target, permission || 'admin');
+        throw new HttpsError('permission-denied', 'Admin pekee.');
+    }
     return req.auth;
 }
-function requireSuperAdmin(req) {
+async function recordDenied(req, action, target, permission) {
+    if (!req || !req.auth) return;
+    const details = { permission, reason: 'Ruhusa haitoshi.' };
+    await writeAudit(req, action, target, details, null, 'denied');
+    await securityEvent('ADMIN_PERMISSION_DENIED', { uid: req.auth.uid, action, target: target || null, permission });
+}
+async function requirePermission(req, permission, action, target) {
     if (!req || !req.auth) throw new HttpsError('unauthenticated', 'Login inahitajika.');
-    if (!isSuperAdmin(req)) throw new HttpsError('permission-denied', 'Super Admin pekee.');
+    if (!authz.hasPermission(req, permission)) {
+        await recordDenied(req, action || 'ADMIN_ACTION_DENIED', target, permission);
+        throw new HttpsError('permission-denied', 'Huna ruhusa ya kufanya hatua hii.');
+    }
     return req.auth;
+}
+async function requireSuperAdmin(req, action, target) {
+    if (!req || !req.auth) throw new HttpsError('unauthenticated', 'Login inahitajika.');
+    if (!isSuperAdmin(req)) {
+        await recordDenied(req, action || 'SUPER_ADMIN_ACTION_DENIED', target, 'superAdmin');
+        throw new HttpsError('permission-denied', 'Super Admin pekee.');
+    }
+    return req.auth;
+}
+async function requireMfa(req, action, target) {
+    const secondFactor = tokenOf(req).firebase && tokenOf(req).firebase.sign_in_second_factor;
+    if (typeof secondFactor === 'string' && secondFactor.length > 0) return req.auth;
+    await recordDenied(req, action || 'ADMIN_MFA_REQUIRED', target, 'mfa');
+    throw new HttpsError('failed-precondition', 'Thibitisha kuingia kwa MFA kabla ya hatua hii.');
 }
 function cleanId(v, name) {
     const s = String(v || '').trim();
@@ -59,21 +86,22 @@ function requireReason(v, min) {
 }
 
 /* Append-only audit record. `t` = transaction (optional). */
-function auditEntry(req, action, target, details) {
+function auditEntry(req, action, target, details, result) {
     const t = tokenOf(req);
     return {
         action: String(action),
         actorUid: (req && req.auth && req.auth.uid) || 'system',
         actorEmail: t.email || null,
-        actorRole: isSuperAdmin(req) ? 'superAdmin' : (isAdmin(req) ? 'admin' : 'user'),
+        actorRole: authz.roleOf(req) || 'user',
         target: target || null,
         details: details || {},
+        result: result || 'success',
         createdAt: new Date().toISOString()
     };
 }
-async function writeAudit(req, action, target, details, t) {
+async function writeAudit(req, action, target, details, t, result) {
     const ref = db().collection('admin_audit_log').doc();
-    const entry = auditEntry(req, action, target, details);
+    const entry = auditEntry(req, action, target, details, result);
     if (t) t.set(ref, entry); else await ref.set(entry);
     return ref.id;
 }
@@ -118,7 +146,7 @@ async function newAgentCode() {
 }
 
 const adminApproveAgent = onCall({ region: REGION }, async (req) => {
-    requireAdmin(req);
+    await requireAdmin(req, 'marketplace.manage', 'AGENT_APPROVE', req.data && req.data.agentDocId);
     const d = req.data || {};
     const agentDocId = cleanId(d.agentDocId, 'agentDocId');
     const agentRef = db().doc('agents/' + agentDocId);
@@ -163,7 +191,7 @@ const adminApproveAgent = onCall({ region: REGION }, async (req) => {
 });
 
 const adminRejectAgent = onCall({ region: REGION }, async (req) => {
-    requireAdmin(req);
+    await requireAdmin(req, 'marketplace.manage', 'AGENT_REJECT', req.data && req.data.agentDocId);
     const d = req.data || {};
     const agentDocId = cleanId(d.agentDocId, 'agentDocId');
     const reason = requireReason(d.reason, 5);
@@ -182,7 +210,7 @@ const adminRejectAgent = onCall({ region: REGION }, async (req) => {
 
 /* Suspend or reinstate an approved agent (keeps the history). */
 const adminSetAgentStatus = onCall({ region: REGION }, async (req) => {
-    requireAdmin(req);
+    await requireAdmin(req, 'marketplace.manage', 'AGENT_STATUS_CHANGE', req.data && req.data.uid);
     const d = req.data || {};
     const uid = cleanId(d.uid, 'uid');
     const status = String(d.status || '');
@@ -210,7 +238,8 @@ const adminSetAgentStatus = onCall({ region: REGION }, async (req) => {
  * ACCOUNTS AND ROLES
  * ---------------------------------------------------------------- */
 const adminSetAccountStatus = onCall({ region: REGION }, async (req) => {
-    requireAdmin(req);
+    await requireAdmin(req, 'security.manage', 'ACCOUNT_STATUS_CHANGE', req.data && req.data.uid);
+    await requireMfa(req, 'ACCOUNT_STATUS_CHANGE', req.data && req.data.uid);
     const d = req.data || {};
     const uid = cleanId(d.uid, 'uid');
     const status = String(d.status || '');
@@ -221,7 +250,7 @@ const adminSetAccountStatus = onCall({ region: REGION }, async (req) => {
     let target = null;
     try { target = await admin.auth().getUser(uid); } catch (e) { target = null; }
     const tc = (target && target.customClaims) || {};
-    if ((tc.admin || tc.superAdmin || tc.role === 'admin') && !isSuperAdmin(req)) {
+    if ((tc.admin || tc.superAdmin || authz.ADMIN_ROLE_PERMISSIONS[tc.role] || tc.role === 'admin') && !isSuperAdmin(req)) {
         throw new HttpsError('permission-denied', 'Super Admin pekee anaweza kusimamisha admin.');
     }
     if (target) {
@@ -243,11 +272,13 @@ const adminSetAccountStatus = onCall({ region: REGION }, async (req) => {
 
 /* Grant/remove admin rights. Super admin only. */
 const adminSetRole = onCall({ region: REGION }, async (req) => {
-    requireSuperAdmin(req);
+    await requireSuperAdmin(req, 'ROLE_SET', req.data && req.data.uid);
+    await requireMfa(req, 'ROLE_SET', req.data && req.data.uid);
     const d = req.data || {};
     const uid = cleanId(d.uid, 'uid');
     const role = String(d.role || '');
-    if (['admin', 'superAdmin', 'none'].indexOf(role) === -1) throw new HttpsError('invalid-argument', 'role: admin | superAdmin | none');
+    const validRoles = ['superAdmin', 'financeAdmin', 'marketplaceAdmin', 'customerSupportAdmin', 'moderationAdmin', 'securityAdmin', 'admin', 'none'];
+    if (!validRoles.includes(role)) throw new HttpsError('invalid-argument', 'role si sahihi.');
     const reason = requireReason(d.reason, 5);
     if (uid === req.auth.uid && role === 'none') throw new HttpsError('failed-precondition', 'Huwezi kujiondolea cheo mwenyewe.');
     let target;
@@ -258,7 +289,7 @@ const adminSetRole = onCall({ region: REGION }, async (req) => {
     const claims = await mergeClaims(uid, {
         admin: role === 'admin' || role === 'superAdmin' ? true : null,
         superAdmin: role === 'superAdmin' ? true : null,
-        role: role === 'none' ? null : 'admin'
+        role: role === 'none' ? null : role
     });
     await admin.auth().revokeRefreshTokens(uid); // the new role applies at next sign-in
     await writeAudit(req, 'ROLE_SET', { kind: 'user', uid, email: target.email || null }, { role, reason });
@@ -275,7 +306,7 @@ const VERIFY_TARGETS = {
     service:  { collection: 'services', field: 'providerVerified' }
 };
 const adminSetVerification = onCall({ region: REGION }, async (req) => {
-    requireAdmin(req);
+    await requireAdmin(req, 'marketplace.manage', 'SELLER_PROVIDER_VERIFICATION', req.data && req.data.id);
     const d = req.data || {};
     const kind = String(d.kind || '');
     const spec = VERIFY_TARGETS[kind];
@@ -332,7 +363,7 @@ function trustTransition(current, action) {
     return null;
 }
 const adminSetTrustBadge = onCall({ region: REGION }, async (req) => {
-    requireAdmin(req);
+    await requireAdmin(req, 'moderation.manage', 'TRUST_BADGE_CHANGE', req.data && req.data.targetId);
     const d = req.data || {};
     const badge = String(d.badge || '');
     const spec = TRUST_BADGES[badge];
@@ -388,7 +419,7 @@ const adminSetTrustBadge = onCall({ region: REGION }, async (req) => {
 
 /* Hide or restore a listing (product/service) — moderation. */
 const adminModerateListing = onCall({ region: REGION }, async (req) => {
-    requireAdmin(req);
+    await requireAdmin(req, 'moderation.manage', 'LISTING_MODERATION', req.data && req.data.id);
     const d = req.data || {};
     const col = String(d.collection || '');
     if (['products', 'services'].indexOf(col) === -1) throw new HttpsError('invalid-argument', 'collection: products | services');
@@ -416,7 +447,8 @@ const adminModerateListing = onCall({ region: REGION }, async (req) => {
 const ESCROW_KEYS = { autoReleaseAfterDeliveryHours: [1, 720], linkAutoReleaseHours: [1, 720], disputeWindowHours: [1, 720], deliveryCodeTtlHours: [1, 720] };
 const FEATURE_KEYS = ['chatGroupOrders'];
 const adminSetEscrowPolicy = onCall({ region: REGION }, async (req) => {
-    requireSuperAdmin(req);
+    await requireSuperAdmin(req, 'ESCROW_POLICY_SET', 'system/config');
+    await requireMfa(req, 'ESCROW_POLICY_SET', 'system/config');
     const d = req.data || {};
     const reason = requireReason(d.reason, 10);
     const escrowIn = d.escrow || {}, featuresIn = d.features || {};
@@ -454,7 +486,7 @@ const adminSetEscrowPolicy = onCall({ region: REGION }, async (req) => {
 
 /* Read-only audit log query for the admin dashboard. */
 const adminAuditQuery = onCall({ region: REGION }, async (req) => {
-    requireAdmin(req);
+    await requireAdmin(req, 'audit.read', 'ADMIN_AUDIT_QUERY');
     const d = req.data || {};
     const limit = Math.min(200, Math.max(1, Number(d.limit) || 50));
     let q = db().collection('admin_audit_log').orderBy('createdAt', 'desc').limit(limit);
@@ -469,8 +501,8 @@ const adminAuditQuery = onCall({ region: REGION }, async (req) => {
 /* Which admin custom claims the caller's ID token ALREADY carries (what firestore.rules sees). */
 function tokenClaims(req) {
     const t = tokenOf(req);
-    const superAdmin = t.superAdmin === true;
-    return { admin: superAdmin || t.admin === true || t.role === 'admin', superAdmin };
+    const superAdmin = t.superAdmin === true || t.role === 'superAdmin';
+    return { admin: superAdmin || t.admin === true || t.role === 'admin', superAdmin, role: authz.roleOf(req) || null };
 }
 
 /* Who am I (role as the SERVER sees it) — used by the admin UI to show/hide tools.
@@ -478,7 +510,8 @@ function tokenClaims(req) {
  * offers adminActivateMyClaims so Firestore rules (claims only) agree with the server. */
 const adminWhoAmI = onCall({ region: REGION }, async (req) => {
     if (!req || !req.auth) throw new HttpsError('unauthenticated', 'Login inahitajika.');
-    return { ok: true, uid: req.auth.uid, admin: isAdmin(req), superAdmin: isSuperAdmin(req), emailVerified: tokenOf(req).email_verified === true, claims: tokenClaims(req) };
+    const role = authz.roleOf(req) || null;
+    return { ok: true, uid: req.auth.uid, admin: !!role, superAdmin: role === 'superAdmin', role, permissions: authz.permissionsFor(req), emailVerified: tokenOf(req).email_verified === true, claims: tokenClaims(req) };
 });
 
 /* [ADMIN 2026-12-11] Self-activation of the role the SERVER POLICY already grants the caller.
@@ -496,16 +529,16 @@ const adminActivateMyClaims = onCall({ region: REGION }, async (req) => {
     if (tokenOf(req).email_verified !== true) {
         throw new HttpsError('failed-precondition', 'Thibitisha barua pepe ya akaunti hii kwanza, kisha ingia tena.');
     }
-    const superAdmin = isSuperAdmin(req);
-    const anyAdmin = superAdmin || isAdmin(req);
-    if (!anyAdmin) {
+    const role = authz.roleOf(req);
+    if (!role) {
         await securityEvent('ADMIN_SELF_ACTIVATE_DENIED', { uid });
         throw new HttpsError('permission-denied', 'Akaunti hii haina ruhusa ya utawala.');
     }
-    const role = superAdmin ? 'superAdmin' : 'admin';
+    const superAdmin = role === 'superAdmin';
     const have = tokenClaims(req);
+    if (role !== 'admin' && role !== 'superAdmin') return { ok: true, changed: false, role };
     if (have.admin && (!superAdmin || have.superAdmin)) return { ok: true, changed: false, role };
-    const claims = await mergeClaims(uid, { admin: true, role: 'admin', superAdmin: superAdmin ? true : null });
+    const claims = await mergeClaims(uid, { admin: true, role, superAdmin: superAdmin ? true : null });
     await writeAudit(req, 'ROLE_SELF_ACTIVATED', { kind: 'user', uid, email: tokenOf(req).email || null }, { role, source: 'server-config' });
     await securityEvent('ROLE_SELF_ACTIVATED', { uid, role });
     return { ok: true, changed: true, role, claims };
