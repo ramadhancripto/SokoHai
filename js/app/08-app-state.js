@@ -7,6 +7,9 @@ import { channelsFromVisibility } from '../../shared/product-listing-core.mjs';
 import '../../shared/quantity-core.js'; // [POS 2026-11-01] sets globalThis.SKHQuantityCore (kg/L/m decimals)
 import '../../shared/delivery-destination-core.js'; // [PART 5B-3] globalThis.SKHDestinationCore (anwani ya kufikishiwa)
 import { retryProfileBootstrap, clearProfileBootstrapRetryState } from '../../shared/profile-bootstrap-retry.mjs';
+import { buildFirebaseProfilePatch, canCompleteGoogleLink, canLinkPasswordToGoogle, normalizeAuthEmail } from '../../shared/auth-identity-core.mjs';
+
+let pendingGoogleLink = null;
 
 // Onyesha / ficha kitufe cha "+" (UZA) kwenye bottom nav.
 // Nav tabs hubaki — ni kitufe cha "+" tu kinachobadilika.
@@ -175,13 +178,20 @@ window.toggleAuth = function(mode) {
 
 window.doLogin = async function(event) { 
         if(event) event.preventDefault(); // Inazuia ukurasa kurefresh
-        const e = document.getElementById('loginEmail')?.value.trim();
+        const e = normalizeAuthEmail(document.getElementById('loginEmail')?.value);
     
         const p = document.getElementById('loginPass')?.value; 
         if(!e || !p) { alert(" Jaza email na password yako."); return; } 
         try { 
             const cred = await skh.signInWithEmailAndPassword(skh.auth, e, p); 
-            // [OFFLINE 2026-09] Kumbuka email — akipoteza session, isimwombe tena.
+            if (pendingGoogleLink) {
+                if (!canCompleteGoogleLink(cred.user, pendingGoogleLink.email)) {
+                    pendingGoogleLink = null;
+                    throw new Error('The signed-in account does not match the verified Google account. No providers were linked.');
+                }
+                await skh.linkWithCredential(cred.user, pendingGoogleLink.credential);
+                pendingGoogleLink = null;
+            }
             try { skh.localStorage.setItem('sokohai_last_email', e); } catch (e2) {}
             window.closeAuthModal();
             const user = cred.user;
@@ -199,7 +209,7 @@ window.doLogin = async function(event) {
 window.doSignup = async function(event) {
     if(event) event.preventDefault();
     const n = document.getElementById('signupName')?.value.trim();
-    const e = document.getElementById('signupEmail')?.value.trim();
+    const e = normalizeAuthEmail(document.getElementById('signupEmail')?.value);
     const ph = document.getElementById('signupPhone')?.value.trim();
     const p = document.getElementById('signupPass')?.value;
     const agentCode = document.getElementById('signupAgentCode')?.value.trim() || "";
@@ -207,15 +217,53 @@ window.doSignup = async function(event) {
     if(!n || !e || !ph || !p) { alert(" Jaza sehemu zote."); return; }
 
     try {
-        const cred = await skh.createUserWithEmailAndPassword(skh.auth, e, p);
-        await skh.sendEmailVerification(cred.user);
-        await skh.updateProfile(cred.user, { displayName: n });
+        const currentUser = skh.auth.currentUser;
+        const linkPassword = canLinkPasswordToGoogle(currentUser, e);
+        let user;
+        let linkedProfileSnapshot = null;
+        let linkedProfile = {};
 
-        // Profile bootstrap with bounded retry for Firestore transaction failures
-        const uid = cred.user.uid;
-        const bootstrapKey = `signup_${uid}`;
+        if (linkPassword) {
+            const profileRef = skh.doc(skh.db, 'users', currentUser.uid);
+            linkedProfileSnapshot = await skh.getDoc(profileRef);
+            linkedProfile = linkedProfileSnapshot.exists() ? linkedProfileSnapshot.data() : {};
+            buildFirebaseProfilePatch(currentUser, linkedProfile);
+            const credential = skh.EmailAuthProvider.credential(e, p);
+            const linked = await skh.linkWithCredential(currentUser, credential);
+            user = linked.user;
+            if (!(typeof user.displayName === 'string' && user.displayName.trim())) {
+                await skh.updateProfile(user, { displayName: n });
+            }
+        } else {
+            const cred = await skh.createUserWithEmailAndPassword(skh.auth, e, p);
+            user = cred.user;
+            await skh.sendEmailVerification(user);
+            await skh.updateProfile(user, { displayName: n });
+        }
+
+        const uid = user.uid;
+        const bootstrapKey = `${linkPassword ? 'link' : 'signup'}_${uid}`;
         await retryProfileBootstrap(bootstrapKey, async () => {
-          await skh.setDoc(skh.doc(skh.db, "users", uid), {
+          const profileRef = skh.doc(skh.db, 'users', uid);
+          if (linkPassword) {
+              const profilePatch = buildFirebaseProfilePatch(user, linkedProfile);
+              if (!(typeof linkedProfile.fullName === 'string' && linkedProfile.fullName.trim())) profilePatch.fullName = n;
+              if (!(typeof linkedProfile.phone === 'string' && linkedProfile.phone.trim())) profilePatch.phone = ph;
+              if (!linkedProfile.agentCode && agentCode) profilePatch.agentCode = agentCode;
+              if (linkedProfileSnapshot.exists()) {
+                  await skh.setDoc(profileRef, profilePatch, { merge: true });
+              } else {
+                  await skh.setDoc(profileRef, {
+                      ...profilePatch,
+                      createdAt: new Date().toISOString(),
+                      walletBalance: 0,
+                      followers: [],
+                      following: []
+                  });
+              }
+              return;
+          }
+          await skh.setDoc(profileRef, {
               uid: uid,
               fullName: n,
               phone: ph,
@@ -240,22 +288,19 @@ window.doSignup = async function(event) {
               err.code === 'permission-denied' ||
               err.code === 'unavailable'
             ),
-          logPrefix: '[SIGNUP-BOOTSTRAP]'
+          logPrefix: linkPassword ? '[ACCOUNT-LINK-BOOTSTRAP]' : '[SIGNUP-BOOTSTRAP]'
         });
-        // Clear retry state on success
         clearProfileBootstrapRetryState(bootstrapKey);
 
-        // [OFFLINE 2026-09] Kumbuka email ya usajili kwa kuingia baadaye.
         try { skh.localStorage.setItem('sokohai_last_email', e); } catch (e2) {}
         window.closeAuthModal();
 
-        // Onyesha Welcome Alert yenye jina lake halisi mara moja baada ya signup
         setTimeout(function () {
             try {
                 if (typeof window.skhShowWelcomeAlert === 'function') {
-                    window.skhShowWelcomeAlert(n);
+                    window.skhShowWelcomeAlert(user.displayName || n);
                 }
-            } catch (e3) { /* non-blocking */ }
+            } catch (e3) { }
         }, 300);
     } catch(err) {
         alert(" Kosa: " + err.message);
@@ -273,13 +318,8 @@ window.doGoogleLogin = async function() {
         const profileRef = skh.doc(skh.db, "users", user.uid);
         const userDoc = await skh.getDoc(profileRef);
         const currentProfile = userDoc.exists() ? userDoc.data() : {};
-        const profilePatch = {};
-        const displayName = typeof user.displayName === 'string' ? user.displayName.trim() : '';
-        const email = typeof user.email === 'string' ? user.email.trim() : '';
-        const photoURL = typeof user.photoURL === 'string' ? user.photoURL.trim() : '';
-        if (displayName && !(typeof currentProfile.fullName === 'string' && currentProfile.fullName.trim())) profilePatch.fullName = displayName;
-        if (email) profilePatch.email = email;
-        if (photoURL && !(typeof currentProfile.photoURL === 'string' && currentProfile.photoURL.trim())) profilePatch.photoURL = photoURL;
+        const profilePatch = buildFirebaseProfilePatch(user, currentProfile);
+        const shouldWriteProfilePatch = Object.entries(profilePatch).some(([key, value]) => currentProfile[key] !== value);
         const bootstrapKey = `google_${user.uid}`;
         const retryOptions = {
             maxRetries: 5,
@@ -307,7 +347,7 @@ window.doGoogleLogin = async function() {
                 });
             }, retryOptions);
             clearProfileBootstrapRetryState(bootstrapKey);
-        } else if (Object.keys(profilePatch).length) {
+        } else if (shouldWriteProfilePatch) {
             await retryProfileBootstrap(bootstrapKey, async () => {
                 await skh.setDoc(profileRef, profilePatch, { merge: true });
             }, retryOptions);
@@ -316,15 +356,27 @@ window.doGoogleLogin = async function() {
         window.closeAuthModal();
         setTimeout(function() {
             if (typeof window.skhShowWelcomeAlert === 'function') {
-                window.skhShowWelcomeAlert(user.displayName);
+                window.skhShowWelcomeAlert(profilePatch.fullName || currentProfile.fullName || user.displayName);
             }
         }, 300);
-        console.log("Karibu " + user.displayName);
+        console.log("Karibu " + (profilePatch.fullName || currentProfile.fullName || user.displayName));
     } catch (error) {
         // [AUTH 2026-11-24] bilingual, friendly messages instead of the raw Firebase text. A popup the user closed is a
         // choice, not an error: no alert. Anything unknown gets a generic message; the detail goes to the console.
         const c = String((error && error.code) || '');
         const en = !!(window.SokoHaiLMS && window.SokoHaiLMS.lang === 'en');
+        if (c === 'auth/account-exists-with-different-credential') {
+            const credential = skh.GoogleAuthProvider.credentialFromError(error);
+            const email = normalizeAuthEmail(error?.customData?.email || error?.email);
+            pendingGoogleLink = credential && email ? { credential, email } : null;
+            if (typeof window.openAuthModal === 'function') window.openAuthModal();
+            const emailInput = document.getElementById('loginEmail');
+            if (emailInput && email) emailInput.value = email;
+            alert(en
+                ? (pendingGoogleLink ? 'This verified Google email already has an account. Sign in to that account with its password to securely link Google without changing its UID.' : 'This email already has an account. Sign in with its existing method; no account was merged or changed.')
+                : (pendingGoogleLink ? 'Barua pepe hii ya Google iliyothibitishwa tayari ina akaunti. Ingia kwenye akaunti hiyo kwa nenosiri lake ili kuunganisha Google kwa usalama bila kubadilisha UID.' : 'Barua pepe hii tayari ina akaunti. Ingia kwa njia yake ya awali; hakuna akaunti iliyounganishwa au kubadilishwa.'));
+            return;
+        }
         const M = {
             'auth/popup-closed-by-user': null, 'auth/cancelled-popup-request': null, 'auth/user-cancelled': null,
             'auth/popup-blocked': en ? 'Your browser blocked the Google sign-in window. Allow pop-ups for this site, then try again.' : 'Browser imezuia dirisha la kuingia kwa Google. Ruhusu pop-ups kwa tovuti hii, kisha ujaribu tena.',

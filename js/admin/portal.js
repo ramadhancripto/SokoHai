@@ -36,8 +36,10 @@ const TX = {
   lang_other: ['Kiswahili', 'English'],
   role_super: ['Super Admin', 'Super Admin'], role_admin: ['Admin', 'Admin'], role_support: ['Support', 'Msaada'],
   role_finance: ['Finance Admin', 'Msimamizi wa Fedha'], role_marketplace: ['Marketplace Admin', 'Msimamizi wa Soko'],
+  role_customer_support: ['Customer Support Admin', 'Msimamizi wa Huduma kwa Wateja'],
   role_moderation: ['Moderation Admin', 'Msimamizi wa Udhibiti'], role_security: ['Security Admin', 'Msimamizi wa Usalama'],
   mfa_unavailable: ['Secure authenticator setup is unavailable. Contact a Super Admin.', 'Usanidi salama wa uthibitishaji haupatikani. Wasiliana na Super Admin.'],
+  mfa_enrolled: ['MFA configured. Sign in again to complete MFA verification.', 'MFA imesanidiwa. Ingia tena ili kukamilisha uthibitishaji.'],
   no_access: ['This account has no administration access. Contact a Super Admin.', 'Akaunti hii haina ruhusa ya utawala. Wasiliana na Super Admin.'],
   bad_login: ['Wrong email or password.', 'Barua pepe au nenosiri si sahihi.'], too_many: ['Too many attempts. Wait a little and try again.', 'Majaribio mengi. Subiri kidogo kisha ujaribu tena.'],
   login_fail: ['Sign-in failed. Try again.', 'Imeshindikana kuingia. Jaribu tena.'], google_fail: ['Google sign-in did not complete.', 'Kuingia kwa Google hakukukamilika.'],
@@ -72,7 +74,7 @@ function setLang(l) {
   const it = CURRENT && find(CURRENT); if (it && it[2].records) records(it[2].records, L2(it[1]));
 }
 function setRoleLabel() {
-  const labels = { superAdmin: 'role_super', admin: 'role_admin', support: 'role_support', financeAdmin: 'role_finance', marketplaceAdmin: 'role_marketplace', moderationAdmin: 'role_moderation', securityAdmin: 'role_security' };
+  const labels = { superAdmin: 'role_super', admin: 'role_admin', support: 'role_support', financeAdmin: 'role_finance', marketplaceAdmin: 'role_marketplace', customerSupportAdmin: 'role_customer_support', moderationAdmin: 'role_moderation', securityAdmin: 'role_security' };
   const el = $('apRole');
   if (el) el.textContent = labels[ROLE.role] ? tr(labels[ROLE.role]) : '';
 }
@@ -211,7 +213,7 @@ async function claims(user) {
   return {
     admin: who.admin === true,
     superAdmin: who.superAdmin === true,
-    support: role === 'support',
+    support: role === 'support' || role === 'customerSupportAdmin',
     legacyAdmin: role === 'admin',
     role,
     permissions: Array.isArray(who.permissions) ? who.permissions : [],
@@ -228,6 +230,7 @@ let adminSessionTimer = null;
 let sessionListenersInstalled = false;
 let mfaResolver = null;
 let mfaEnrollmentSecret = null;
+let mfaEnrolledNotice = false;
 async function startAdminSession(user) {
   const now = Date.now();
   const started = Number(sessionStorage.getItem(ADMIN_SESSION_STARTED)) || now;
@@ -284,8 +287,8 @@ function showMfaCard(title, message, secret) {
       const assertion = TotpMultiFactorGenerator.assertionForEnrollment(mfaEnrollmentSecret, code);
       await multiFactor(user).enroll(assertion, 'SokoHai Admin Portal');
       mfaEnrollmentSecret = null;
-      await user.getIdToken(true);
-      await onUser(user);
+      mfaEnrolledNotice = true;
+      await endAdminSession();
     } catch (e) { error.textContent = e && e.message ? e.message : 'MFA verification failed.'; input.select(); }
   });
   card.querySelector('.ap-mfa-cancel').addEventListener('click', endAdminSession);
@@ -357,12 +360,15 @@ async function onUser(user) {
     ROLE = { admin: false, superAdmin: false, support: false, role: '', permissions: [] };
     sessionStorage.removeItem(ADMIN_SESSION_STARTED);
     sessionStorage.removeItem(ADMIN_SESSION_ACTIVITY);
-    showLoginForm('');
+    const message = mfaEnrolledNotice ? tr('mfa_enrolled') : '';
+    mfaEnrolledNotice = false;
+    showLoginForm(message);
     return;
   }
   if (!await startAdminSession(user)) return;
   try { ROLE = await claims(user); } catch (e) { return deny(tr('server_down')); }
   if (!ROLE.admin && !ROLE.support) return deny(tr('no_access'));
+  if (user.emailVerified !== true) return deny(tr('act_unverified'));
   if ((ROLE.role === 'admin' || ROLE.role === 'superAdmin') && !ROLE.tokenAdmin) return offerActivation(user);
   try { if (await requireMfaEnrollment(user)) return; }
   catch (e) { return deny(tr('mfa_unavailable')); }
@@ -372,26 +378,50 @@ async function onUser(user) {
   open(initialSection());
 }
 
+function showMfaSignIn(error) {
+  try {
+    mfaResolver = getMultiFactorResolver(skh.auth, error);
+    const hasTotp = mfaResolver.hints.some(hint => hint.factorId === TotpMultiFactorGenerator.FACTOR_ID);
+    if (!hasTotp) throw new Error('This account does not have a supported TOTP factor enrolled.');
+    showMfaCard('Verify administrator sign-in', 'Enter the current six-digit code from your authenticator app.', null);
+  } catch (e) {
+    mfaResolver = null;
+    showLoginForm(e.message || tr('login_fail'));
+  }
+}
 function wire() {
   $('apLoginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const msg = $('apLoginMsg'); msg.textContent = '';
     const btn = $('apSignIn'); btn.disabled = true;
-    try { await skh.signInWithEmailAndPassword(skh.auth, $('apEmail').value.trim(), $('apPass').value); }
-    catch (err) { msg.textContent = /wrong-password|invalid-credential|user-not-found|invalid-email/.test(String(err && err.code)) ? tr('bad_login') : /too-many/.test(String(err && err.code)) ? tr('too_many') : tr('login_fail'); }
-    finally { btn.disabled = false; }
+    try {
+      await setPersistence(skh.auth, browserSessionPersistence);
+      await skh.signInWithEmailAndPassword(skh.auth, $('apEmail').value.trim(), $('apPass').value);
+    } catch (err) {
+      if (err && err.code === 'auth/multi-factor-auth-required') showMfaSignIn(err);
+      else msg.textContent = /wrong-password|invalid-credential|user-not-found|invalid-email/.test(String(err && err.code)) ? tr('bad_login') : /too-many/.test(String(err && err.code)) ? tr('too_many') : tr('login_fail');
+    } finally { btn.disabled = false; }
   });
   $('apGoogle').addEventListener('click', async () => {
-    try { const p = new skh.GoogleAuthProvider(); await skh.signInWithPopup(skh.auth, p); } catch (e) { $('apLoginMsg').textContent = tr('google_fail'); }
+    try {
+      await setPersistence(skh.auth, browserSessionPersistence);
+      const provider = new skh.GoogleAuthProvider();
+      await skh.signInWithPopup(skh.auth, provider);
+    } catch (error) {
+      if (error && error.code === 'auth/multi-factor-auth-required') showMfaSignIn(error);
+      else $('apLoginMsg').textContent = tr('google_fail');
+    }
   });
-  $('apSignOut').addEventListener('click', () => skh.signOut(skh.auth));
+  $('apSignOut').addEventListener('click', endAdminSession);
   $('apActivateBtn').addEventListener('click', activate);
-  $('apActivateCancel').addEventListener('click', () => skh.signOut(skh.auth));
+  $('apActivateCancel').addEventListener('click', endAdminSession);
   $('apNav').addEventListener('click', (e) => { const b = e.target.closest('[data-ap]'); if (b) open(b.getAttribute('data-ap')); });
   $('apMenuBtn').addEventListener('click', () => { const on = document.body.classList.toggle('ap-nav-open'); $('apMenuBtn').setAttribute('aria-expanded', String(on)); });
   document.querySelectorAll('[data-ap-lang]').forEach(b => b.addEventListener('click', () => setLang(LANG === 'en' ? 'sw' : 'en')));
   applyStatic();
-  skh.onAuthStateChanged(skh.auth, onUser);
+  setPersistence(skh.auth, browserSessionPersistence)
+    .then(() => skh.onAuthStateChanged(skh.auth, onUser))
+    .catch(() => showLoginForm(tr('login_fail')));
 }
 window.skhAdminPortal = { open, role: () => Object.assign({}, ROLE), setLang, lang: () => LANG };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();

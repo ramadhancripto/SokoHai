@@ -147,6 +147,7 @@ async function newAgentCode() {
 
 const adminApproveAgent = onCall({ region: REGION }, async (req) => {
     await requireAdmin(req, 'marketplace.manage', 'AGENT_APPROVE', req.data && req.data.agentDocId);
+    await requireMfa(req, 'AGENT_APPROVE', req.data && req.data.agentDocId);
     const d = req.data || {};
     const agentDocId = cleanId(d.agentDocId, 'agentDocId');
     const agentRef = db().doc('agents/' + agentDocId);
@@ -156,6 +157,7 @@ const adminApproveAgent = onCall({ region: REGION }, async (req) => {
     const applicantUid = String(ag.userId || '');
     if (!applicantUid) throw new HttpsError('failed-precondition', 'Ombi halina mwombaji (userId).');
     if (applicantUid === req.auth.uid && !isSuperAdmin(req)) {
+        await recordDenied(req, 'AGENT_SELF_APPROVAL_DENIED', { kind: 'agent', agentDocId, uid: applicantUid }, 'marketplace.manage');
         throw new HttpsError('permission-denied', 'Admin hawezi kujiidhinisha mwenyewe kuwa wakala.');
     }
     const feeRequired = d.feeWaived === true ? false : (await feeRequiredFor('agent_registration'));
@@ -192,6 +194,7 @@ const adminApproveAgent = onCall({ region: REGION }, async (req) => {
 
 const adminRejectAgent = onCall({ region: REGION }, async (req) => {
     await requireAdmin(req, 'marketplace.manage', 'AGENT_REJECT', req.data && req.data.agentDocId);
+    await requireMfa(req, 'AGENT_REJECT', req.data && req.data.agentDocId);
     const d = req.data || {};
     const agentDocId = cleanId(d.agentDocId, 'agentDocId');
     const reason = requireReason(d.reason, 5);
@@ -211,6 +214,7 @@ const adminRejectAgent = onCall({ region: REGION }, async (req) => {
 /* Suspend or reinstate an approved agent (keeps the history). */
 const adminSetAgentStatus = onCall({ region: REGION }, async (req) => {
     await requireAdmin(req, 'marketplace.manage', 'AGENT_STATUS_CHANGE', req.data && req.data.uid);
+    await requireMfa(req, 'AGENT_STATUS_CHANGE', req.data && req.data.uid);
     const d = req.data || {};
     const uid = cleanId(d.uid, 'uid');
     const status = String(d.status || '');
@@ -245,12 +249,16 @@ const adminSetAccountStatus = onCall({ region: REGION }, async (req) => {
     const status = String(d.status || '');
     if (['active', 'suspended'].indexOf(status) === -1) throw new HttpsError('invalid-argument', 'Hali si sahihi (active/suspended).');
     const reason = requireReason(d.reason, 5);
-    if (uid === req.auth.uid) throw new HttpsError('failed-precondition', 'Huwezi kusimamisha akaunti yako mwenyewe.');
+    if (uid === req.auth.uid) {
+        await recordDenied(req, 'ACCOUNT_SELF_STATUS_CHANGE_DENIED', { kind: 'user', uid }, 'security.manage');
+        throw new HttpsError('failed-precondition', 'Huwezi kusimamisha akaunti yako mwenyewe.');
+    }
     // Only a super admin may suspend another admin.
     let target = null;
     try { target = await admin.auth().getUser(uid); } catch (e) { target = null; }
     const tc = (target && target.customClaims) || {};
     if ((tc.admin || tc.superAdmin || authz.ADMIN_ROLE_PERMISSIONS[tc.role] || tc.role === 'admin') && !isSuperAdmin(req)) {
+        await recordDenied(req, 'ADMIN_ACCOUNT_STATUS_CHANGE_DENIED', { kind: 'user', uid }, 'superAdmin');
         throw new HttpsError('permission-denied', 'Super Admin pekee anaweza kusimamisha admin.');
     }
     if (target) {
@@ -280,10 +288,14 @@ const adminSetRole = onCall({ region: REGION }, async (req) => {
     const validRoles = ['superAdmin', 'financeAdmin', 'marketplaceAdmin', 'customerSupportAdmin', 'moderationAdmin', 'securityAdmin', 'admin', 'none'];
     if (!validRoles.includes(role)) throw new HttpsError('invalid-argument', 'role si sahihi.');
     const reason = requireReason(d.reason, 5);
-    if (uid === req.auth.uid && role === 'none') throw new HttpsError('failed-precondition', 'Huwezi kujiondolea cheo mwenyewe.');
+    if (uid === req.auth.uid && role === 'none') {
+        await recordDenied(req, 'ROLE_SELF_REMOVAL_DENIED', { kind: 'user', uid }, 'roles.manage');
+        throw new HttpsError('failed-precondition', 'Huwezi kujiondolea cheo mwenyewe.');
+    }
     let target;
     try { target = await admin.auth().getUser(uid); } catch (e) { throw new HttpsError('not-found', 'Akaunti ya Auth haipatikani.'); }
     if (role !== 'none' && target.emailVerified !== true) {
+        await recordDenied(req, 'ROLE_UNVERIFIED_ACCOUNT_DENIED', { kind: 'user', uid }, 'verified-email');
         throw new HttpsError('failed-precondition', 'Email ya akaunti hii haijathibitishwa. Admin lazima awe na email iliyothibitishwa.');
     }
     const claims = await mergeClaims(uid, {
@@ -307,6 +319,7 @@ const VERIFY_TARGETS = {
 };
 const adminSetVerification = onCall({ region: REGION }, async (req) => {
     await requireAdmin(req, 'marketplace.manage', 'SELLER_PROVIDER_VERIFICATION', req.data && req.data.id);
+    await requireMfa(req, 'SELLER_PROVIDER_VERIFICATION', req.data && req.data.id);
     const d = req.data || {};
     const kind = String(d.kind || '');
     const spec = VERIFY_TARGETS[kind];
@@ -364,6 +377,7 @@ function trustTransition(current, action) {
 }
 const adminSetTrustBadge = onCall({ region: REGION }, async (req) => {
     await requireAdmin(req, 'moderation.manage', 'TRUST_BADGE_CHANGE', req.data && req.data.targetId);
+    await requireMfa(req, 'TRUST_BADGE_CHANGE', req.data && req.data.targetId);
     const d = req.data || {};
     const badge = String(d.badge || '');
     const spec = TRUST_BADGES[badge];
@@ -420,6 +434,7 @@ const adminSetTrustBadge = onCall({ region: REGION }, async (req) => {
 /* Hide or restore a listing (product/service) — moderation. */
 const adminModerateListing = onCall({ region: REGION }, async (req) => {
     await requireAdmin(req, 'moderation.manage', 'LISTING_MODERATION', req.data && req.data.id);
+    await requireMfa(req, 'LISTING_MODERATION', req.data && req.data.id);
     const d = req.data || {};
     const col = String(d.collection || '');
     if (['products', 'services'].indexOf(col) === -1) throw new HttpsError('invalid-argument', 'collection: products | services');

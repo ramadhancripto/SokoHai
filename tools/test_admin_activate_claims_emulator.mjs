@@ -56,7 +56,7 @@ await test('verified e-mail NOT in server config is refused, recorded as a secur
 await test('owner in SUPER_ADMIN_EMAILS -> superAdmin claims; unrelated claims preserved; audited', async () => {
   const r = await call('adminActivateMyClaims', uOwner, OWNER, true);
   ok(r.ok, 'call ok ' + r.code); eq([r.data.role, r.data.changed], ['superAdmin', true], 'result');
-  eq(await claimsOf(uOwner), { tier: 'gold', admin: true, role: 'admin', superAdmin: true }, 'claims');
+  eq(await claimsOf(uOwner), { tier: 'gold', admin: true, role: 'superAdmin', superAdmin: true }, 'claims');
   eq(await auditCount(uOwner), 1, 'one audit entry');
 });
 await test('idempotent: a token that already carries the claims changes nothing and writes no new audit entry', async () => {
