@@ -93,13 +93,41 @@
 
 # The repository previously contained a second stale application under /fonts/.
 # Old bookmarks and service-worker-controlled requests must return to one root app.
-# [ADMIN PORTAL 2026-11-21] admin.sokohai.com opens the separate admin application. Only the root is rewritten:
-# its scripts and styles (/js, /css, /shared, /fonts) are the same files as the marketplace. Owner action: add
-# admin.sokohai.com as a Netlify domain alias and to Firebase Auth "Authorized domains".
+# [ADMIN PORTAL 2026-11-21] admin.sokohai.com opens the separate admin application; its scripts and styles are shared.
+# Owner action: add admin.sokohai.com as a Netlify domain alias and to Firebase Auth "Authorized domains".
 [[redirects]]
   from = "https://admin.sokohai.com/"
   to = "/admin/"
   status = 200
+  force = true
+
+[[redirects]]
+  from = "https://admin.sokohai.com/*"
+  to = "/admin/index.html"
+  status = 200
+
+[[redirects]]
+  from = "https://sokohai.com/admin"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "https://sokohai.com/admin/*"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "https://www.sokohai.com/admin"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "https://www.sokohai.com/admin/*"
+  to = "/404.html"
+  status = 404
   force = true
 
 [[headers]]

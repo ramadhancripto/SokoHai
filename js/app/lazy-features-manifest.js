@@ -114,34 +114,6 @@
         fallback: () => { const m = document.getElementById('skhSupportModal'); if (m) m.style.display = 'none'; }
     });
 
-    // Expose tiny admin dashboard entry button hook without eager-loading 98-admin-control-center.js (~61 KB)
-    const _prevLoadAdmin = window.loadAdminDashboard;
-    if (typeof _prevLoadAdmin === 'function' && !_prevLoadAdmin.__skhLazyAdminBtn) {
-        const wrappedAdmin = async function () {
-            const p = _prevLoadAdmin.apply(this, arguments);
-            const skh = window.skh || {};
-            const seq = skh._dashboardRenderSeq;
-            if (p && typeof p.then === 'function') await p;
-            setTimeout(() => {
-                if ((window.skh && window.skh.currentMode !== 'admin') || (window.skh && window.skh._dashboardRenderSeq !== seq)) return;
-                const ws = document.getElementById('richDashboardContainer');
-                if (!ws || document.getElementById('skhAdminCCBtn')) return;
-                const host = document.createElement('div');
-                host.style.cssText = 'margin:0 0 16px;';
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.id = 'skhAdminCCBtn';
-                btn.style.cssText = 'width:100%;padding:14px 16px;background:#17604E;color:#fff;border:none;border-radius:14px;font-weight:900;font-size:14px;cursor:pointer;text-align:left;';
-                btn.innerHTML = 'Kituo cha Udhibiti wa Admin<br><small style="font-weight:600;opacity:.85;">Akaunti · Mawakala · Ukaguzi wa bei · Migogoro · Sera ya escrow · Kumbukumbu</small>';
-                btn.addEventListener('click', () => window.skhOpenAdminControlCenter && window.skhOpenAdminControlCenter());
-                host.appendChild(btn);
-                ws.insertBefore(host, ws.firstChild);
-            }, 250);
-        };
-        wrappedAdmin.__skhLazyAdminBtn = true;
-        window.loadAdminDashboard = wrappedAdmin;
-    }
-
     // Expose manifest metadata for diagnostics & performance measurement
     window.skhLazyManifest = {
         creative_studio: 'js/app/95-creative-studio.js',

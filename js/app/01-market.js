@@ -668,6 +668,10 @@ window.openModeMenu = function() {
 };
 
 window.switchMode = async function(mode) {
+    if (mode === 'admin') {
+        window.location.assign('https://admin.sokohai.com/login');
+        return;
+    }
     if(mode !== 'buyer' && !skh.requireAuth()) return; 
 
     if(mode === 'seller' || mode === 'business_os') {
@@ -679,26 +683,9 @@ window.switchMode = async function(mode) {
     }
 }
 
-    // Ulinzi wa Admin
-    // [ADMIN 2026-12-11] Custom claims PEKEE (kama firestore.rules); hakuna barua-pepe ya admin kwenye browser.
-    // [REPAIR 2026-11-04] Ulinzi wa null: awali `skh.currentUser.email` ilisomwa
-    // moja kwa moja — mtumiaji asiye na kikao (au wakati wa kuhidrati) alisababisha
-    // TypeError KABLA ya `skh.currentMode = mode`, hivyo kubadili mode kushindikana
-    // kimya (mf. "Rudi Soko Kuu" kwenye Business OS haikufanya kitu).
-    let sokohaiIsAdmin = (typeof skh.isAdminUser === 'function')
-        ? skh.isAdminUser()
-        : !!(window.SOKOHAI_CLAIMS && window.SOKOHAI_CLAIMS.isAdmin === true);
-    // [ADMIN 2026-12-11] no claims on the token yet: ask the server (adminWhoAmI) before refusing.
-    if (mode === 'admin' && !sokohaiIsAdmin && typeof skh.ensureServerAdmin === 'function') {
-        sokohaiIsAdmin = await skh.ensureServerAdmin();
-    }
-    if(mode === 'admin' && !sokohaiIsAdmin) {
-        alert(" Hauna ruhusa ya Admin."); return;
-    }
-
     skh.currentMode = mode; 
     skh.localStorage.setItem('sokohai_mode', mode); 
-    /* [NAV 2026-11-13] Kubadili mode (Soko <-> Duka/Huduma Hub/Admin) ni ukurasa mpya:
+    /* [NAV 2026-11-13] Kubadili mode (Soko <-> Duka/Huduma Hub) ni ukurasa mpya:
        funga KILA overlay (si hatua moja tu ya rundo) na weka hatua kwenye historia ili
        Back irudishe ulipotoka. */
     if (window.skhNavClosing) window.skhNavClosing(true);

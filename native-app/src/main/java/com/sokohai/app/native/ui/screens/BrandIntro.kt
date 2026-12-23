@@ -132,7 +132,7 @@ fun BrandIntro(
 
     LaunchedEffect(introSequenceComplete, appReady) {
         if (introSequenceComplete && appReady) {
-            delay(160)
+            delay(420)
             onFinished()
         }
     }

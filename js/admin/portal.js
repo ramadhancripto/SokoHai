@@ -41,6 +41,7 @@ const TX = {
   rec_denied: ['The security rules do not allow this account to read this section.', 'Sheria za usalama haziruhusu akaunti hii kusoma sehemu hii.'],
   rec_failed: ['Could not load the records. Try again.', 'Imeshindikana kupakia rekodi. Jaribu tena.'], rec_none: ['No records yet.', 'Hakuna rekodi bado.'],
   tools_missing: ['The administration tools did not load.', 'Zana za utawala hazijapakia.'],
+  module_unavailable: ['This section is not available yet. No live data or actions are shown here.', 'Sehemu hii bado haipatikani. Hakuna data au vitendo vya moja kwa moja vinavyoonyeshwa hapa.'],
   act_h: ['Activate administration access', 'Washa ruhusa za utawala'],
   act_note: ['The server has confirmed this account as an administrator. Activate the access on this account to continue. This step is recorded in the audit log.',
     'Server imeithibitisha akaunti hii kuwa msimamizi. Washa ruhusa kwenye akaunti hii ili uingie. Hatua hii inarekodiwa kwenye kumbukumbu za ukaguzi.'],
@@ -63,6 +64,7 @@ function applyStatic() {
 function setLang(l) {
   LANG = l === 'en' ? 'en' : 'sw'; try { localStorage.setItem(LS_LANG, LANG); } catch (e) {}
   applyStatic(); setRoleLabel(); nav();
+  if (CURRENT.startsWith('unavailable:')) return open(CURRENT);
   const it = CURRENT && find(CURRENT); if (it && it[2].records) records(it[2].records, L2(it[1]));
 }
 function setRoleLabel() { const el = $('apRole'); if (el && (ROLE.admin || ROLE.support)) el.textContent = tr(ROLE.superAdmin ? 'role_super' : ROLE.admin ? 'role_admin' : 'role_support'); }
@@ -89,6 +91,29 @@ const SECTIONS = [
     ['audit', ['Audit log', 'Kumbukumbu za ukaguzi'], { cc: 'audit' }], ['errors', ['Application errors', 'Hitilafu za programu'], { records: { col: 'client_errors', fields: ['message', 'page', 'at', 'createdAt'] } }]] }
 ];
 const allowed = (o) => ROLE.superAdmin || (ROLE.admin && !o.superOnly) || (ROLE.support && o.support === true);
+const ROUTE_SECTIONS = Object.freeze({
+  login: 'overview', dashboard: 'overview', users: 'users', sellers: 'accounts', products: 'products',
+  orders: 'orders', payments: 'sokopay', finance: null, escrow: null, services: 'services', transport: 'drivers',
+  live: 'live', auctions: 'auctions', notifications: null, reports: 'reports', security: 'security',
+  roles: null, 'audit-logs': 'audit', settings: null
+});
+const ROUTE_LABELS = {
+  finance: ['Finance', 'Fedha'], escrow: ['Escrow', 'Escrow'], notifications: ['Notifications', 'Arifa'],
+  roles: ['Roles', 'Majukumu'], settings: ['Settings', 'Mipangilio']
+};
+function requestedSection() {
+  const slug = location.pathname.split('/').filter(Boolean).pop() || '';
+  if (Object.prototype.hasOwnProperty.call(ROUTE_SECTIONS, slug)) {
+    return ROUTE_SECTIONS[slug] || 'unavailable:' + slug;
+  }
+  return (location.hash || '').slice(1);
+}
+function initialSection() {
+  const key = requestedSection();
+  if (key.startsWith('unavailable:')) return ROLE.admin || ROLE.superAdmin ? key : 'support';
+  const item = find(key);
+  return item && allowed(item[2]) ? key : (ROLE.admin || ROLE.superAdmin ? 'overview' : 'support');
+}
 
 function show(el, on) { if (el) el.hidden = !on; }
 function nav() {
@@ -122,6 +147,15 @@ async function records(spec, title) {
 }
 
 async function open(key) {
+  if (typeof key === 'string' && key.startsWith('unavailable:')) {
+    if (!ROLE.admin && !ROLE.superAdmin) return;
+    const slug = key.slice(12), label = L2(ROUTE_LABELS[slug] || slug), main = $('apMain');
+    CURRENT = key; nav();
+    try { history.replaceState(null, '', '/' + slug); } catch (e) {}
+    main.innerHTML = '<h1 class="ap-h1">' + esc(label) + '</h1><div class="ap-empty">' + esc(tr('module_unavailable')) + '</div>';
+    main.focus({ preventScroll: true });
+    return;
+  }
   const it = find(key); if (!it || !allowed(it[2])) return;
   CURRENT = key; nav();
   const o = it[2], main = $('apMain');
@@ -196,8 +230,7 @@ function enterServerMode(user, who) {
   if (!note) { note = document.createElement('p'); note.id = 'apServerNote'; note.className = 'ap-msg'; note.setAttribute('role', 'status'); $('apApp').insertBefore(note, $('apApp').children[1] || null); }
   note.textContent = tr('server_mode');
   show($('apLogin'), false); show($('apApp'), true);
-  const want = (location.hash || '').slice(1);
-  open(find(want) && allowed(find(want)[2]) ? want : 'overview');
+  open(initialSection());
 }
 
 async function onUser(user) {
@@ -208,9 +241,7 @@ async function onUser(user) {
   show($('apActivate'), false); show($('apLoginForm'), true);
   $('apWho').textContent = ROLE.email; setRoleLabel();
   show($('apLogin'), false); show($('apApp'), true);
-  const want = (location.hash || '').slice(1);
-  const first = find(want) && allowed(find(want)[2]) ? want : (ROLE.admin ? 'overview' : 'support');
-  open(first);
+  open(initialSection());
 }
 
 function wire() {
