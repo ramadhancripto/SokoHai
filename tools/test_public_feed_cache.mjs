@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createPublicFeedCache, installMarketplaceNetworkRecovery } from '../shared/public-feed-cache.mjs';
+import { createPublicFeedCache, installMarketplaceNetworkRecovery, readFeedRowsForRefresh } from '../shared/public-feed-cache.mjs';
 
 class MemoryStorage {
     constructor() { this.values = new Map(); }
@@ -25,6 +25,26 @@ const restarted = createPublicFeedCache(storage, options);
 const cached = restarted.get('products|all_modes||all|lim40', { now: 101, isEligible: publicRow });
 assert.deepEqual(cached.map(row => row.id), ['p1', 'p2']);
 assert.equal(cached[0].title, 'Phone updated');
+const persistentRestore = readFeedRowsForRefresh(
+    () => null,
+    key => restarted.get(key, { now: 101, isEligible: publicRow }),
+    'products|all_modes||all|lim20'
+);
+assert.deepEqual(persistentRestore.rows.map(row => row.id), ['p1', 'p2']);
+assert.equal(persistentRestore.isFresh, false);
+const memoryRestore = readFeedRowsForRefresh(
+    () => onlineRows.slice(0, 2),
+    () => { throw new Error('persistent cache should not replace fresh memory'); },
+    'products'
+);
+assert.equal(memoryRestore.rows[0].id, 'p1');
+assert.equal(memoryRestore.isFresh, true);
+const failedMemoryRestore = readFeedRowsForRefresh(
+    () => { throw new Error('memory cache unavailable'); },
+    () => restarted.get('products|all_modes||all|lim20', { now: 101, isEligible: publicRow }),
+    'products|all_modes||all|lim20'
+);
+assert.deepEqual(failedMemoryRestore.rows.map(row => row.id), ['p1', 'p2']);
 
 assert.equal(restarted.set('products|all_modes||all|lim20', [], { now: 200, isEligible: publicRow }), false);
 assert.deepEqual(restarted.get('products|all_modes||all|lim20', { now: 201, isEligible: publicRow }).map(row => row.id), ['p1', 'p2']);

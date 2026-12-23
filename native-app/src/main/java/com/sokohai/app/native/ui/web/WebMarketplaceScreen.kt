@@ -33,13 +33,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -71,6 +75,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sokohai.app.BuildConfig
 import java.net.URI
+
+internal fun marketplaceWebCacheMode(isOnline: Boolean): Int =
+    if (isOnline) WebSettings.LOAD_DEFAULT else WebSettings.LOAD_CACHE_ELSE_NETWORK
+
+internal fun marketplaceShouldReserveNoticeSpace(hasSuccessfulPage: Boolean, hasLoadError: Boolean): Boolean =
+    hasSuccessfulPage && hasLoadError
 
 private val DEFAULT_MARKETPLACE_URL = BuildConfig.MARKETPLACE_URL
 
@@ -336,6 +346,7 @@ fun WebMarketplaceScreen(
     }
 
     LaunchedEffect(isOnline, webView, pageLoaded) {
+        webView?.settings?.cacheMode = marketplaceWebCacheMode(isOnline)
         if (isOnline && loadError == "Hakuna muunganisho wa intaneti. Angalia mtandao kisha ujaribu tena.") {
             loadError = null
             pageLoaded = false
@@ -380,6 +391,7 @@ fun WebMarketplaceScreen(
         canGoBack = webView?.canGoBack() == true
     }
 
+    val showCompactNetworkNotice = marketplaceShouldReserveNoticeSpace(hasSuccessfulPage, loadError != null)
     Box(Modifier.fillMaxSize()) {
         if (permissionExplanation != null) {
             AlertDialog(
@@ -430,7 +442,7 @@ fun WebMarketplaceScreen(
             )
         }
         if (!rendererLost) AndroidView(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().padding(top = if (showCompactNetworkNotice) 56.dp else 0.dp),
             factory = { viewContext ->
                 val browser = WebView(viewContext)
                 browser.apply {
@@ -441,7 +453,7 @@ fun WebMarketplaceScreen(
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
                     settings.databaseEnabled = true
-                    settings.cacheMode = WebSettings.LOAD_DEFAULT
+                    settings.cacheMode = marketplaceWebCacheMode(isOnline)
                     settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                     settings.allowFileAccess = false
                     settings.allowContentAccess = true
@@ -729,28 +741,33 @@ fun WebMarketplaceScreen(
         )
 
         if (loadError != null) {
-            if (hasSuccessfulPage) {
-                Column(
-                    modifier = Modifier.align(Alignment.TopCenter).padding(12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+            if (showCompactNetworkNotice) {
+                Surface(
+                    modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.errorContainer
                 ) {
-                    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.errorContainer) {
+                    Row(
+                        modifier = Modifier.heightIn(min = 44.dp).padding(start = 12.dp, end = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            loadError.orEmpty(),
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            if (!isOnline) "Nje ya mtandao · maudhui yaliyohifadhiwa bado yanaonekana."
+                            else "Ukurasa haupatikani. Jaribu tena.",
+                            modifier = Modifier.weight(1f),
                             color = MaterialTheme.colorScheme.onErrorContainer,
-                            style = MaterialTheme.typography.bodySmall
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1
                         )
+                        if (isOnline) TextButton(onClick = {
+                            loadError = null
+                            isLoading = true
+                            progress = 0
+                            pageLoaded = false
+                            if (rendererLost) rendererLost = false else webView?.reload()
+                        }) { Text("Jaribu tena") }
                     }
-                    Button(onClick = {
-                        loadError = null
-                        isLoading = true
-                        progress = 0
-                        pageLoaded = false
-                        if (rendererLost) rendererLost = false else webView?.reload()
-                    }) { Text("Jaribu tena") }
-                    if (!isOnline) Text("Mtandao haupatikani", color = MaterialTheme.colorScheme.error)
                 }
             } else {
                 Column(

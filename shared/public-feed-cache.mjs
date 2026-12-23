@@ -141,6 +141,22 @@ export function createPublicFeedCache(storage, options = {}) {
     };
 }
 
+export function readFeedRowsForRefresh(memoryRead, persistentRead, key) {
+    let rows = null;
+    try {
+        rows = typeof memoryRead === 'function' ? memoryRead(key) : null;
+    } catch (error) {
+        rows = null;
+    }
+    if (Array.isArray(rows) && rows.length) return { rows, isFresh: true };
+    try {
+        rows = typeof persistentRead === 'function' ? persistentRead(key) : null;
+    } catch (error) {
+        rows = null;
+    }
+    return { rows: Array.isArray(rows) && rows.length ? rows : null, isFresh: false };
+}
+
 export function installMarketplaceNetworkRecovery(target, handlers, timerApi = {}) {
     let timer = null;
     const schedule = timerApi.setTimeout || setTimeout;

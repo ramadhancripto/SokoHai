@@ -1,7 +1,10 @@
 package com.sokohai.app.mobile.ui.screens.marketplace
 
+import android.webkit.WebSettings
 import com.sokohai.app.mobile.data.model.Product
 import com.sokohai.app.mobile.ui.web.isTrustedMarketplaceUrl
+import com.sokohai.app.mobile.ui.web.marketplaceShouldReserveNoticeSpace
+import com.sokohai.app.mobile.ui.web.marketplaceWebCacheMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -43,6 +46,19 @@ class MarketplaceOfflineStateTest {
         assertFalse(result.isLoading)
         assertEquals(listOf(cachedProduct), result.searchResults)
         assertNotNull(result.error)
+    }
+
+    @Test
+    fun webViewPrefersDiskCacheWhenOfflineAndDefaultNetworkBehaviorWhenOnline() {
+        assertEquals(WebSettings.LOAD_CACHE_ELSE_NETWORK, marketplaceWebCacheMode(false))
+        assertEquals(WebSettings.LOAD_DEFAULT, marketplaceWebCacheMode(true))
+    }
+
+    @Test
+    fun previouslyLoadedMarketplaceReservesSpaceForNonBlockingNetworkNotice() {
+        assertTrue(marketplaceShouldReserveNoticeSpace(hasSuccessfulPage = true, hasLoadError = true))
+        assertFalse(marketplaceShouldReserveNoticeSpace(hasSuccessfulPage = false, hasLoadError = true))
+        assertFalse(marketplaceShouldReserveNoticeSpace(hasSuccessfulPage = true, hasLoadError = false))
     }
 
     @Test

@@ -19,7 +19,7 @@ import '../../shared/seo-paths.js'; // [SEO 2026-11-21] globalThis.SKHSeoPaths (
 import { categoryFilterValues, categoryMatches, canonicalCategoryId, categoryInfo, buyerSubcategories, buyerProductCategories, legacySubcategoriesFor, categoryLabel } from '../../shared/category-filter-core.mjs';
 import { buildMarketplaceSections, boostEligibility, MARKET_RANKING_VERSION } from './39-market-ranking.js';
 import { psRatingDisplay } from './39-showcase-logic.js';
-import { createPublicFeedCache, installMarketplaceNetworkRecovery } from '../../shared/public-feed-cache.mjs';
+import { createPublicFeedCache, installMarketplaceNetworkRecovery, readFeedRowsForRefresh } from '../../shared/public-feed-cache.mjs';
 import { buildProductWrite, validateProduct, filterProducts, scoreProduct, productEligible, publicationStatus, availabilityStatus, normalizeVariants, normalizeConcreteVariantCombinations, normalizeTaxonomyMetadata, normalizeProductUploadData, resolveVariantImages, PRODUCT_SCHEMA_VERSION } from './39-product-core.js';
 
 const skh = {};
@@ -2665,11 +2665,16 @@ skh.loadMainFeed = function loadMainFeed(collectionToFetch = 'products') {
         // [PERF 2026-09] Cache: ukurasa tayari umepakuliwa ndani ya dakika 2 —
         // chora mara moja bila kugusa mtandao tena (kasi + offline-friendly).
         const cacheKey = skh._feedCacheKey('all');
-        const cached = skh._feedCacheGet(cacheKey);
+        const cachedResult = readFeedRowsForRefresh(
+            skh._feedCacheGet,
+            skh._feedPersistentGet,
+            cacheKey
+        );
+        const cached = cachedResult.rows;
         if (cached) {
             skh.cachedItems = cached;
             __paint(cached);
-            return;
+            if (cachedResult.isFresh) return;
         }
         const safeSnap = q => skh.getDocs(q).then(snapshot => ({ snapshot })).catch(error => ({ error }));
         Promise.all([
@@ -2699,10 +2704,20 @@ skh.loadMainFeed = function loadMainFeed(collectionToFetch = 'products') {
                 showFeedError('Server has not confirmed a marketplace response.');
                 return;
             }
-            skh._feedCacheSet(cacheKey, combinedData);
+            let visibleData = combinedData;
+            if (!serverConfirmed && cached && cached.length) {
+                const merged = new Map();
+                combinedData.forEach(row => merged.set(`${row.collectionName}/${row.id}`, row));
+                cached.forEach(row => {
+                    const key = `${row.collectionName}/${row.id}`;
+                    if (!merged.has(key)) merged.set(key, row);
+                });
+                visibleData = sortByCreated(Array.from(merged.values()));
+            }
+            skh._feedCacheSet(cacheKey, visibleData);
             if (__feedGen !== skh._feedGen || skh._feedShownKey !== cacheKey) return;
-            skh.cachedItems = combinedData;
-            __paint(combinedData);
+            skh.cachedItems = visibleData;
+            __paint(visibleData);
             if (!serverConfirmed) showFeedNotice('Soko limeonyesha data ya kifaa; bado linasubiri uthibitisho wa seva.');
             else if (results.some(result => result.error)) showFeedNotice('Baadhi ya sehemu hazijapakiwa. Jaribu tena ukiwa na mtandao.');
         }).catch((err) => {
