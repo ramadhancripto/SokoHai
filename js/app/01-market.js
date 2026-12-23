@@ -316,8 +316,11 @@ window.setMarketMode = function(mode, btnElement) {
 window.openCategoryModal = function() {
     closeModals(); 
     const container = document.getElementById('catGridContainer');
-    // [PHASE 5.9] ikoni za SVG (hakuna emoji) — js/18-icons.js
-    let html = `<div class="cat-box" onclick="selectAdvancedCategory('Zote', 'all')"><div class="cat-icon">${window.skhCatIcon ? skhCatIcon('Zote') : ''}</div><div class="cat-name">${(window.skhTF ? skhTF('cat_all_caps', 'ZOTE') : 'ZOTE')}</div></div>`;
+    const showExplorer = function() {
+        if (typeof window.skhCategoryExplorerSync === 'function') window.skhCategoryExplorerSync();
+        document.getElementById('categoryModal').style.display = 'flex';
+    };
+    let html = '';
     // MPYA: KAMA UPO KWENYE TAB YA USAFIRI (DRIVERS)
     if (skh.currentFeedCollection === 'drivers') {
         html += `<div style="grid-column: 1 / -1; color: var(--terracotta); font-weight: 900; font-size: 13px; margin-top: 10px; border-bottom: 2px solid #e2e8f0; padding-bottom: 5px;">CHAGUA HUDUMA YA USAFIRI</div>`; // [PHASE 5.9] emoji imetolewa
@@ -326,7 +329,7 @@ window.openCategoryModal = function() {
                 <div class="cat-box" onclick="selectAdvancedCategory('${catName}')"> <div class="cat-icon">${window.skhCatIcon ? skhCatIcon(catName) : ''}</div> <div class="cat-name">${catName.toUpperCase()}</div> </div>`;
         }
         container.innerHTML = html;
-        document.getElementById('categoryModal').style.display = 'flex';
+        showExplorer();
         return; // Maliza hapa isiendelee kusoma bidhaa
     }
     // 1. KAMA UPO KWENYE TAB YA HUDUMA
@@ -368,7 +371,7 @@ window.openCategoryModal = function() {
     }
 
     container.innerHTML = html;
-    document.getElementById('categoryModal').style.display = 'flex';
+    showExplorer();
 };
 
 window.switchToTabAndCategory = function(tabMode, catName, sectionName) {
@@ -399,6 +402,7 @@ window.selectAdvancedCategory = function(catName, sectionName = null) {
     skh.activeCategory = catName;
     skh.activeSubCategory = "Zote"; 
     skh.activeFilterValues = {}; 
+    if (catName === 'Zote' && skh.currentFeedCollection === 'services') skh.activeServiceSection = 'all';
 
     // [FIX 2026-09] USAFIRI: "ZOTE" kwenye modal = futa kichujio cha sehemu (all).
     if (skh.currentFeedCollection === 'drivers') {

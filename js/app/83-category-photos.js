@@ -351,7 +351,8 @@
         /* 0) [R6] the app state itself  1) kichwa cha feed  2) kitufe cha kategoria  3) kadi iliyoguswa */
         try {
             var a = window.skh && window.skh.activeCategory;
-            if (a && a !== 'Zote' && (!window.skh.currentFeedCollection || window.skh.currentFeedCollection === 'products' || window.skh.currentFeedCollection === 'all')) return a;
+            if (a === 'Zote') return '';
+            if (a && (!window.skh.currentFeedCollection || window.skh.currentFeedCollection === 'products' || window.skh.currentFeedCollection === 'all')) return a;
         } catch (e0) {}
         try {
             var t = (document.getElementById('feedTitleText') || {}).textContent || '';
@@ -449,12 +450,23 @@
         /* onyesha tile iliyochaguliwa */
         var cur = currentCategory();
         var curId = canonId(cur);
+        var allAction = modal.querySelector('.category-explorer__all');
+        if (allAction) {
+            var allActive = !cur || cur === 'Zote';
+            allAction.setAttribute('aria-pressed', allActive ? 'true' : 'false');
+            if (allActive) allAction.setAttribute('aria-current', 'page');
+            else allAction.removeAttribute('aria-current');
+        }
         Array.prototype.forEach.call(boxes, function (b) {
             var n = (b.querySelector('.cat-name') || {}).textContent || '';
             var on = !!cur && ((curId && b.dataset.cat && canonId(b.dataset.cat) === curId) || n.trim().toLowerCase() === labelOf(cur).toLowerCase());
             b.classList.toggle('is-active', on);
+            b.setAttribute('aria-current', on ? 'true' : 'false');
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
     }
+
+    window.skhCategoryExplorerSync = decorateExplorer;
 
     /* ---------------- 3. SUB-CATEGORY CHIPS (+ picha ndogo) ---------------- */
     var lastCat = '';

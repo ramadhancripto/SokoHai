@@ -288,17 +288,18 @@ if(document.readyState==='complete')setTimeout(r,60);else window.addEventListene
 <!-- =========================================
      MODALS ZOTE (MIFUMO YOTE ILIYOHIFADHIWA)
      ========================================= -->
-<!-- CATEGORY MODAL (POP UP YA JUU KWA AJILI YA GRID) -->
-<div id="categoryModal" data-nosnippet class="overlay-menu" style="z-index: 8550;">
-    <div style="background:white; border-radius:24px; padding:25px; width:95%; max-width:450px; max-height:85vh; display:flex; flex-direction:column; box-shadow: 0 15px 40px rgba(0,0,0,0.5); animation: popIn 0.3s ease-out;">
-        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #f1f5f9; padding-bottom:15px;">
-            <h3 style="color:var(--primary-dark); margin:0; font-size:18px; text-transform:uppercase;"><span id="skhCatModalHdr" data-skh-icon="folder" data-skh-size="18">Chagua Kategoria</span></h3>
-            <button aria-label="Funga" onclick="closeModals()" style="background:none; border:none; font-size:22px; font-weight:bold; color:#ef4444; cursor:pointer;"><span class="skh-ico" data-ico="x"></span></button>
+<div id="categoryModal" data-nosnippet class="overlay-menu" style="z-index: 8550;" role="dialog" aria-modal="true" aria-labelledby="skhCatModalHdr">
+    <section class="category-explorer">
+        <header class="category-explorer__header">
+            <h2 id="skhCatModalHdr">Chagua Kategoria</h2>
+            <div class="category-explorer__actions">
+                <button type="button" class="category-explorer__all" onclick="selectAdvancedCategory('Zote', 'all')" aria-label="Rudi kwenye kategoria zote" aria-pressed="false">Zote</button>
+                <button type="button" class="category-explorer__back" onclick="closeModals()" aria-label="Rudi kwenye ukurasa uliotangulia"><span class="skh-ico" data-ico="arrow-left"></span><span>Rudi</span></button>
+            </div>
+        </header>
+        <div class="cat-grid" id="catGridContainer" aria-label="Kategoria zilizopo">
         </div>
-        <div class="cat-grid" id="catGridContainer" style="overflow-y:auto; flex:1;">
-            <!-- Grid itachorwa na Javascript hapa -->
-        </div>
-    </div>
+    </section>
 </div>
      
 

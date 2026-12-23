@@ -32,26 +32,35 @@ try {
  await page.evaluate(()=>import('/js/app/01-market.js'));
  await page.addScriptTag({url:'/js/app/83-category-photos.js'});
  await page.waitForFunction(()=>document.querySelectorAll('#categoryPhotoStrip .cps-card').length>0);
- await page.locator('#categoryStrip').screenshot({path:save('home-before-or-after')});
+ await page.locator('#categoryStrip').screenshot({path:save('home')});
+ const carousel=await page.evaluate(()=>{
+  const strip=document.getElementById('categoryPhotoStrip');
+  strip.scrollLeft=strip.scrollWidth;
+  const more=strip.querySelector('.cps-card--more').getBoundingClientRect();
+  const bounds=strip.getBoundingClientRect();
+  return {count:strip.querySelectorAll('.cps-card').length,moreVisible:more.left>=bounds.left-1&&more.right<=bounds.right+1,overflow:strip.scrollWidth>strip.clientWidth};
+ });
+ assert(carousel.count>1);assert.equal(carousel.overflow,true);assert.equal(carousel.moreVisible,true,'the carousel More card is reachable at its end');
  const expected=await page.evaluate(()=>window.skh.buyerProductCategories().map(category=>category.value));
  assert(expected.length>0);
  assert.equal(new Set(expected).size,expected.length,'buyer category data contains no duplicates');
- await page.evaluate(()=>window.openCategoryModal());
- await page.locator('#categoryModal').screenshot({path:save('full-page-before-or-after')});
- const allCount=await page.locator('#catGridContainer .cat-box--all').count();
- assert.equal(allCount,1,'one visible All category entry is rendered');
+ await page.locator('#categoryStrip .cps-more').click();
+ await page.locator('#categoryModal').screenshot({path:save('full-page')});
+ const allCount=await page.locator('#categoryModal .category-explorer__all').count();
+ assert.equal(allCount,1,'one pinned All category action is rendered');
  const categoryCount=await page.locator('#catGridContainer .cat-box[data-cat]').count();
  assert.equal(categoryCount,expected.length,'every existing buyer category is rendered exactly once');
  await page.locator('#catGridContainer .cat-box[data-cat]').first().scrollIntoViewIfNeeded();
  await page.locator('#catGridContainer .cat-box[data-cat]').first().click();
  let state=await page.evaluate(()=>({cat:window.skh.activeCategory,sub:window.skh.activeSubCategory,calls:window.__feedCalls.length}));
  assert.equal(state.cat,expected[0]);assert.equal(state.sub,'Zote');assert(state.calls>0);
- await page.evaluate(()=>window.openCategoryModal());
- await page.locator('#catGridContainer .cat-box--all').click();
+ await page.locator('#categoryStrip .cps-more').click();
+ assert.equal(await page.locator('#categoryModal .category-explorer__all').getAttribute('aria-pressed'),'false');
+ await page.locator('#categoryModal .category-explorer__all').click();
  state=await page.evaluate(()=>({cat:window.skh.activeCategory,sub:window.skh.activeSubCategory,filters:window.skh.activeFilterValues,calls:window.__feedCalls.length}));
  assert.equal(state.cat,'Zote');assert.equal(state.sub,'Zote');assert.deepEqual(state.filters,{});assert(state.calls>1);
  for(const cat of expected.slice(1,3)){
-  await page.evaluate(()=>window.openCategoryModal());
+  await page.locator('#categoryStrip .cps-more').click();
   const target=page.locator('#categoryModal .cat-box[data-cat]').filter({has:page.locator('.cat-icon')});
   const index=await target.evaluateAll((els,id)=>els.findIndex(element=>element.dataset.cat===id),cat);assert(index>=0,cat);
   const node=target.nth(index);await node.scrollIntoViewIfNeeded();await node.click();
@@ -59,7 +68,7 @@ try {
   assert.equal(state.cat,cat);assert.equal(state.sub,'Zote');assert(state.calls>0);
  }
  for(let index=0;index<3;index++){
-  await page.evaluate(()=>window.openCategoryModal());
+  await page.locator('#categoryStrip .cps-more').click();
   await page.locator('#categoryModal .category-explorer__back').click();
   assert.equal(await page.locator('#categoryModal').evaluate(element=>getComputedStyle(element).display),'none');
  }
