@@ -73,8 +73,11 @@ import org.json.JSONObject
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import com.sokohai.app.BuildConfig
 import java.net.URI
+import kotlinx.coroutines.delay
 
 internal fun marketplaceWebCacheMode(isOnline: Boolean): Int =
     if (isOnline) WebSettings.LOAD_DEFAULT else WebSettings.LOAD_CACHE_ELSE_NETWORK
@@ -83,6 +86,32 @@ internal fun marketplaceShouldReserveNoticeSpace(hasSuccessfulPage: Boolean, has
     hasSuccessfulPage && hasLoadError
 
 private val DEFAULT_MARKETPLACE_URL = BuildConfig.MARKETPLACE_URL
+private const val STARTUP_TIMEOUT_MS = 25_000L
+private const val STARTUP_CHANNEL = "SokoHaiStartup"
+internal val WEB_STARTUP_HANDOFF = """
+    (function () {
+        if (window !== window.top) return;
+        function prepare() {
+            var root = document.documentElement;
+            if (!root) return false;
+            if (root.classList.contains('skh-booting')) root.classList.remove('skh-booting');
+            var splash = document.getElementById('skhBootSplash');
+            if (splash) splash.remove();
+            return true;
+        }
+        var observer = new MutationObserver(prepare);
+        observer.observe(document, {childList:true, subtree:true, attributes:true, attributeFilter:['class']});
+        prepare();
+        function ready() {
+            observer.disconnect();
+            if (prepare() && document.body && window.SokoHaiStartup) {
+                window.SokoHaiStartup.postMessage('first-screen');
+            }
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready, {once:true});
+        else ready();
+    })();
+""".trimIndent()
 
 /**
  * Live SokoHai marketplace hosted inside the native Compose application.
@@ -108,6 +137,25 @@ fun WebMarketplaceScreen(
     var isOnline by remember { mutableStateOf(isNetworkAvailable(context)) }
     var pageLoaded by remember { mutableStateOf(false) }
     var hasSuccessfulPage by remember { mutableStateOf(false) }
+    var startupResolved by remember { mutableStateOf(false) }
+    fun resolveStartup() {
+        if (!startupResolved) {
+            startupResolved = true
+            onStartupReady()
+        }
+    }
+    LaunchedEffect(webView) {
+        val view = webView ?: return@LaunchedEffect
+        if (startupResolved) return@LaunchedEffect
+        delay(STARTUP_TIMEOUT_MS)
+        if (!startupResolved && webView === view) {
+            isLoading = false
+            loadError = if (isOnline) "Ukurasa umechelewa kupakia. Jaribu tena."
+                else "Hakuna muunganisho wa intaneti. Angalia mtandao kisha ujaribu tena."
+            view.stopLoading()
+            resolveStartup()
+        }
+    }
     var fileLaunch by rememberSaveable { mutableStateOf<String?>(null) }
     var captureName by rememberSaveable { mutableStateOf<String?>(null) }
     val fileResult = remember { ActivityResultSlot<Array<Uri>>(fileLaunch != null) }
@@ -445,6 +493,20 @@ fun WebMarketplaceScreen(
             modifier = Modifier.fillMaxSize().padding(top = if (showCompactNetworkNotice) 56.dp else 0.dp),
             factory = { viewContext ->
                 val browser = WebView(viewContext)
+                val startupOrigin = Uri.parse(DEFAULT_MARKETPLACE_URL).let { "${it.scheme}://${it.encodedAuthority}" }
+                var pageRevision = 0L
+                val hasEarlyHandoff = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) &&
+                    WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
+                fun awaitFirstFrame(view: WebView) {
+                    if (startupResolved || loadError != null) return
+                    view.postVisualStateCallback(pageRevision, object : WebView.VisualStateCallback() {
+                        override fun onComplete(requestId: Long) {
+                            if (webView !== view || pageRevision != requestId || loadError != null) return
+                            hasSuccessfulPage = true
+                            resolveStartup()
+                        }
+                    })
+                }
                 browser.apply {
                     layoutParams = ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -482,6 +544,7 @@ fun WebMarketplaceScreen(
                         override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                             if (webView !== view) return
                             super.onPageStarted(view, url, favicon)
+                            pageRevision++
                             pageLoaded = false
                             bridge.clearPage()
                             clearPageRecipients()
@@ -489,7 +552,7 @@ fun WebMarketplaceScreen(
                                 view.stopLoading()
                                 loadError = "Kiungo hiki hakiruhusiwi ndani ya SokoHai."
                                 isLoading = false
-                                onStartupReady()
+                                resolveStartup()
                                 return
                             }
                             loadError = null
@@ -499,15 +562,28 @@ fun WebMarketplaceScreen(
                             canGoBack = view.canGoBack()
                         }
 
+                        override fun onPageCommitVisible(view: WebView, url: String?) {
+                            if (webView === view && !hasEarlyHandoff && loadError == null &&
+                                url != null && isTrustedSokoHaiUrl(url)
+                            ) view.evaluateJavascript(WEB_STARTUP_HANDOFF, null)
+                        }
+
                         override fun onPageFinished(view: WebView, url: String?) {
-                            if (webView !== view) return
+                            if (webView !== view || loadError != null || url == null ||
+                                !isTrustedSokoHaiUrl(url) || view.url != url
+                            ) return
                             super.onPageFinished(view, url)
                             pageLoaded = true
                             hasSuccessfulPage = true
                             isLoading = false
                             progress = 100
                             onStartupProgress(100)
-                            onStartupReady()
+                            if (!startupResolved) {
+                                val finishedRevision = pageRevision
+                                view.evaluateJavascript(WEB_STARTUP_HANDOFF) {
+                                    if (webView === view && finishedRevision == pageRevision) awaitFirstFrame(view)
+                                }
+                            }
                             canGoBack = view.canGoBack()
                             CookieManager.getInstance().flush()
                         }
@@ -527,7 +603,7 @@ fun WebMarketplaceScreen(
                                 } else {
                                     "Ukurasa haukupatikana kwa sasa. Tafadhali jaribu tena."
                                 }
-                                onStartupReady()
+                                resolveStartup()
                             }
                         }
 
@@ -541,7 +617,7 @@ fun WebMarketplaceScreen(
                             if (request.isForMainFrame && errorResponse.statusCode >= 500) {
                                 isLoading = false
                                 loadError = "Huduma haipatikani kwa sasa (${errorResponse.statusCode}). Jaribu tena."
-                                onStartupReady()
+                                resolveStartup()
                             }
                         }
 
@@ -550,7 +626,7 @@ fun WebMarketplaceScreen(
                             if (webView !== view) return
                             isLoading = false
                             loadError = "Muunganisho salama haukuweza kuthibitishwa. Taarifa zako zinalindwa."
-                            onStartupReady()
+                            resolveStartup()
                         }
 
                         override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
@@ -564,7 +640,7 @@ fun WebMarketplaceScreen(
                                 isLoading = false
                                 canGoBack = false
                                 loadError = "Ukurasa ulifungwa baada ya hitilafu. Gusa Jaribu tena."
-                                onStartupReady()
+                                resolveStartup()
                             }
                             return true
                         }
@@ -723,6 +799,17 @@ fun WebMarketplaceScreen(
                         ): Boolean = false
                     }
 
+                    if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) &&
+                        WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
+                    ) {
+                        val origins = setOf(startupOrigin)
+                        WebViewCompat.addWebMessageListener(this, STARTUP_CHANNEL, origins) { view, message, origin, mainFrame, _ ->
+                            if (view === webView && mainFrame && isTrustedSokoHaiOrigin(origin) &&
+                                message.data == "first-screen"
+                            ) awaitFirstFrame(view)
+                        }
+                        WebViewCompat.addDocumentStartJavaScript(this, WEB_STARTUP_HANDOFF, origins)
+                    }
                     bridge.install(this)
                     webView = this
                     loadUrl(requestedUrl?.takeIf(::isTrustedSokoHaiUrl) ?: DEFAULT_MARKETPLACE_URL)
@@ -787,7 +874,7 @@ fun WebMarketplaceScreen(
                     if (!isOnline) Text("Mtandao haupatikani", color = MaterialTheme.colorScheme.error)
                 }
             }
-        } else if (isLoading && progress < 100) {
+        } else if (!startupResolved && isLoading && progress < 100) {
             Column(
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally

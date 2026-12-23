@@ -3,6 +3,7 @@ package com.sokohai.app.mobile.ui.screens
 import android.animation.ValueAnimator
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -102,8 +103,9 @@ fun BrandIntro(
         animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
         label = "brand-loading"
     )
+    val exitAlpha = remember { Animatable(1f) }
     val actualProgress by animateFloatAsState(
-        targetValue = startupProgress.coerceIn(0, 100) / 100f,
+        targetValue = startupProgress.coerceIn(0, if (appReady) 100 else 99) / 100f,
         animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
         label = "webview-progress"
     )
@@ -132,7 +134,7 @@ fun BrandIntro(
 
     LaunchedEffect(introSequenceComplete, appReady) {
         if (introSequenceComplete && appReady) {
-            delay(420)
+            if (!reducedMotion) exitAlpha.animateTo(0f, tween(durationMillis = 180))
             onFinished()
         }
     }
@@ -141,6 +143,7 @@ fun BrandIntro(
         modifier = Modifier
             .fillMaxSize()
             .zIndex(1f)
+            .graphicsLayer { alpha = exitAlpha.value }
             .background(Color.White)
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -235,7 +238,7 @@ fun BrandIntro(
                         .widthIn(max = 300.dp)
                         .fillMaxWidth()
                         .padding(top = 34.dp)
-                        .graphicsLayer { alpha = loadingProgress }
+                        .graphicsLayer { alpha = if (appReady) 0f else loadingProgress }
                 ) {
                     Canvas(
                         modifier = Modifier
