@@ -175,6 +175,7 @@ class SokoHaiWebBridge(
     }
 
     private fun reply(proxy: JavaScriptReplyProxy, json: JSONObject) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
         try { proxy.postMessage(json.toString()) } catch (error: Exception) { Log.w(TAG, "bridge reply failed", error) }
     }
 

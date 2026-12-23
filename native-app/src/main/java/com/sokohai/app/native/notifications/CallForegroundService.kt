@@ -106,7 +106,8 @@ class CallForegroundService : Service() {
         }
 
         fun stop(context: Context) {
-            context.stopService(Intent(context, CallForegroundService::class.java))
+            val intent = Intent(context, CallForegroundService::class.java)
+            context.stopService(intent)
         }
     }
 }

@@ -36,6 +36,7 @@
     "test:functions": "node tools/test_functions_resilience.mjs",
     "test:chat-security": "firebase emulators:exec --only firestore,auth --project demo-sokohai \"node tools/test_chat_conversation_security.mjs\"",
     "test:auth-identity:emulator": "firebase emulators:exec --only firestore,auth --project demo-sokohai \"node tools/test_auth_identity_emulator.mjs\"",
+    "test:legacy-content-audit:emulator": "firebase emulators:exec --only firestore,auth --project demo-sokohai \"node tools/legacy_content_ownership_audit.mjs\"",
     "test:security": "node tools/test_phase1_security.mjs",
     "test:security:emulator": "firebase emulators:exec --only firestore,auth --project demo-sokohai \"node tools/test_phase1_security.mjs\"",
     "test:security:phase2": "node tools/test_phase2_security.mjs",

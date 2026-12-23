@@ -24,7 +24,8 @@ const ownerSpecs = {
   transport_profiles: { canonical: 'userId', aliases: ['ownerId', 'uid'] },
   logistics_companies: { canonical: 'userId', aliases: ['ownerId', 'uid'] },
   businesses: { canonical: 'ownerUid', aliases: ['userId', 'ownerId', 'uid'] },
-  stores: { canonical: 'ownerUid', aliases: ['userId', 'ownerId', 'uid'] }
+  stores: { canonical: 'ownerUid', aliases: ['userId', 'ownerId', 'uid'] },
+  stories: { canonical: 'authorUid', aliases: [] }
 };
 const postOwnerFields = ['userId', 'authorUid', 'ownerUid', 'ownerId', 'sellerId', 'sellerUid', 'providerId', 'uid'];
 
@@ -93,6 +94,20 @@ function summarizePosts(docs) {
   };
 }
 
+function summarizeStories(docs, authUids, now = Date.now()) {
+  const summary = summarizeOwnedRecords(docs, authUids, ownerSpecs.stories);
+  summary.lifecycle = { active: 0, public: 0, followersOnly: 0, expired: 0 };
+  for (const doc of docs) {
+    const data = doc.data || {};
+    if (data.status === 'active') summary.lifecycle.active++;
+    if (data.visibility === 'public') summary.lifecycle.public++;
+    if (data.visibility === 'followers') summary.lifecycle.followersOnly++;
+    const expiresAtMs = Number(data.expiresAtMs);
+    if (Number.isFinite(expiresAtMs) && expiresAtMs <= now) summary.lifecycle.expired++;
+  }
+  return summary;
+}
+
 function assert(condition, message) {
   if (!condition) throw new Error(`SELF-TEST FAILED: ${message}`);
 }
@@ -115,6 +130,13 @@ if (argv.includes('--self-test')) {
   assert(result.visibility.hidden === 1 && result.visibility.archived === 1 && result.visibility.deleted === 1, 'counts visibility and lifecycle flags');
   const posts = summarizePosts([{ data: { authorUid: 'uid-a', userId: 'uid-b' } }, { data: {} }]);
   assert(posts.total === 2 && posts.ownerFieldPresence.authorUid === 1 && posts.ownerFieldPresence.userId === 1, 'reports post field presence without assigning ownership');
+  const stories = summarizeStories([
+    { data: { authorUid: 'uid-a', status: 'active', visibility: 'public', expiresAtMs: 2000 } },
+    { data: { authorUid: 'uid-b', status: 'active', visibility: 'followers', expiresAtMs: 500 } },
+    { data: { status: 'removed', expiresAtMs: 500 } }
+  ], authUids, 1000);
+  assert(stories.total === 3 && stories.recordsWithValidOwnerUid === 2 && stories.unresolvedOwnership === 1, 'uses the verified stories authorUid ownership field');
+  assert(stories.lifecycle.active === 2 && stories.lifecycle.public === 1 && stories.lifecycle.followersOnly === 1 && stories.lifecycle.expired === 2, 'counts story lifecycle and visibility without changing records');
   console.log('LEGACY CONTENT OWNERSHIP AUDIT: self-test passed');
   process.exit(0);
 }
@@ -166,7 +188,8 @@ const [profilesSnapshot, authUsers, collectionSnapshots, postSnapshot, postGroup
     'adminHidden',
     'archivedAt',
     'permanentlyDeleted',
-    'deletedAt'
+    'deletedAt',
+    ...(collection === 'stories' ? ['visibility', 'expiresAtMs'] : [])
   ])).get()])),
   db.collection('posts').select(...postOwnerFields).get(),
   db.collectionGroup('posts').select(...postOwnerFields).get()
@@ -184,7 +207,9 @@ for (const profile of profilesSnapshot.docs) {
 profileSummary.authAccountsWithoutProfile = [...authUids].filter(uid => !profileIds.has(uid)).length;
 const content = Object.fromEntries(collectionSnapshots.map(([collection, snapshot]) => [
   collection,
-  summarizeOwnedRecords(snapshot.docs.map(doc => ({ id: doc.id, data: doc.data() })), authUids, ownerSpecs[collection])
+  collection === 'stories'
+    ? summarizeStories(snapshot.docs.map(doc => ({ id: doc.id, data: doc.data() })), authUids)
+    : summarizeOwnedRecords(snapshot.docs.map(doc => ({ id: doc.id, data: doc.data() })), authUids, ownerSpecs[collection])
 ]));
 const normalizedEmails = new Map();
 for (const user of authUsers) {
