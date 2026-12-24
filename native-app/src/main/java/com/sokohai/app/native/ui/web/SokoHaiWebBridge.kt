@@ -159,14 +159,25 @@ class SokoHaiWebBridge(
             result(null)
             return
         }
+        val savedToken = context.getSharedPreferences("sokohai_push_state", Context.MODE_PRIVATE)
+            .getString("latest_fcm_token", null)
+        if (!savedToken.isNullOrBlank()) {
+            result(savedToken)
+            return
+        }
         val tokenTask = try {
             FirebaseMessaging.getInstance().token
         } catch (_: IllegalStateException) {
             result(null, "messaging_unavailable")
             return
         }
-        tokenTask.addOnSuccessListener { token -> result(token) }
-            .addOnFailureListener { result(null, "token_unavailable") }
+        tokenTask.addOnSuccessListener { token ->
+            if (!token.isNullOrBlank()) {
+                context.getSharedPreferences("sokohai_push_state", Context.MODE_PRIVATE).edit()
+                    .putString("latest_fcm_token", token).apply()
+            }
+            result(token)
+        }.addOnFailureListener { result(null, "token_unavailable") }
     }
 
     /** Native-originated events (token rotation, hang-up from the ongoing-call notification). */

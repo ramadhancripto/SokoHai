@@ -7,14 +7,14 @@ import vm from 'node:vm';
 const source = fs.readFileSync(new URL('../js/app/105-calls.js', import.meta.url), 'utf8');
 const now = Date.parse('2026-12-21T12:00:00Z');
 function fixture(search = '', initialUid = 'callee') {
-    let clock = now, resolveMedia;
+    let clock = now, resolveMedia, rejectMedia;
     class Clock extends Date {
         constructor(...args) { super(...(args.length ? args : [clock])); }
         static now() { return clock; }
     }
     const elements = new Map(), events = new Map(), lobbies = [], calls = new Map();
-    const timers = new Map(), patches = [], requests = [];
-    let nextTimer = 0, pcCount = 0;
+    const timers = new Map(), patches = [], requests = [], logs = [];
+    let nextTimer = 0, pcCount = 0, updateFailure = null, holdUpdate = null;
     const element = () => ({ hidden: false, style: {}, classList: { toggle() {}, remove() {} },
         addEventListener() {}, closest() { return null; } });
     const document = {
@@ -27,7 +27,11 @@ function fixture(search = '', initialUid = 'callee') {
         db: {}, currentUser: initialUid ? { uid: initialUid } : null,
         doc: (_db, _coll, id) => ({ id }), collection: () => ({}), where: (_k, _op, uid) => uid,
         query: (_coll, uid) => ({ uid }), setDoc() {},
-        updateDoc: async (ref, patch) => { patches.push({ id: ref.id, state: patch.state }); },
+        updateDoc: async (ref, patch) => {
+            if (updateFailure) throw updateFailure;
+            if (holdUpdate) await new Promise((resolve, reject) => holdUpdate.push({ resolve, reject }));
+            patches.push({ id: ref.id, state: patch.state });
+        },
         onSnapshot(ref, next, error) {
             if (ref.id) calls.set(ref.id, next);
             else lobbies.push({ uid: ref.uid, next, error });
@@ -35,17 +39,28 @@ function fixture(search = '', initialUid = 'callee') {
         }
     };
     const w = vm.createContext({ document, skh, Date: Clock, URLSearchParams, location: { search },
-        CustomEvent: class {}, dispatchEvent() {}, console: { log() {}, warn() {} },
+        CustomEvent: class {}, dispatchEvent() {}, console: {
+            log(...args) { logs.push(args.join(' ')); },
+            warn(...args) { logs.push(args.join(' ')); }
+        },
         setTimeout(fn, delay) { timers.set(++nextTimer, { fn, at: clock + delay }); return nextTimer; },
         clearTimeout: id => timers.delete(id), setInterval() {}, clearInterval() {},
-        navigator: { mediaDevices: { getUserMedia: c => { requests.push(c); return new Promise(r => { resolveMedia = r; }); } } },
+        navigator: { mediaDevices: { getUserMedia: c => { requests.push(c); return new Promise((resolve, reject) => { resolveMedia = resolve; rejectMedia = reject; }); } } },
         RTCPeerConnection: class { constructor() { pcCount++; throw new Error('stale answer reached WebRTC'); } }
     });
     w.window = w;
     vm.runInContext(source, w);
     const offer = (id, to = 'callee', age = 0) => ({ id, to, from: 'caller', fromName: 'Caller',
         offer: { type: 'offer', sdp: 'fixture' }, kind: 'audio', state: 'ringing', createdAt: new Date(clock - age).toISOString() });
-    return { w, lobbies, patches, requests, offer, pcs: () => pcCount,
+    return { w, lobbies, patches, requests, logs, offer, pcs: () => pcCount,
+        failUpdates(error) { updateFailure = error; },
+        // Keep every update in flight until release(); a rejected release records no patch.
+        holdUpdates() { holdUpdate = []; },
+        release(error) {
+            const held = holdUpdate || []; holdUpdate = null;
+            for (const { resolve, reject } of held) error ? reject(error) : resolve();
+            return held.length;
+        },
         incoming: () => w.skhCall.state().call?.id,
         login(uid) { skh.currentUser = uid ? { uid } : null; events.get('skh:auth-ready')?.(); },
         ring(doc, lobby = lobbies.at(-1)) {
@@ -56,7 +71,8 @@ function fixture(search = '', initialUid = 'callee') {
             clock += ms;
             for (const [id, t] of timers) if (t.at <= clock) { timers.delete(id); t.fn(); }
         },
-        grant() { const track = { stopped: false, stop() { this.stopped = true; } }; resolveMedia({ getTracks: () => [track] }); return track; }
+        grant() { const track = { stopped: false, stop() { this.stopped = true; } }; resolveMedia({ getTracks: () => [track] }); return track; },
+        deny() { rejectMedia(Object.assign(new Error('denied'), { name: 'NotAllowedError' })); }
     };
 }
 
@@ -148,4 +164,85 @@ test('terminal snapshot while permission is open releases the late media result'
     assert.equal(track.stopped, true);
     assert.equal(f.pcs(), 0);
     assert.deepEqual(f.patches, []);
+});
+
+test('failed automatic decline after media denial restores a usable incoming call', async () => {
+    const f = fixture();
+    f.ring(f.offer('target'));
+    f.failUpdates(new Error('unavailable'));
+    const first = f.w.skhCall.accept();
+    f.deny();
+    await first;
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(f.incoming(), 'target');
+    f.w.skhCall.accept();
+    assert.equal(f.requests.length, 2);
+    f.change(f.offer('target'), 'ended');
+    f.grant();
+});
+
+test('decline failure is reported and leaves the incoming call retryable', async () => {
+    const f = fixture('?callId=target&callAction=decline');
+    f.failUpdates(new Error('permission-denied'));
+    f.ring(f.offer('target'));
+    f.flush();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(f.incoming(), 'target');
+    assert.ok(f.logs.some(message => message.includes('Imeshindwa kukataa simu.')));
+    assert.ok(f.logs.some(message => message.includes('permission-denied')));
+    f.failUpdates(null);
+    await f.w.skhCall.decline();
+    assert.equal(f.incoming(), undefined);
+    assert.deepEqual(f.patches, [{ id: 'target', state: 'declined' }]);
+});
+
+test('a pending decline releases the local call at expiry and does not affect the next call', async () => {
+    const f = fixture();
+    f.ring(f.offer('first'));
+    f.holdUpdates();
+    const declining = f.w.skhCall.decline();
+    f.flush(46_000);
+    assert.equal(f.incoming(), undefined);
+    f.ring(f.offer('next'));
+    assert.equal(f.incoming(), 'next');
+    assert.equal(f.release(), 1);
+    await declining;
+    assert.equal(f.incoming(), 'next');
+    assert.deepEqual(f.patches, [{ id: 'first', state: 'declined' }]);
+});
+
+test('a pending decline cannot also start an answer', async () => {
+    const f = fixture();
+    f.ring(f.offer('target'));
+    f.holdUpdates();
+    const declining = f.w.skhCall.decline();
+    f.w.skhCall.accept();
+    assert.equal(f.requests.length, 0);
+    assert.equal(f.release(), 1);
+    await declining;
+});
+
+test('ring expiry while a decline write is in flight does not add a second terminal write', async () => {
+    const f = fixture();
+    f.ring(f.offer('target'));
+    f.holdUpdates();
+    const declining = f.w.skhCall.decline();
+    f.flush(46000); // the 45-second ring timer fires while the declined write is pending
+    assert.equal(f.release(), 1);
+    await declining;
+    assert.equal(f.incoming(), undefined);
+    assert.deepEqual(f.patches, [{ id: 'target', state: 'declined' }]);
+});
+
+test('decline rejected after the ring window does not enqueue a competing terminal write', async () => {
+    const f = fixture();
+    f.ring(f.offer('target'));
+    f.holdUpdates();
+    const declining = f.w.skhCall.decline();
+    f.flush(46000);
+    assert.equal(f.release(new Error('unavailable')), 1);
+    await declining;
+    assert.equal(f.incoming(), undefined);
+    assert.deepEqual(f.patches, []);
+    assert.ok(!f.logs.some(message => message.includes('Imeshindwa kukataa simu.')), 'no retry toast once the ring window is over');
 });

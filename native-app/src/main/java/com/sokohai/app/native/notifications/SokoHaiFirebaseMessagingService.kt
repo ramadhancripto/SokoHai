@@ -45,6 +45,8 @@ class SokoHaiFirebaseMessagingService : FirebaseMessagingService() {
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
+        getSharedPreferences("sokohai_push_state", MODE_PRIVATE).edit()
+            .putString("latest_fcm_token", token).apply()
         // Hybrid app: the signed-in session lives in the WebView, which re-registers this token
         // (pushRegisterToken, platform=android) as soon as it receives this event.
         NativeBridgeEvents.emit(NativeBridgeEvent.PushToken(token))

@@ -5,6 +5,14 @@ import { runInNewContext, createContext, runInContext } from 'node:vm';
 
 const source = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 
+test('rotated FCM token is persisted and reused by the WebView bridge', () => {
+    const service = source('native-app/src/main/java/com/sokohai/app/native/notifications/SokoHaiFirebaseMessagingService.kt');
+    const bridge = source('native-app/src/main/java/com/sokohai/app/native/ui/web/SokoHaiWebBridge.kt');
+    assert.match(service, /putString\("latest_fcm_token", token\)\.apply\(\)/);
+    assert.match(bridge, /getString\("latest_fcm_token", null\)/);
+    assert.ok(bridge.indexOf('if (!savedToken.isNullOrBlank())') < bridge.indexOf('FirebaseMessaging.getInstance().token'));
+});
+
 test('location renders at startup and does not request GPS until an explicit action', () => {
     let requests = 0;
     const events = {};

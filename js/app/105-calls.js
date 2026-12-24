@@ -50,6 +50,7 @@
         lobbyBc: null,
         lobbyGeneration: 0,
         seenIncoming: Object.create(null),
+        declinePending: false,
         callHistoryUnsub: null,
         callHistory: [],
         callStateUnsub: null,
@@ -690,6 +691,9 @@
 
     function expireIncoming(call) {
         if (!ownsIncoming(call)) return;
+        // An offline decline may remain pending indefinitely. Release local resources
+        // without queuing a competing missed write; the decline may still settle later.
+        if (S.declinePending) { cleanup(); return; }
         if (S.accepted) cleanup(); // No missed/declined write from a stale answer attempt.
         else missIncoming();
     }
@@ -707,9 +711,15 @@
             // Tayari kwenye simu — kataa kwa upole.
             try {
                 var t = createTransport(info.id);
-                t.update({ state: 'declined' }).catch(function () {});
+                t.update({ state: 'declined' }).catch(function (error) {
+                    try { console.warn('[call] unable to decline incoming call while busy', error && (error.code || error.message)); } catch (e) {}
+                    toast('Imeshindwa kukataa simu inayoingia. Angalia mtandao kisha ujaribu tena.', 'error', 4200);
+                });
                 t.close();
-            } catch (e) {}
+            } catch (error) {
+                try { console.warn('[call] unable to decline incoming call while busy', error && (error.code || error.message)); } catch (e) {}
+                toast('Imeshindwa kukataa simu inayoingia. Angalia mtandao kisha ujaribu tena.', 'error', 4200);
+            }
             return;
         }
         var call = S.call = { id: info.id, from: info.from, to: uid, fromName: info.fromName, toName: myName(), kind: info.kind, role: 'callee', ringUntil: ringUntil };
@@ -753,7 +763,7 @@
 
     async function acceptIncoming() {
         var call = S.call, offer = S.pendingOffer;
-        if (!offer || S.accepted || !incomingStillRinging(call)) return;
+        if (!offer || S.accepted || S.declinePending || !incomingStillRinging(call)) return;
         try { if (window.skhRtc && window.skhRtc.ensureFresh) window.skhRtc.ensureFresh(); } catch (eIce) {}
         hideIncoming();
         S.accepted = true;
@@ -838,14 +848,23 @@
         S.incomingUnwatch = null;
     }
 
-    function declineIncoming(msg) {
-        if (S.unwatch || !incomingStillRinging(S.call)) return;
+    async function declineIncoming(msg) {
+        var call = S.call;
+        var transport = S.incomingTransport;
+        if (S.unwatch || S.declinePending || !transport || !incomingStillRinging(call)) return;
+        S.declinePending = true;
         hideIncoming();
-        if (S.incomingTimeout) clearTimeout(S.incomingTimeout);
         try {
-            if (S.incomingTransport) S.incomingTransport.update({ state: 'declined', declineReason: msg || 'declined' }).catch(function () {});
-        } catch (e) {}
-        cleanup();
+            await transport.update({ state: 'declined', declineReason: msg || 'declined' });
+            if (ownsIncoming(call)) cleanup();
+        } catch (error) {
+            if (!ownsIncoming(call)) return;
+            S.declinePending = false;
+            try { console.warn('[call] unable to decline incoming call', error && (error.code || error.message)); } catch (e) {}
+            if (!incomingStillRinging(call)) return; // Ring window ended meanwhile: the call is already recorded as missed.
+            toast('Imeshindwa kukataa simu. Angalia mtandao kisha ujaribu tena.', 'error', 4200);
+            showIncoming(call);
+        }
     }
 
     /* ------------------------------------------------- 8. VITUFE VYA NDANI */
@@ -1013,7 +1032,7 @@
         S.localCands = []; S.remoteCands = []; S.candChain = Promise.resolve(); S.signalReady = false;
         S.monitor = null; S.monitorState = 'new'; S.mediaVerified = false;
         S.lastAnswerSdp = ''; S.lastOfferSdp = ''; S.lastRemoteOfferSdp = '';
-        S.busy = false; S.state = 'idle'; S.accepted = false; S.gotAnswer = false;
+        S.busy = false; S.state = 'idle'; S.accepted = false; S.declinePending = false; S.gotAnswer = false;
     }
 
     /* --------------------------------------------- 10. KUSIKILIZA SIMU */
