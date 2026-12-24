@@ -21,8 +21,8 @@ assert.equal(Object.keys(SCENES).length, 8, 'eight scenes');
 for (const [name, slug] of Object.entries(EXPECT)) {
   const url = img(name); assert.equal(url, 'assets/img/categories/illustrations/' + slug + '.svg', name + ' -> ' + url);
   const file = path.join(root, url); assert.ok(fs.existsSync(file), 'missing ' + url);
-  const svg = fs.readFileSync(file, 'utf8');
-  assert.equal(svg, SCENES[slug], url + ' is not the generated artwork (run node tools/build_category_scenes.mjs)');
+  const svg = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+  assert.equal(svg, SCENES[slug].replace(/\r\n/g, '\n'), url + ' is not the generated artwork (run node tools/build_category_scenes.mjs)');
   assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 400 300"/, url + ' 4:3 viewBox');
   assert.match(svg, /<title>[^<]{3,}<\/title>/, url + ' accessible title');
   assert.doesNotMatch(svg, /<script|<image|<foreignObject|href=|url\((?!#)|@import|on[a-z]+=/i, url + ' external refs / scripts');

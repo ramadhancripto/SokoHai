@@ -2797,7 +2797,7 @@ let qNormal;
         const rows = rowsFromState();
         skh.cachedItems = rows;
         __paint(rows);
-    }; گر
+    };
     state.more = async () => {
         if (!active() || state.loading) return;
         if (!state.hasMore) { paint(); return; }

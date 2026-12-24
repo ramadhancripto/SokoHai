@@ -314,7 +314,7 @@ window.setMarketMode = function(mode, btnElement) {
 };
 
 window.openCategoryModal = function() {
-    window.closeModals(); 
+    window.closeModals();
     const container = document.getElementById('catGridContainer');
     const showExplorer = function() {
         if (typeof window.skhCategoryExplorerSync === 'function') window.skhCategoryExplorerSync();

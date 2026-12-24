@@ -24,7 +24,8 @@ const { _testing: cards } = require(path.join(ROOT, 'functions', 'user-cards.js'
 let pass = 0, fail = 0;
 const ok = (n, c, i) => { if (c) { pass++; console.log('  PASS ' + n); } else { fail++; console.log('  FAIL ' + n + (i !== undefined ? ' ' + JSON.stringify(i) : '')); } };
 const tok = (uid, extra) => ({ uid, token: Object.assign({ uid, email: uid + '@t.test', email_verified: true }, extra || {}) });
-const ADMIN = tok('ops', { admin: true });
+const ADMIN = tok('ops', { admin: true, firebase: { sign_in_second_factor: 'totp' } });
+const ADMIN_NO_MFA = tok('ops', { admin: true });
 async function call(auth, data) {
   try { return { ok: true, data: await fns.adminSetTrustBadge.run({ data, auth, rawRequest: { headers: {} } }) }; }
   catch (e) { return { ok: false, code: e.code, message: e.message }; }
@@ -55,6 +56,7 @@ ok('four distinct badges are defined', JSON.stringify(Object.keys(_internal.TRUS
 console.log('\n# Authority');
 ok('unauthenticated caller refused', (await call(null, { badge: 'account', targetId: 'sel', action: 'grant', evidenceRef: 'TIN-1', reason: 'hakiki ya nyaraka' })).code === 'unauthenticated');
 ok('seller cannot award themselves a badge', (await call(tok('sel'), { badge: 'account', targetId: 'sel', action: 'grant', evidenceRef: 'x', reason: 'mimi mwenyewe' })).code === 'permission-denied');
+ok('admin without MFA is refused before badge changes', (await call(ADMIN_NO_MFA, { badge: 'account', targetId: 'sel', action: 'grant', evidenceRef: 'BRELA-123', reason: 'Nyaraka zimehakikiwa' })).code === 'failed-precondition' && !(await get('trust_badges/account__user__sel')));
 ok('grant without evidence refused', (await call(ADMIN, { badge: 'account', targetId: 'sel', action: 'grant', reason: 'hakiki ya nyaraka' })).code === 'invalid-argument');
 ok('grant without reason refused', (await call(ADMIN, { badge: 'account', targetId: 'sel', action: 'grant', evidenceRef: 'BRELA-123' })).code === 'invalid-argument');
 ok('unknown badge refused', (await call(ADMIN, { badge: 'super', targetId: 'sel', action: 'grant', evidenceRef: 'x1x', reason: 'jaribio la aina' })).code === 'invalid-argument');
@@ -101,4 +103,4 @@ ok('nobody writes badge records from a browser', !(await rest('PATCH', `${BASE}/
 ok('seller still edits own product normally', await upd(S, 'products/p1', { price: 44000 }));
 
 console.log(`\nTRUST BADGES (emulator): ${pass} passed, ${fail} failed`);
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;
