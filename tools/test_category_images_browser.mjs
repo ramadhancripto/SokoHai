@@ -75,6 +75,8 @@ try {
     imageFits:[...document.querySelectorAll('#categoryModal .cat-icon img')].every(image=>getComputedStyle(image).objectFit==='contain'),
     pending:document.querySelectorAll('#categoryModal .skh-photo-pending').length,
     columns:getComputedStyle(grid).gridTemplateColumns.split(/\s+/).length,
+    background:getComputedStyle(document.querySelector('#categoryModal .category-explorer')).backgroundColor,
+    whiteCards:boxes.every(box=>getComputedStyle(box).backgroundColor==='rgb(255, 255, 255)'),
     scroll:document.documentElement.scrollWidth,
     lastAtBottom:!!lastAtBottom&&lastAtBottom.bottom<=viewport.bottom+1,
     logo:document.querySelector('.top-nav-row .skh-brand-logo')?.getAttribute('src')
@@ -89,6 +91,8 @@ try {
   assert.equal(state.imageFits,true,'category images use contain sizing');
   assert.equal(state.pending,0);
   assert.equal(state.columns,columns,`${columns} responsive category columns`);
+  assert.equal(state.background,'rgb(234, 246, 252)','Categories retains the light-blue background');
+  assert.equal(state.whiteCards,true,'Category cards retain their white background');
   assert.equal(state.scroll,width);
   assert.equal(state.lastAtBottom,true,'the last category can scroll fully into view');
   assert.ok(['assets/img/sokohai-cart-mark.png','assets/img/sokohai-cart-mark-192.webp'].includes(state.logo),'SokoHai brand mark remains visible');

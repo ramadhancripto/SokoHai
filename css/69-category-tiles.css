@@ -235,9 +235,6 @@ html body #categoryModal #catGridContainer > :not(.cat-box) {
 html body #categoryModal {
     background: rgba(17, 44, 34, .38) !important;
 }
-html body #categoryModal .category-explorer {
-    background: #F5FAF7;
-}
 html body #categoryModal .category-explorer__header {
     border-bottom-color: #DCEBE3;
     background: rgba(255, 255, 255, .98);
