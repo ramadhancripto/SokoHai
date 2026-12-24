@@ -168,6 +168,8 @@ t('mtoa huduma mwingine haruhusiwi', () => {
   const g = core.serviceEditGuard(savedDoc, 'u2');
   ok('forbidden', g.ok === false && g.error === 'forbidden');
 });
+t('ownerId ya zamani si ushahidi wa umiliki', () => ok('no_owner', core.serviceEditGuard({ id: 'x', ownerId: 'u1' }, 'u1').error === 'no_owner'));
+t('huduma iliyofutwa haihaririwi', () => ok('deleted', core.serviceEditGuard({ id: 'x', userId: 'u1', status: 'deleted' }, 'u1').error === 'deleted'));
 t('hati isiyo na mmiliki hairuhusiwi', () => ok('no_owner', core.serviceEditGuard({ id: 'x' }, 'u1').error === 'no_owner'));
 t('bila kuingia haruhusiwi', () => ok('auth', core.serviceEditGuard(savedDoc, '').error === 'auth'));
 t('hati isiyopo', () => ok('missing', core.serviceEditGuard(null, 'u1').error === 'missing'));

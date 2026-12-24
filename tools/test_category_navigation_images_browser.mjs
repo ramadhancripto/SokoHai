@@ -91,7 +91,7 @@ try {
  await page.setViewportSize({width:1280,height:900});
  await page.locator('#categoryStrip .cps-open-explorer').click();
  await page.locator('#categoryModal').screenshot({path:save('desktop')});
- const desktop=await page.evaluate(()=>({columns:getComputedStyle(document.getElementById('catGridContainer')).gridTemplateColumns.split(/\\s+/).length,width:document.querySelector('#categoryModal .category-explorer').getBoundingClientRect().width,overflow:document.documentElement.scrollWidth>window.innerWidth}));
+ const desktop=await page.evaluate(()=>({columns:getComputedStyle(document.getElementById('catGridContainer')).gridTemplateColumns.split(/\s+/).length,width:document.querySelector('#categoryModal .category-explorer').getBoundingClientRect().width,overflow:document.documentElement.scrollWidth>window.innerWidth}));
  assert.equal(desktop.columns,7);assert(desktop.width<=1120);assert.equal(desktop.overflow,false);
  console.log(`PASS navigation: ${expected.length} buyer categories render once; Gundua Soko, Kategoria zote, Zaidi, category selection, All reset and Back work with immediate feed refresh. Mobile and desktop screenshots saved (local mock cloud; external URLs blocked).`);
 }finally{await browser.close()}

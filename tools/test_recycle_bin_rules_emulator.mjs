@@ -3,8 +3,13 @@
 // Physical delete stays forbidden; only the owner (or managing agent) may purge; only archived listings can be purged.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 const host = process.env.FIRESTORE_EMULATOR_HOST; if (!host) throw Error('FIRESTORE_EMULATOR_HOST is required');
 const project = 'demo-sokohai', base = `http://${host}/v1/projects/${project}/databases/(default)/documents`;
+const admin = require('../functions/node_modules/firebase-admin');
+admin.initializeApp({ projectId: project });
+const adminDb = admin.firestore();
 // load THIS checkout's rules into the emulator
 const rules = fs.readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
 const lr = await fetch(`http://${host}/emulator/v1/projects/${project}:securityRules`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ rules: { files: [{ name: 'firestore.rules', content: rules }] } }) });
@@ -14,6 +19,8 @@ function token(uid) { const n = Math.floor(Date.now() / 1000); return b64({ alg:
 function enc(v) { if (v === null) return { nullValue: null }; if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v }; if (typeof v === 'boolean') return { booleanValue: v }; if (typeof v === 'string') return { stringValue: v }; if (Array.isArray(v)) return { arrayValue: { values: v.map(enc) } }; return { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, enc(x)])) } }; }
 const f = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, enc(v)]));
 async function req(method, path, tok, data, query = '') { const r = await fetch(base + '/' + path + query, { method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: data ? JSON.stringify({ fields: f(data) }) : undefined }); return { status: r.status, body: await r.text() }; }
+async function patchFields(collection, id, tok, data) { return req('PATCH', collection + '/' + id, tok, data, '?' + Object.keys(data).map(k => 'updateMask.fieldPaths=' + encodeURIComponent(k)).join('&') + '&currentDocument.exists=true'); }
+async function runQuery(tok, structuredQuery) { const r = await fetch(base + ':runQuery', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ structuredQuery }) }); return { status: r.status, rows: await r.json() }; }
 const set = (id, data) => req('PATCH', 'products/' + id, 'owner', data);
 const patch = (id, tok, data) => req('PATCH', 'products/' + id, tok, data, '?' + Object.keys(data).map(k => 'updateMask.fieldPaths=' + encodeURIComponent(k)).join('&') + '&currentDocument.exists=true');
 const T = Date.now().toString(36);

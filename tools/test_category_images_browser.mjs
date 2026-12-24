@@ -16,6 +16,10 @@ fs.mkdirSync(screenshotDir,{recursive:true});
 const browser=await chromium.launch();
 try {
  const page=await browser.newPage({viewport:{width:320,height:900}});
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  return ['127.0.0.1','localhost','::1'].includes(url.hostname)?route.continue():route.abort();
+ });
  await page.goto(`http://127.0.0.1:${port}/`,{waitUntil:'load'});
  await page.waitForFunction(()=>window.previewReady);
  await page.evaluate(async()=>{
@@ -67,6 +71,7 @@ try {
     images:document.querySelectorAll('#categoryModal .cat-icon img').length,
     broken:[...document.querySelectorAll('#categoryModal .cat-icon img')].filter(image=>!image.naturalWidth).map(image=>image.getAttribute('src')),
     nonSquare:frames.filter(rect=>Math.abs(rect.width-rect.height)>1).length,
+    maxFrameSize:Math.max(...frames.map(rect=>rect.width)),
     imageFits:[...document.querySelectorAll('#categoryModal .cat-icon img')].every(image=>getComputedStyle(image).objectFit==='contain'),
     pending:document.querySelectorAll('#categoryModal .skh-photo-pending').length,
     columns:getComputedStyle(grid).gridTemplateColumns.split(/\s+/).length,
@@ -75,11 +80,12 @@ try {
     logo:document.querySelector('.top-nav-row .skh-brand-logo')?.getAttribute('src')
    };
   });
-  const columns=width<600?3:width<900?4:5;
+  const columns=width<600?4:width<900?5:7;
   assert.equal(state.boxes,expected);
   assert.equal(state.images,state.boxes);
   assert.deepEqual(state.broken,[]);
   assert.equal(state.nonSquare,0,'category image frames are square');
+  assert.equal(state.maxFrameSize,width<600?48:width<900?58:72,'category image frames remain compact at each breakpoint');
   assert.equal(state.imageFits,true,'category images use contain sizing');
   assert.equal(state.pending,0);
   assert.equal(state.columns,columns,`${columns} responsive category columns`);
