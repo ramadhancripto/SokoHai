@@ -20,7 +20,7 @@ const PRICE_EXEMPT = ['quotation_required', 'negotiable'];
 export function serviceEditGuard(doc, uid) {
     if (!doc || !doc.id) return { ok: false, error: 'missing' };
     if (!uid) return { ok: false, error: 'auth' };
-    const owner = String(doc.userId || doc.ownerId || '');
+    const owner = String(doc.userId || '');
     if (!owner) return { ok: false, error: 'no_owner' };
     if (owner !== uid) return { ok: false, error: 'forbidden' };
     return { ok: true, error: '' };

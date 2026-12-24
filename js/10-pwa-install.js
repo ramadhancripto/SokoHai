@@ -128,6 +128,8 @@
                 }
                 if (loaded !== release.sizeBytes) throw new Error('download-size');
                 var blob = new Blob(chunks, { type: 'application/vnd.android.package-archive' });
+                var apkHeader = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+                if (apkHeader.length !== 4 || apkHeader[0] !== 0x50 || apkHeader[1] !== 0x4b || apkHeader[2] !== 0x03 || apkHeader[3] !== 0x04) throw new Error('download-format');
                 if (release.checksum) {
                     if (!window.crypto || !window.crypto.subtle || typeof window.crypto.subtle.digest !== 'function') throw new Error('download-checksum-unavailable');
                     var digest = await window.crypto.subtle.digest('SHA-256', await blob.arrayBuffer());

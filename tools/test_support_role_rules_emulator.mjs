@@ -26,6 +26,7 @@ const RID = 'SR-OD12' + T;
 await fetch(`${DOC}/support_requests/${RID}`, { method: 'PATCH', headers: H('owner'), body: JSON.stringify(f({ reference: RID, uid: 'requester', category: 'privacy', subject: 'Futa akaunti yangu', description: 'Naomba data yangu ifutwe kabisa tafadhali.', relatedRef: '', status: 'open', createdAt: new Date().toISOString(), appVersion: '', page: '/' })) });
 await fetch(`${DOC}/orders/od12${T}`, { method: 'PATCH', headers: H('owner'), body: JSON.stringify(f({ buyerId: 'requester', sellerId: 's', amount: 1000, status: 'held' })) });
 const SUP = jwt('sup1', { role: 'support' }), USER = jwt('requester'), OTHER = jwt('someone'), ADM = jwt('adm1', { admin: true });
+const FINANCE = jwt('fin1', { admin: true, role: 'financeAdmin' });
 const get = (t, p) => fetch(`${DOC}/${p}`, { headers: H(t) }).then((r) => r.status);
 const list = (t, col) => fetch(`${DOC}:runQuery`, { method: 'POST', headers: H(t), body: JSON.stringify({ structuredQuery: { from: [{ collectionId: col }], limit: 20 } }) }).then((r) => r.status);
 const patch = (t, p, o) => fetch(`${DOC}/${p}?${Object.keys(o).map((k) => 'updateMask.fieldPaths=' + k).join('&')}`, { method: 'PATCH', headers: H(t), body: JSON.stringify(f(o)) }).then((r) => r.status);
@@ -44,5 +45,7 @@ s = await get(USER, `support_requests/${RID}`); ok(s === 200, 'requester still r
 s = await get(OTHER, `support_requests/${RID}`); ok(s === 403, 'another user still cannot read it', s);
 s = await list(OTHER, 'support_requests'); ok(s === 403, 'another user cannot list all requests', s);
 s = await get(ADM, `support_requests/${RID}`); ok(s === 200, 'admin unchanged', s);
+s = await get(FINANCE, `support_requests/${RID}`); ok(s === 403, 'financeAdmin claim cannot inherit general admin reads', s);
+s = await list(FINANCE, 'users'); ok(s === 403, 'financeAdmin claim cannot list users', s);
 console.log(`\nSUPPORT ROLE RULES: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
