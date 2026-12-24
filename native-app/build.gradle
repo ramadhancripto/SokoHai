@@ -34,12 +34,27 @@ android {
     namespace 'com.sokohai.app'
     compileSdk 36
 
+    // [APK RELEASE 2026-12-24] versionCode/versionName are overridable from the command line
+    // (tools/release_android.mjs passes -PSKH_VERSION_NAME/-PSKH_VERSION_CODE) so a release
+    // build is always built with the exact identity the website advertises. The literals are
+    // only the fallback for a plain local build.
+    def releaseVersionName = (project.findProperty('SKH_VERSION_NAME')
+        ?: System.getenv('SKH_VERSION_NAME') ?: '1.0.0').toString()
+    def releaseVersionCodeRaw = (project.findProperty('SKH_VERSION_CODE')
+        ?: System.getenv('SKH_VERSION_CODE') ?: '1').toString()
+    if (!releaseVersionName.matches(/\\d+\\.\\d+\\.\\d+.*/)) {
+        throw new GradleException("SKH_VERSION_NAME must look like X.Y.Z (got '${releaseVersionName}')")
+    }
+    if (!releaseVersionCodeRaw.matches(/\\d+/)) {
+        throw new GradleException("SKH_VERSION_CODE must be a positive integer (got '${releaseVersionCodeRaw}')")
+    }
+
     defaultConfig {
         applicationId "com.sokohai.app"
         minSdk 24
         targetSdk 36
-        versionCode 1
-        versionName "1.0.0"
+        versionCode releaseVersionCodeRaw.toInteger()
+        versionName releaseVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary true

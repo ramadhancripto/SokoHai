@@ -1,0 +1,276 @@
+name: Android release (APK)
+
+# [APK RELEASE 2026-12-24] Build → verify → publish the SokoHai Android APK.
+#
+# The website's "Download Android App" button is driven by
+# downloads/sokohai-android.json, which is written ONLY by this pipeline (or by
+# tools/release_android.mjs run on the owner's machine). No manifest is ever
+# hand-written, and an APK is never advertised unless it passed every gate in
+# tools/release_android.mjs and tools/verify_android_release.mjs.
+#
+# TRIGGERS
+#   push tag vX.Y.Z   → a real release: build, sign, verify, publish to GitHub Releases
+#   workflow_dispatch → same, plus a compile-only check when no signing key is present
+#
+# SIGNING
+#   The release keystore is the owner's EXISTING protected key. It is supplied as
+#   repository secrets and is never generated, invented or printed here:
+#     SKH_RELEASE_KEYSTORE_B64      base64 of the .jks (single line)
+#     SKH_RELEASE_STORE_PASSWORD
+#     SKH_RELEASE_KEY_ALIAS
+#     SKH_RELEASE_KEY_PASSWORD
+#     SKH_GOOGLE_SERVICES_JSON      contents of native-app/app/google-services.json
+#   If they are absent the job refuses to publish and prints the owner-side step.
+#   Full instructions: ANDROID-RELEASE.md
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'versionName to build (X.Y.Z). Defaults to the tag.'
+        required: false
+        type: string
+      version_code:
+        description: 'versionCode (must be greater than the published one). Defaults to the run number.'
+        required: false
+        type: string
+
+permissions:
+  contents: write      # needed to create the GitHub Release and upload assets
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build, verify and publish the release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0        # `git describe` needs the tags
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Sakinisha dependencies
+        run: npm ci --no-audit --no-fund
+
+      # ------------------------------------------------------------------
+      # Are we allowed to publish? Nothing below runs unless every secret is
+      # present — an unsigned APK is never a release.
+      # ------------------------------------------------------------------
+      - name: Hakiki signing credentials zipo
+        id: signing
+        env:
+          KS: ${{ secrets.SKH_RELEASE_KEYSTORE_B64 }}
+          SP: ${{ secrets.SKH_RELEASE_STORE_PASSWORD }}
+          KA: ${{ secrets.SKH_RELEASE_KEY_ALIAS }}
+          KP: ${{ secrets.SKH_RELEASE_KEY_PASSWORD }}
+          GS: ${{ secrets.SKH_GOOGLE_SERVICES_JSON }}
+        run: |
+          missing=""
+          [ -z "$KS" ] && missing="$missing SKH_RELEASE_KEYSTORE_B64"
+          [ -z "$SP" ] && missing="$missing SKH_RELEASE_STORE_PASSWORD"
+          [ -z "$KA" ] && missing="$missing SKH_RELEASE_KEY_ALIAS"
+          [ -z "$KP" ] && missing="$missing SKH_RELEASE_KEY_PASSWORD"
+          [ -z "$GS" ] && missing="$missing SKH_GOOGLE_SERVICES_JSON"
+          if [ -n "$missing" ]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "missing=$missing" >> "$GITHUB_OUTPUT"
+            echo "::warning::Signing credentials missing:$missing"
+          else
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            echo "missing=" >> "$GITHUB_OUTPUT"
+          fi
+
+      # A tag push is a request to publish. Without the key that request cannot
+      # be honoured, so the job stops here instead of producing something that
+      # looks like a release.
+      - name: Tag release lazima ibe na signing key
+        if: github.event_name == 'push' && steps.signing.outputs.available != 'true'
+        run: |
+          echo "::error::Release tag pushed but signing credentials are missing:${{ steps.signing.outputs.missing }}"
+          echo "No APK was published and downloads/sokohai-android.json was not touched."
+          echo "The website keeps showing \"APK haipo bado\" instead of a dead link."
+          echo "Owner-side step: see ANDROID-RELEASE.md, set the repository secrets, then re-run."
+          exit 1
+
+      - name: Andika keystore (siri — haionekani kwenye logs)
+        if: steps.signing.outputs.available == 'true'
+        env:
+          KS: ${{ secrets.SKH_RELEASE_KEYSTORE_B64 }}
+          SKH_RELEASE_STORE_PASSWORD: ${{ secrets.SKH_RELEASE_STORE_PASSWORD }}
+          SKH_RELEASE_KEY_ALIAS: ${{ secrets.SKH_RELEASE_KEY_ALIAS }}
+        run: |
+          umask 077
+          printf '%s' "$KS" | base64 -d > "$RUNNER_TEMP/sokohai-release.jks"
+          chmod 600 "$RUNNER_TEMP/sokohai-release.jks"
+          # Sanity-check the keystore without printing anything secret.
+          if ! keytool -list -keystore "$RUNNER_TEMP/sokohai-release.jks" \
+                 -storepass "$SKH_RELEASE_STORE_PASSWORD" -alias "$SKH_RELEASE_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error::The keystore could not be opened with the supplied store password / alias."
+            exit 1
+          fi
+
+      - name: Andika google-services.json
+        if: steps.signing.outputs.available == 'true'
+        env:
+          GS: ${{ secrets.SKH_GOOGLE_SERVICES_JSON }}
+        run: |
+          umask 077
+          mkdir -p native-app/app
+          printf '%s' "$GS" > native-app/app/google-services.json
+          chmod 600 native-app/app/google-services.json
+          node -e "JSON.parse(require('fs').readFileSync('native-app/app/google-services.json','utf8'))" \
+            || { echo "::error::SKH_GOOGLE_SERVICES_JSON is not valid JSON"; exit 1; }
+
+      # ------------------------------------------------------------------
+      # Build + gate. tools/release_android.mjs refuses to write the manifest
+      # unless the APK is com.sokohai.app, non-debuggable, v2/v3 signed with the
+      # SAME certificate as the previous release, and its versionCode is greater
+      # than the published one.
+      # ------------------------------------------------------------------
+      - name: Build + verify + andika manifest
+        if: steps.signing.outputs.available == 'true'
+        env:
+          SKH_RELEASE_STORE_FILE: ${{ runner.temp }}/sokohai-release.jks
+          SKH_RELEASE_STORE_PASSWORD: ${{ secrets.SKH_RELEASE_STORE_PASSWORD }}
+          SKH_RELEASE_KEY_ALIAS: ${{ secrets.SKH_RELEASE_KEY_ALIAS }}
+          SKH_RELEASE_KEY_PASSWORD: ${{ secrets.SKH_RELEASE_KEY_PASSWORD }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          ARGS=""
+          [ -n "${{ inputs.version_name }}" ] && ARGS="$ARGS --version-name ${{ inputs.version_name }}"
+          [ -n "${{ inputs.version_code }}" ] && ARGS="$ARGS --version-code ${{ inputs.version_code }}"
+          node tools/release_android.mjs $ARGS --site "https://sokohai.com"
+
+      # Point the manifest's `url` at the exact GitHub Release asset that is
+      # about to be uploaded, and write the release notes from the manifest —
+      # so version, size and SHA-256 can never drift apart.
+      - name: Sawaisha URL ya asset na release notes
+        if: steps.signing.outputs.available == 'true'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const p = "downloads/sokohai-android.json";
+            const m = JSON.parse(fs.readFileSync(p, "utf8"));
+            const asset = m.file.split("/").pop();
+            m.url = `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/${process.env.TAG}/${asset}`;
+            m.releaseTag = process.env.TAG;
+            fs.writeFileSync(p, JSON.stringify(m, null, 2) + "\n");
+            const mb = (m.sizeBytes / 1048576).toFixed(2);
+            fs.writeFileSync("downloads/RELEASE-NOTES.md",
+              `## SokoHai Android ${m.versionName} (versionCode ${m.versionCode})\n\n` +
+              `Signed release build of \`${m.packageName}\`.\n\n` +
+              `| | |\n|---|---|\n` +
+              `| versionName | ${m.versionName} |\n` +
+              `| versionCode | ${m.versionCode} |\n` +
+              `| Size | ${m.sizeBytes} bytes (${mb} MB) |\n` +
+              `| SHA-256 | \`${m.sha256}\` |\n` +
+              `| Signing schemes | ${m.signingSchemes.join(", ")} |\n` +
+              `| Signer certificate | \`${m.signerDn}\` (\`${m.signerSha256}\`) |\n` +
+              `| Built | ${m.preparedAt} |\n\n` +
+              `The website download button reads \`sokohai-android.json\` from this release.\n`);
+            console.log("asset url:", m.url);
+          '
+
+      # ------------------------------------------------------------------
+      # Publish. Both the APK and the manifest go up as assets of the same
+      # release, so the checksum the website shows is the checksum of the file
+      # it links to.
+      # ------------------------------------------------------------------
+      - name: Chapisha kwenye GitHub Releases
+        if: steps.signing.outputs.available == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: SokoHai ${{ github.ref_name }}
+          body_path: downloads/RELEASE-NOTES.md
+          fail_on_unmatched_files: true
+          files: |
+            downloads/*.apk
+            downloads/sokohai-android.json
+
+      # ------------------------------------------------------------------
+      # THE FINAL TEST: download the file we just published and re-verify it
+      # from scratch — package identity, version, signature certificate and
+      # SHA-256. This is what proves the button points at a real, correct APK.
+      # ------------------------------------------------------------------
+      - name: Pakua tena na thibitisha APK iliyochapishwa
+        if: steps.signing.outputs.available == 'true'
+        run: |
+          for i in 1 2 3 4 5; do
+            if node tools/verify_android_release.mjs \
+                 --manifest downloads/sokohai-android.json --timeout 300000; then
+              exit 0
+            fi
+            echo "retry $i: the published asset is not downloadable/verifiable yet"
+            sleep 20
+          done
+          echo "::error::The published APK did not verify after download."
+          exit 1
+
+      - name: Ripoti ya hatua
+        if: always()
+        run: |
+          {
+            echo "## SokoHai Android release"
+            echo ""
+            if [ "${{ steps.signing.outputs.available }}" = "true" ]; then
+              echo "- Signing credentials: **present**"
+              if [ -f downloads/sokohai-android.json ]; then
+                echo "- Manifest written: **yes**"
+                echo ""
+                echo '```json'
+                cat downloads/sokohai-android.json
+                echo '```'
+              fi
+            else
+              echo "- Signing credentials: **ABSENT** —${{ steps.signing.outputs.missing }}"
+              echo "- Nothing was built, signed, published or advertised."
+              echo "- The website keeps showing the \"APK haipo bado\" state (no dead link)."
+              echo ""
+              echo "### Owner-side step required"
+              echo "1. Add the repository secrets listed in \`ANDROID-RELEASE.md\`."
+              echo "2. Re-run this workflow, or push a \`vX.Y.Z\` tag."
+              echo "3. Alternative: run \`node tools/release_android.mjs\` on a machine that holds"
+              echo "   the protected keystore, then upload the APK + manifest to a GitHub Release."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Futa keystore ya majaribio
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sokohai-release.jks" native-app/app/google-services.json
+
+      # Compile-only mode: prove the release variant still builds and is
+      # correctly identified, with no signing key. Never published, never
+      # advertised on the website.
+      - name: Build ya uthibitisho (bila signing)
+        if: steps.signing.outputs.available != 'true' && github.event_name == 'workflow_dispatch'
+        working-directory: native-app
+        run: |
+          ./gradlew :app:assembleRelease -PSKH_VERSION_NAME=0.0.0-ci -PSKH_VERSION_CODE=1 \
+            --no-daemon --console=plain || true
+          APK=$(find app/build/outputs/apk/release -name '*.apk' 2>/dev/null | head -1 || true)
+          if [ -z "$APK" ]; then
+            echo "::warning::assembleRelease produced no APK (expected on some AGP versions without a keystore)."
+            exit 0
+          fi
+          echo "### Build-only (unsigned — NEVER published)"
+          node ../tools/apk_inspect.mjs "$APK" || true

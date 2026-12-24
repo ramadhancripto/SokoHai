@@ -261,6 +261,7 @@ window.skhMountWordmarks = function(root){
 <link rel="stylesheet" href="css/87-taxonomy-automatch.css?v=20261207t"><!-- [TAXONOMY AUTO-MATCH 2026-12-07] Live auto-match banner, quick-specs chips & transport/service feature pills -->
 <link rel="stylesheet" href="css/88-chat-hub.css?v=20261216inbox1"><!-- [CHAT HUB 2026-12-16] Chat inbox scrollport + mobile composer width/height -->
 <link rel="stylesheet" href="css/89-sokopay-ds.css?v=20261212sp1"><!-- [SOKOPAY UI 2026-12-12] design system, sidebar/drawer, KPI cards, button system, transactions table/cards -->
+<link rel="stylesheet" href="css/90-android-download.css?v=20261224apk1"><!-- [APK DOWNLOAD UI 2026-12-24] "Download Android App" card + Android offer strip; driven by downloads/sokohai-android.json -->
 <link rel="stylesheet" href="css/90-content-layout.css?v=20261214content1"><!-- [RESPONSIVE CONTENT 2026-12-14] feed/media geometry, overflow-safe cards, one-row discovery rails -->
 <link rel="stylesheet" href="css/91-a11y.css?v=20261216a11y1"><!-- skip link, focus-visible, contrast/large-text prefs -->
 <meta name="skh-build" content="HEADER-R6w-2026-12-07">
@@ -3597,6 +3598,33 @@ if(document.readyState==='complete')setTimeout(r,60);else window.addEventListene
                 <button type="button" onclick="window.skhOpenRequestInbox ? skhOpenRequestInbox() : updateApp('bidhaa')"><span class="skh-ico" data-ico="scales" aria-hidden="true"></span><b data-i18n="hq_nego">Patana Bei</b></button>
                 <button type="button" onclick="updateApp('delivery')"><span class="skh-ico" data-ico="truck" aria-hidden="true"></span><b data-i18n="hq_ship">Usafirishaji</b></button>
             </nav>
+        </section>
+
+        <!-- [APK DOWNLOAD UI 2026-12-24] "Download Android App" card.
+             Normal document flow (never a fixed overlay), green/white SokoHai branding,
+             works on desktop and on Android browsers.
+             js/10-pwa-install.js fills it from downloads/sokohai-android.json — the
+             manifest written by tools/release_android.mjs / .github/workflows/android-release.yml.
+             Until a signed release exists it shows an explicit "haipo bado" state and a
+             DISABLED control: no placeholder URL, no dead link, no fake success. -->
+        <section class="skh-apk-card" id="skhApkCard" data-skh-apk-state="loading"
+                 aria-labelledby="skhApkCardTitle" aria-describedby="skhApkCardText">
+            <span class="skh-apk-card__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
+                    <path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.88 3.24a11.4 11.4 0 0 0-9.8 0L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A11.6 11.6 0 0 0 3 16.5h18a11.6 11.6 0 0 0-3.4-7.02zM7.5 14.1a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2zm9 0a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2z"/>
+                </svg>
+            </span>
+            <span class="skh-apk-card__body">
+                <span class="skh-apk-card__title" id="skhApkCardTitle">Pakua Programu ya SokoHai</span>
+                <span class="skh-apk-card__text" id="skhApkCardText">Inapakia taarifa za toleo la Android…</span>
+                <span class="skh-apk-card__meta" id="skhApkCardMeta" hidden></span>
+            </span>
+            <span class="skh-apk-card__ctaslot" id="skhApkCardCtaSlot">
+                <button type="button" class="skh-apk-card__cta" id="skhApkCardCta" disabled aria-disabled="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span>Download Android App</span>
+                </button>
+            </span>
         </section>
 
         <section class="cps-section" id="categoryStrip" aria-labelledby="cpsTitle">
