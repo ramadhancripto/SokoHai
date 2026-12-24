@@ -23,12 +23,13 @@
         var url = meta && String(meta.content || '').trim();
         var version = meta && String(meta.getAttribute('data-version') || '').replace(/[^0-9A-Za-z._-]/g, '').slice(0, 32);
         var sizeBytes = meta ? Number(meta.getAttribute('data-size')) : NaN;
-        if (!url || !version || !Number.isSafeInteger(sizeBytes) || sizeBytes <= 0) return null;
+        var checksum = meta && String(meta.getAttribute('data-sha256') || '').trim().toLowerCase();
+        if (!url || !version || !Number.isSafeInteger(sizeBytes) || sizeBytes <= 0 || (checksum && !/^[a-f0-9]{64}$/.test(checksum))) return null;
         try {
             var parsed = new URL(url, location.href);
             if (parsed.protocol !== 'https:' || parsed.hostname !== 'sokohai.com' ||
                 !/^\/downloads\/[A-Za-z0-9._-]+\.apk$/i.test(parsed.pathname) || parsed.search || parsed.hash) return null;
-            return { url: parsed.href, version: version, sizeBytes: sizeBytes, meta: meta };
+            return { url: parsed.href, version: version, sizeBytes: sizeBytes, checksum: checksum, meta: meta };
         } catch (e) { return null; }
     }
 
@@ -72,6 +73,89 @@
         download.setAttribute('rel', 'noopener');
         download.setAttribute('aria-label', 'Pakua APK ya SokoHai, toleo ' + release.version);
 
+        var downloadStatus = document.createElement('div');
+        downloadStatus.className = 'skh-apk-status';
+        downloadStatus.hidden = true;
+        downloadStatus.setAttribute('role', 'status');
+        downloadStatus.setAttribute('aria-live', 'polite');
+        var progress = document.createElement('progress');
+        progress.className = 'skh-apk-progress';
+        progress.max = 100;
+        progress.value = 0;
+        progress.setAttribute('aria-label', 'Maendeleo ya upakuaji wa APK');
+        var statusText = document.createElement('small');
+        downloadStatus.appendChild(progress);
+        downloadStatus.appendChild(statusText);
+
+        download.addEventListener('click', async function (event) {
+            event.preventDefault();
+            if (download.getAttribute('aria-busy') === 'true') return;
+            download.setAttribute('aria-busy', 'true');
+            download.textContent = 'Inapakua…';
+            downloadStatus.hidden = false;
+            progress.hidden = false;
+            progress.value = 0;
+            statusText.textContent = 'Inajiandaa kupakua…';
+            try {
+                var response = await window.fetch(release.url, { cache: 'no-store', credentials: 'omit' });
+                if (!response || !response.ok) throw new Error('download-http');
+                var chunks = [];
+                var loaded = 0;
+                function updateProgress() {
+                    progress.value = Math.min(100, Math.round(loaded / release.sizeBytes * 100));
+                    statusText.textContent = 'Inapakua ' + (loaded / 1048576).toFixed(1) + ' / ' + (release.sizeBytes / 1048576).toFixed(1) + ' MB';
+                }
+                if (response.body && typeof response.body.getReader === 'function') {
+                    var reader = response.body.getReader();
+                    while (true) {
+                        var result = await reader.read();
+                        if (result.done) break;
+                        if (!result.value || !result.value.length) continue;
+                        loaded += result.value.length;
+                        if (loaded > release.sizeBytes) {
+                            try { await reader.cancel(); } catch (e) {}
+                            throw new Error('download-size');
+                        }
+                        chunks.push(result.value);
+                        updateProgress();
+                    }
+                } else {
+                    var buffer = await response.arrayBuffer();
+                    loaded = buffer.byteLength;
+                    if (loaded > release.sizeBytes) throw new Error('download-size');
+                    chunks.push(buffer);
+                    updateProgress();
+                }
+                if (loaded !== release.sizeBytes) throw new Error('download-size');
+                var blob = new Blob(chunks, { type: 'application/vnd.android.package-archive' });
+                if (release.checksum) {
+                    if (!window.crypto || !window.crypto.subtle || typeof window.crypto.subtle.digest !== 'function') throw new Error('download-checksum-unavailable');
+                    var digest = await window.crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+                    var actualChecksum = Array.prototype.map.call(new Uint8Array(digest), function (byte) { return byte.toString(16).padStart(2, '0'); }).join('');
+                    if (actualChecksum !== release.checksum) throw new Error('download-checksum');
+                }
+                var objectUrl = URL.createObjectURL(blob);
+                var save = document.createElement('a');
+                save.href = objectUrl;
+                save.download = release.url.split('/').pop() || 'sokohai.apk';
+                save.hidden = true;
+                document.body.appendChild(save);
+                save.click();
+                save.remove();
+                window.setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 1000);
+                progress.value = 100;
+                statusText.textContent = 'Upakuaji umekamilika.';
+            } catch (error) {
+                progress.hidden = true;
+                statusText.textContent = error && error.message === 'download-checksum'
+                    ? 'Faili halijapita ukaguzi wa usalama. Jaribu tena baadaye.'
+                    : 'Upakuaji umeshindikana. Kagua intaneti kisha ujaribu tena.';
+            } finally {
+                download.removeAttribute('aria-busy');
+                download.textContent = 'Pakua SokoHai App';
+            }
+        });
+
         var move = document.createElement('button');
         move.className = 'skh-apk-move';
         move.type = 'button';
@@ -95,6 +179,7 @@
         card.appendChild(copy);
         card.appendChild(move);
         card.appendChild(download);
+        card.appendChild(downloadStatus);
         card.appendChild(dismiss);
         widget.appendChild(card);
         widget.appendChild(restore);

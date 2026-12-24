@@ -32,6 +32,24 @@ async function shown(options) {
   return !!w.document.getElementById('skhApkDownloadWidget');
 }
 
+async function runDownload(response, attrs = 'data-version="1.0.0" data-size="3" data-build="release"') {
+  const w = await jsdomPage({ attrs });
+  let savedAs = '';
+  w.fetch = async () => response;
+  Object.defineProperty(w.crypto, 'subtle', { configurable: true, value: { digest: async () => new Uint8Array(32).buffer } });
+  w.URL.createObjectURL = () => 'blob:apk-fixture';
+  w.URL.revokeObjectURL = () => {};
+  const nativeClick = w.HTMLAnchorElement.prototype.click;
+  w.HTMLAnchorElement.prototype.click = function () {
+    if (this.href === 'blob:apk-fixture') savedAs = this.download;
+    else nativeClick.call(this);
+  };
+  const download = w.document.querySelector('.skh-apk-download');
+  download.click();
+  await new Promise(resolve => setTimeout(resolve, 30));
+  return { w, download, savedAs };
+}
+
 async function installBrowserWidget(page) {
   await page.addStyleTag({ content: CSS });
   await page.addScriptTag({ content: SRC });
@@ -61,6 +79,18 @@ check('desktop browser also receives the configured widget', await shown({ ua: '
 check('a previously dismissed widget offers restore instead of disappearing permanently', (await jsdomPage({ dismissed: true })).document.querySelector('.skh-apk-restore')?.hidden === false);
 check('release metadata is not labelled as a debug build', !/debug/i.test((await jsdomPage({ attrs: 'data-version="2.0.0" data-size="5242880" data-build="release"' })).document.querySelector('#skhApkDownloadWidget')?.textContent || ''));
 check('metadata is rendered as text and sanitized', !/[<>]/.test((await jsdomPage({ attrs: 'data-version="<img src=x>" data-size="5242880" data-build="release"' })).document.querySelector('#skhApkDownloadWidget')?.textContent || ''));
+check('malformed SHA-256 metadata suppresses the download widget', !(await shown({ attrs: 'data-version="1.0.0" data-size="3" data-sha256="not-a-checksum"' })));
+const apkBytes = new Uint8Array([65, 80, 75]);
+const apkResponse = { ok: true, body: null, arrayBuffer: async () => apkBytes.buffer };
+const completeDownload = await runDownload(apkResponse, `data-version="1.0.0" data-size="3" data-build="release" data-sha256="${'0'.repeat(64)}"`);
+check('download streams through the configured checksum and saves the APK filename', completeDownload.savedAs === 'sokohai-test-fixture.apk' && /Upakuaji umekamilika/.test(completeDownload.w.document.querySelector('.skh-apk-status')?.textContent || ''));
+check('download reports exact completed progress and clears busy state', completeDownload.w.document.querySelector('.skh-apk-progress')?.value === 100 && !completeDownload.download.hasAttribute('aria-busy'));
+const failedDownload = await runDownload({ ok: false });
+check('HTTP download failures show a retryable error without a false success', /Upakuaji umeshindikana/.test(failedDownload.w.document.querySelector('.skh-apk-status')?.textContent || '') && !failedDownload.download.hasAttribute('aria-busy'));
+const wrongSizeDownload = await runDownload({ ok: true, body: null, arrayBuffer: async () => new Uint8Array([65, 80]).buffer });
+check('download size mismatches are rejected', /Upakuaji umeshindikana/.test(wrongSizeDownload.w.document.querySelector('.skh-apk-status')?.textContent || '') && !wrongSizeDownload.savedAs);
+const wrongChecksumDownload = await runDownload(apkResponse, `data-version="1.0.0" data-size="3" data-build="release" data-sha256="${'1'.repeat(64)}"`);
+check('checksum mismatches are rejected and reported as a security error', /Faili halijapita ukaguzi wa usalama/.test(wrongChecksumDownload.w.document.querySelector('.skh-apk-status')?.textContent || '') && !wrongChecksumDownload.savedAs);
 
 const browser = await chromium.launch({ args: ['--no-sandbox'] });
 try {
