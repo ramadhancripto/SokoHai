@@ -557,7 +557,8 @@
         try { var h = document.getElementById(MOUNT); if (h && h.dataset.built === '1') { h.dataset.built = '0'; buildStrip(); } } catch (e) {}
         try { var en = isEN(), set = function (sel, t) { document.querySelectorAll(sel).forEach(function (x) { x.textContent = t; }); };
             set('#categoryStrip #cpsTitle .cps-t-m', en ? 'Explore the market' : 'Gundua Soko'); set('#categoryStrip #cpsTitle .cps-t-d', en ? 'Product categories' : 'Kategoria za Bidhaa');
-            set('#categoryStrip .cps-more .cps-t-m', en ? 'All categories' : 'Kategoria zote'); set('#categoryStrip .cps-more .cps-t-d', en ? 'See all' : 'Tazama Zote'); } catch (e) {}
+            set('#categoryStrip .cps-more .cps-t-m', en ? 'All categories' : 'Kategoria zote'); set('#categoryStrip .cps-more .cps-t-d', en ? 'See all' : 'Tazama Zote');
+            var explorer = document.querySelector('#categoryStrip .cps-open-explorer'); if (explorer) explorer.setAttribute('aria-label', en ? 'Open Explore the Market, all categories' : 'Fungua Gundua Soko, kategoria zote'); } catch (e) {}
     });
     function boot() {
         buildStrip();

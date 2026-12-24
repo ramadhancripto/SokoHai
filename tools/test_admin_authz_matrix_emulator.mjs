@@ -57,7 +57,7 @@ await test('financeAdmin cannot grant Super Admin and the refusal is audited', a
   const code = await run('adminSetRole', finance, { uid: 'victim' + T, role: 'superAdmin', reason: 'attempt role escalation' });
   ok(code === 'permission-denied', 'role grant refused (' + code + ')');
   const rows = await db.collection('admin_audit_log').where('action', '==', 'ROLE_SET').get();
-  const entry = rows.docs.map(d => d.data()).find(d => d.actorUid === finance.uid && (d.target || {}).uid === 'victim' + T);
+  const entry = rows.docs.map(d => d.data()).find(d => d.actorUid === finance.uid && d.target === 'victim' + T);
   ok(!!entry && entry.result === 'denied' && entry.actorRole === 'financeAdmin', 'denial audit records actor role and target');
 });
 

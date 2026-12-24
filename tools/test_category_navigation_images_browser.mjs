@@ -37,15 +37,14 @@ try {
  await page.addScriptTag({url:'/js/app/83-category-photos.js'});
  await page.waitForFunction(()=>document.querySelectorAll('#categoryPhotoStrip .cps-card').length>0);
  await page.locator('#categoryStrip').screenshot({path:save('home')});
+ await page.locator('#categoryPhotoStrip .cps-card--more').scrollIntoViewIfNeeded();
  const carousel=await page.evaluate(()=>{
   const strip=document.getElementById('categoryPhotoStrip');
-  const moreCard=strip.querySelector('.cps-card--more');
-  moreCard.scrollIntoView({block:'nearest',inline:'end'});
-  const more=moreCard.getBoundingClientRect();
+  const more=strip.querySelector('.cps-card--more').getBoundingClientRect();
   const bounds=strip.getBoundingClientRect();
-  return {count:strip.querySelectorAll('.cps-card').length,moreVisible:more.left>=bounds.left-1&&more.right<=bounds.right+1,overflow:strip.scrollWidth>strip.clientWidth};
+  return {count:strip.querySelectorAll('.cps-card').length,moreVisible:more.left>=bounds.left-1&&more.right<=bounds.right+1,overflow:strip.scrollWidth>strip.clientWidth,scrollLeft:strip.scrollLeft,maxScroll:strip.scrollWidth-strip.clientWidth,moreLeft:more.left,moreRight:more.right,stripLeft:bounds.left,stripRight:bounds.right};
  });
- assert(carousel.count>1);assert.equal(carousel.overflow,true);assert.equal(carousel.moreVisible,true,'the carousel More card is reachable at its end');
+ assert(carousel.count>1);assert.equal(carousel.overflow,true);assert.equal(carousel.moreVisible,true,'the carousel More card is reachable at its end: '+JSON.stringify(carousel));
  const expected=await page.evaluate(()=>window.skh.buyerProductCategories().map(category=>category.value));
  assert(expected.length>0);
  assert.equal(new Set(expected).size,expected.length,'buyer category data contains no duplicates');
@@ -68,9 +67,25 @@ try {
  assert.equal(state.cat,expected[0],'Back preserves the selected category feed');assert.equal(state.sub,'Zote');
  await page.locator('#categoryStrip .cps-more').click();
  assert.equal(await page.locator('#categoryModal .category-explorer__all').getAttribute('aria-pressed'),'false');
+ const callsBeforeAll=await page.evaluate(()=>window.__feedCalls.length);
  await page.locator('#categoryModal .category-explorer__all').click();
  state=await page.evaluate(()=>({cat:window.skh.activeCategory,sub:window.skh.activeSubCategory,filters:window.skh.activeFilterValues,calls:window.__feedCalls.length}));
- assert.equal(state.cat,'Zote');assert.equal(state.sub,'Zote');assert.deepEqual(state.filters,{});assert(state.calls>1);
+ assert.equal(state.cat,'Zote');assert.equal(state.sub,'Zote');assert.deepEqual(state.filters,{});assert.equal(state.calls,callsBeforeAll+1,'one All action issues one immediate feed refresh');
+ await page.evaluate(()=>{const heading=document.getElementById('feedTitleText');if(heading)heading.textContent='Kategoria: Old stale heading';});
+ await page.locator('#categoryStrip .cps-more').click();
+ assert.equal(await page.locator('#categoryModal .category-explorer__all').getAttribute('aria-pressed'),'true','authoritative Zote state wins over a stale feed heading');
+ assert.equal(await page.locator('#categoryModal .cat-box.is-active').count(),0);
+ await page.locator('#categoryModal .category-explorer__back').click();
+ const allScopes=await page.evaluate(()=>{
+  window.skh.currentFeedCollection='services';window.skh.activeServiceSection='online';window.skh.activeCategory='Home & Personal';window.skh.activeSubCategory='Example';window.skh.activeFilterValues={price:'high'};window.selectAdvancedCategory('Zote','all');
+  const services={collection:window.skh.currentFeedCollection,section:window.skh.activeServiceSection,category:window.skh.activeCategory,subcategory:window.skh.activeSubCategory,filters:window.skh.activeFilterValues};
+  window.skh.currentFeedCollection='drivers';window.skh.activeDeliverySection='Passenger';window.skh.activeCategory='Passenger';window.skh.activeSubCategory='Boda';window.skh.activeFilterValues={vehicle:'Boda'};window.selectAdvancedCategory('Zote','all');
+  const drivers={collection:window.skh.currentFeedCollection,section:window.skh.activeDeliverySection,category:window.skh.activeCategory,subcategory:window.skh.activeSubCategory,filters:window.skh.activeFilterValues};
+  window.skh.currentFeedCollection='products';window.selectAdvancedCategory('Zote','all');
+  return {services,drivers};
+ });
+ assert.deepEqual(allScopes.services,{collection:'services',section:'all',category:'Zote',subcategory:'Zote',filters:{}});
+ assert.deepEqual(allScopes.drivers,{collection:'drivers',section:'all',category:'Zote',subcategory:'Zote',filters:{}});
  for(const cat of expected.slice(1,3)){
   await page.locator('#categoryStrip .cps-more').click();
   const target=page.locator('#categoryModal .cat-box[data-cat]').filter({has:page.locator('.cat-icon')});

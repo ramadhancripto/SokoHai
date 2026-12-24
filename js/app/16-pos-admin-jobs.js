@@ -2436,7 +2436,10 @@ window.loadHubDetailedMyServices = async function (loadMore) {
         if (page.hasMore) listDiv.insertAdjacentHTML('beforeend', '<button id="hubServicesMoreBtn" onclick="window.loadHubDetailedMyServices(true)" style="padding:10px 18px; background:#e2e8f0; color:#0f172a; border:0; border-radius:10px; font-weight:bold; cursor:pointer;">' + T('common_load_more', 'Pakia zaidi') + '</button>');
     } catch (e) {
         if (!loadMore) listDiv.innerHTML = '<p style="color:red;">' + T('err_network', 'Kosa la mtandao wakati wa kupakia.') + '</p>';
-        else listDiv.insertAdjacentHTML('beforeend', '<p style="color:red;">' + T('err_network', 'Kosa la mtandao wakati wa kupakia.') + '</p>');
+        else {
+            listDiv.insertAdjacentHTML('beforeend', '<p style="color:red;">' + T('err_network', 'Kosa la mtandao wakati wa kupakia.') + '</p>');
+            if (page.cursor) listDiv.insertAdjacentHTML('beforeend', '<button id="hubServicesMoreBtn" onclick="window.loadHubDetailedMyServices(true)" style="padding:10px 18px; background:#e2e8f0; color:#0f172a; border:0; border-radius:10px; font-weight:bold; cursor:pointer;">' + T('common_retry', 'Jaribu tena') + '</button>');
+        }
     } finally { page.loading = false; }
 };
 
