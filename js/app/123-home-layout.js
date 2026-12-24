@@ -18,6 +18,8 @@ const short = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); retur
 const ptitle = (o) => { const v = o ? (o.title || o.name || o.itemTitle || o.cargoName) : ''; return (typeof v === 'string' || typeof v === 'number') ? String(v) : ''; };
 const live = (p) => p && p.publicationStatus !== 'draft' && !p.adminHidden && p.moderationStatus !== 'removed';
 const liveProduct = (p) => live(p) && !p.archivedAt && !['archived', 'deleted', 'inactive'].includes(String(p.status || '').toLowerCase()) && String(p.publicationStatus || '').toLowerCase() !== 'archived' && p.isOnline !== false && (!Array.isArray(p.salesChannels) || !p.salesChannels.length || p.salesChannels.includes('marketplace'));
+const eligibleProduct = (p) => typeof skh.productEligible === 'function' ? skh.productEligible(p) : liveProduct(p) && !p.deletedAt && !p.suspendedAt && p.archived !== true && p.deleted !== true && p.active !== false && !['suspended', 'blocked', 'rejected', 'removed', 'draft'].includes(String(p.listingStatus || p.status || '').toLowerCase()) && p.adminHidden !== true && p.moderationStatus !== 'removed' && p.permanentlyDeleted !== true && p.availabilityStatus !== 'hidden';
+const eligibleService = (p) => typeof skh.serviceEligible === 'function' ? skh.serviceEligible(p) : live(p) && !p.deletedAt && !p.suspendedAt && !p.archivedAt && p.deleted !== true && p.archived !== true && p.adminHidden !== true && !['deleted', 'archived', 'suspended', 'blocked', 'rejected', 'removed', 'inactive', 'draft'].includes(String(p.publicationStatus || p.status || p.listingStatus || '').toLowerCase());
 
 /* ---------------- carousel (ref 12/13/14 arrows + dots) ---------------- */
 let heroIdx = 0, heroTimer = 0;
@@ -102,8 +104,7 @@ async function buildPopular() {
 async function buildServicesRail() {
     const s = section('skhHomeServices', 'Huduma', "updateApp('services')", 'wrench', 'Ona Zote'); if (!s) return;
     s.classList.add('shx-rail');
-    const ok = (x) => live(x) && !x.archivedAt && !['archived', 'deleted', 'inactive', 'suspended'].includes(String(x.status || '').toLowerCase()) && String(x.publicationStatus || '').toLowerCase() !== 'archived';
-    const list = withPicFirst((await q('services', skh.limit(40))).filter(ok));
+    const list = withPicFirst((await q('services', skh.limit(40))).filter(eligibleService));
     rail(s, list.slice(0, RAIL_LIMIT), 'services', 'Huduma');
 }
 async function buildTransportRail() {
@@ -123,12 +124,12 @@ async function buildUpdates() {
     const now = Date.now(), cards = [];
     // Category illustrations are not photographs of a seller's actual listing.
     const catPic = (p) => pic(p) || '';
-    const prod = prods.find(p => liveProduct(p) && pic(p) && (!p.saleMode || p.saleMode === 'free_market' || p.saleMode === 'wholesale'));
+    const prod = prods.find(p => eligibleProduct(p) && pic(p) && (!p.saleMode || p.saleMode === 'free_market' || p.saleMode === 'wholesale'));
     if (prod) cards.push({ tag: 'Bidhaa', cls: 'g', img: pic(prod), t: ptitle(prod), sub: prod.description || prod.category, who: prod.ownerName || prod.sellerName, cta: 'Angalia', go: `openProduct('${esc(prod.id)}','products')` });
-    const svc = svcs.find(live); if (svc) cards.push({ tag: 'Huduma', cls: 'b', img: catPic(svc), t: svc.title, sub: svc.description || svc.subCategory || svc.category, who: svc.ownerName || svc.providerName, cta: 'Omba', go: `openProduct('${esc(svc.id)}','services')` });
+    const svc = svcs.find(eligibleService); if (svc) cards.push({ tag: 'Huduma', cls: 'b', img: catPic(svc), t: svc.title, sub: svc.description || svc.subCategory || svc.category, who: svc.ownerName || svc.providerName, cta: 'Omba', go: `openProduct('${esc(svc.id)}','services')` });
     const d = drv.find(x => x.status !== 'suspended'); if (d) cards.push({ tag: 'Usafiri', cls: 'b', img: catPic(d), t: d.title || d.vehicleType || 'Usafiri', sub: d.description || d.route || d.location, who: d.driverName || d.ownerName, cta: 'Tafuta', go: `updateApp('delivery')` });
-    const o = pd.find(p => liveProduct(p) && !(Number((p.modeData || {}).endTime) <= now)); if (o) cards.push({ tag: 'Ofa', cls: 'y', img: catPic(o), t: o.title, sys: 1, sub: (window.skhTF ? window.skhTF('l10n_home_pd_sub', 'Bei inashuka hadi') : 'Bei inashuka hadi') + ' ' + tsh((o.modeData || {}).minPrice), who: o.ownerName || o.sellerName, cta: 'Tumia Ofa', go: `skhPriceDropRoom('${esc(o.id)}')` });
-    const a = au.find(p => liveProduct(p) && !(p.modeData || {}).ended && !(Number((p.modeData || {}).endTime) <= now)); if (a) cards.push({ tag: 'Mnada', cls: 'p', img: catPic(a), t: a.title, sys: 1, sub: (window.skhTF ? window.skhTF('l10n_home_auc_sub', 'Anza bei yako kuanzia') : 'Anza bei yako kuanzia') + ' ' + tsh(a.price), who: a.ownerName || a.sellerName, cta: 'Shiriki Mnada', go: `skhAuctionRoom('${esc(a.id)}')` });
+    const o = pd.find(p => eligibleProduct(p) && !(Number((p.modeData || {}).endTime) <= now)); if (o) cards.push({ tag: 'Ofa', cls: 'y', img: catPic(o), t: o.title, sys: 1, sub: (window.skhTF ? window.skhTF('l10n_home_pd_sub', 'Bei inashuka hadi') : 'Bei inashuka hadi') + ' ' + tsh((o.modeData || {}).minPrice), who: o.ownerName || o.sellerName, cta: 'Tumia Ofa', go: `skhPriceDropRoom('${esc(o.id)}')` });
+    const a = au.find(p => eligibleProduct(p) && !(p.modeData || {}).ended && !(Number((p.modeData || {}).endTime) <= now)); if (a) cards.push({ tag: 'Mnada', cls: 'p', img: catPic(a), t: a.title, sys: 1, sub: (window.skhTF ? window.skhTF('l10n_home_auc_sub', 'Anza bei yako kuanzia') : 'Anza bei yako kuanzia') + ' ' + tsh(a.price), who: a.ownerName || a.sellerName, cta: 'Shiriki Mnada', go: `skhAuctionRoom('${esc(a.id)}')` });
     if (!cards.length) { s.hidden = true; s.querySelector('.shx-body').innerHTML = ''; return; }
     s.querySelector('.shx-body').innerHTML = `<div class="shu-row">${cards.map(c => `<article class="shu-card"><div class="shu-img">${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : ''}<span class="shu-tag shu-${c.cls}">${esc(c.tag)}</span></div>
         <b data-user-content>${esc(short(c.t, 36))}</b><small${c.sys ? '' : ' data-user-content'}>${esc(short(c.sub, 46))}</small><div class="shu-foot"><span data-user-content>${ico('shop', 14)} ${esc(short(c.who || 'SokoHai', 20))}</span><button class="shu-cta shu-${c.cls}" onclick="${c.go}">${esc(c.cta)}</button></div></article>`).join('')}</div>`;

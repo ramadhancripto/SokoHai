@@ -348,18 +348,20 @@
     var selectedCat = '';
 
     function currentCategory() {
-        /* 0) [R6] the app state itself  1) kichwa cha feed  2) kitufe cha kategoria  3) kadi iliyoguswa */
         try {
-            var a = window.skh && window.skh.activeCategory;
-            if (a && a !== 'Zote' && (!window.skh.currentFeedCollection || window.skh.currentFeedCollection === 'products' || window.skh.currentFeedCollection === 'all')) return a;
+            var state = window.skh;
+            if (state && Object.prototype.hasOwnProperty.call(state, 'activeCategory')) {
+                var active = state.activeCategory;
+                return active && active !== 'Zote' ? active : '';
+            }
         } catch (e0) {}
         try {
             var t = (document.getElementById('feedTitleText') || {}).textContent || '';
             var m = /Kategoria:\s*(.+)$/i.exec(t);
-            if (m && m[1].trim() && !/zote\s*\/\s*all/i.test(m[1])) return m[1].trim();
+            if (m && m[1].trim() && !/zote\s*(?:\/\s*all)?$/i.test(m[1])) return m[1].trim();
             var t2 = (document.getElementById('activeCategoryText') || {}).textContent || '';
             var m2 = /Kategoria:\s*(.+)$/i.exec(t2);
-            if (m2) return m2[1].trim();
+            if (m2 && !/zote\s*(?:\/\s*all)?$/i.test(m2[1])) return m2[1].trim();
         } catch (e) {}
         return selectedCat;
     }
@@ -449,12 +451,23 @@
         /* onyesha tile iliyochaguliwa */
         var cur = currentCategory();
         var curId = canonId(cur);
+        var allAction = modal.querySelector('.category-explorer__all');
+        if (allAction) {
+            var allActive = !cur || cur === 'Zote';
+            allAction.setAttribute('aria-pressed', allActive ? 'true' : 'false');
+            if (allActive) allAction.setAttribute('aria-current', 'page');
+            else allAction.removeAttribute('aria-current');
+        }
         Array.prototype.forEach.call(boxes, function (b) {
             var n = (b.querySelector('.cat-name') || {}).textContent || '';
             var on = !!cur && ((curId && b.dataset.cat && canonId(b.dataset.cat) === curId) || n.trim().toLowerCase() === labelOf(cur).toLowerCase());
             b.classList.toggle('is-active', on);
+            b.setAttribute('aria-current', on ? 'true' : 'false');
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
     }
+
+    window.skhCategoryExplorerSync = decorateExplorer;
 
     /* ---------------- 3. SUB-CATEGORY CHIPS (+ picha ndogo) ---------------- */
     var lastCat = '';
@@ -544,7 +557,8 @@
         try { var h = document.getElementById(MOUNT); if (h && h.dataset.built === '1') { h.dataset.built = '0'; buildStrip(); } } catch (e) {}
         try { var en = isEN(), set = function (sel, t) { document.querySelectorAll(sel).forEach(function (x) { x.textContent = t; }); };
             set('#categoryStrip #cpsTitle .cps-t-m', en ? 'Explore the market' : 'Gundua Soko'); set('#categoryStrip #cpsTitle .cps-t-d', en ? 'Product categories' : 'Kategoria za Bidhaa');
-            set('#categoryStrip .cps-more .cps-t-m', en ? 'All categories' : 'Kategoria zote'); set('#categoryStrip .cps-more .cps-t-d', en ? 'See all' : 'Tazama Zote'); } catch (e) {}
+            set('#categoryStrip .cps-more .cps-t-m', en ? 'All categories' : 'Kategoria zote'); set('#categoryStrip .cps-more .cps-t-d', en ? 'See all' : 'Tazama Zote');
+            var explorer = document.querySelector('#categoryStrip .cps-open-explorer'); if (explorer) explorer.setAttribute('aria-label', en ? 'Open Explore the Market, all categories' : 'Fungua Gundua Soko, kategoria zote'); } catch (e) {}
     });
     function boot() {
         buildStrip();

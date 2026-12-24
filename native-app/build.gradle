@@ -25,10 +25,33 @@ apply plugin: 'com.google.devtools.ksp'
 apply plugin: 'com.google.dagger.hilt.android'
 // google-services.json is owner-only (gitignored). Debug APK still compiles;
 // Firebase client init needs the real file before a production/Play release.
-if (file('google-services.json').exists()) {
+def localEmulatorBackend = project.findProperty('SKH_LOCAL_EMULATOR_BACKEND')?.toString()?.equalsIgnoreCase('true') &&
+    (project.findProperty('SOKOHAI_DEBUG_MARKETPLACE_URL') ?: System.getenv('SOKOHAI_DEBUG_MARKETPLACE_URL'))?.toString()?.startsWith('http://localhost:')
+if (file('google-services.json').exists() && !localEmulatorBackend) {
     apply plugin: 'com.google.gms.google-services'
     apply plugin: 'com.google.firebase.crashlytics'
 }
+
+def releaseMarketplaceUrl = 'https://sokohai.com/index.html?source=android-hybrid'
+def debugMarketplaceUrl = project.findProperty('SOKOHAI_DEBUG_MARKETPLACE_URL') ?: System.getenv('SOKOHAI_DEBUG_MARKETPLACE_URL') ?: releaseMarketplaceUrl
+def debugMarketplaceUri
+try {
+    debugMarketplaceUri = new java.net.URI(debugMarketplaceUrl)
+} catch (Exception ignored) {
+    throw new GradleException('SOKOHAI_DEBUG_MARKETPLACE_URL must be a valid absolute URL')
+}
+def safeDebugHttpsUrl = debugMarketplaceUri.scheme?.equalsIgnoreCase('https') &&
+    debugMarketplaceUri.host?.toLowerCase() in ['sokohai.com', 'www.sokohai.com'] &&
+    debugMarketplaceUri.port in [-1, 443] &&
+    debugMarketplaceUri.rawUserInfo == null && debugMarketplaceUri.rawFragment == null
+def safeDebugLoopbackUrl = debugMarketplaceUri.scheme?.equalsIgnoreCase('http') &&
+    debugMarketplaceUri.host?.equalsIgnoreCase('localhost') &&
+    debugMarketplaceUri.port > 0 && debugMarketplaceUri.port <= 65535 &&
+    debugMarketplaceUri.rawUserInfo == null && debugMarketplaceUri.rawFragment == null
+if (!safeDebugHttpsUrl && !safeDebugLoopbackUrl) {
+    throw new GradleException('Debug marketplace URL must use an official SokoHai HTTPS host or HTTP localhost with an explicit port')
+}
+def buildConfigString = { String value -> '"' + value.replace('\\', '\\\\').replace('"', '\\"') + '"' }
 
 android {
     namespace 'com.sokohai.app'
@@ -40,6 +63,7 @@ android {
         targetSdk 36
         versionCode 1
         versionName "1.0.0"
+        buildConfigField 'String', 'MARKETPLACE_URL', buildConfigString(releaseMarketplaceUrl)
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary true
@@ -69,11 +93,13 @@ android {
             debuggable true
             minifyEnabled = false
             versionNameSuffix "-debug"
+            buildConfigField 'String', 'MARKETPLACE_URL', buildConfigString(debugMarketplaceUrl)
             matchingFallbacks = ['release']
         }
         release {
             debuggable false
             minifyEnabled = true
+            buildConfigField 'String', 'MARKETPLACE_URL', buildConfigString(releaseMarketplaceUrl)
             shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             if (hasReleaseSigning) {
@@ -85,6 +111,7 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+        coreLibraryDesugaringEnabled true
     }
 
     kotlinOptions {
@@ -115,6 +142,8 @@ android {
 }
 
 dependencies {
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
+
     // AndroidX Core & Activity
     implementation 'androidx.core:core-ktx:1.13.1'
     // [CALLS/PUSH 2026-12-12] origin-locked WebView message channel (addWebMessageListener)

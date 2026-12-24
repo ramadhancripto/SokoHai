@@ -49,7 +49,9 @@ fun SokoHaiNavHost(
     initialDeepLink: android.net.Uri? = null,
     notificationRoute: android.os.Bundle? = null,
     notificationRouteVersion: Int = 0,
-    onDeepLinkConsumed: () -> Unit = {}
+    onDeepLinkConsumed: () -> Unit = {},
+    onStartupProgress: (Int) -> Unit = {},
+    onStartupReady: () -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val appContext = context.applicationContext
@@ -164,14 +166,22 @@ fun SokoHaiNavHost(
 
         navigation(startDestination = "web", route = "main") {
             composable(route = "web") {
-                WebMarketplaceScreen(requestedUrl = null)
+                WebMarketplaceScreen(
+                    requestedUrl = null,
+                    onStartupProgress = onStartupProgress,
+                    onStartupReady = onStartupReady
+                )
             }
             composable(
                 route = "webLink/{url}",
                 arguments = listOf(navArgument("url") { type = androidx.navigation.NavType.StringType })
             ) { entry ->
                 val url = android.net.Uri.decode(entry.arguments?.getString("url").orEmpty())
-                WebMarketplaceScreen(requestedUrl = url)
+                WebMarketplaceScreen(
+                    requestedUrl = url,
+                    onStartupProgress = onStartupProgress,
+                    onStartupReady = onStartupReady
+                )
             }
             composable(route = "home") {
                 HomeScreen(

@@ -2384,42 +2384,63 @@ window.loadHubDetailedCalendar = async function () {
         + '<div style="background:white; border:1px solid #cbd5e1; padding:20px; border-radius:16px; display:flex; flex-direction:column; gap:10px;">' + list + '</div></div>';
 };
 
-window.loadHubDetailedMyServices = async function () {
+window.loadHubDetailedMyServices = async function (loadMore) {
     const area = document.getElementById('providerWorkspace');
-    if (!area) return;
+    const uid = skh.currentUser && skh.currentUser.uid;
+    if (!area || !uid) return;
 
-    area.innerHTML = '<div style="text-align:left; animation:fadeIn 0.2s ease-out;">'
-        + '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">'
-        + '<div><h3 style="color:var(--primary-dark); margin:0; text-transform:uppercase;"> ' + T('hub_services_title', 'Huduma Zangu (My Services List)') + '</h3>'
-        + '<p style="color:gray; font-size:12px;">' + T('hub_services_sub', 'Maelezo ya ujuzi na matoleo yote uliyosajili sokoni hivi sasa.') + '</p></div>'
-        + '<button onclick="(window.skhServiceFormNew || showForm)(\'serviceForm\')" style="padding:10px 18px; background:var(--primary-blue); color:white; border:none; border-radius:10px; font-weight:bold; font-size:13px; cursor:pointer;"> ' + T('hub_services_add', 'Ongeza Huduma') + '</button></div>'
-        + '<div style="display:flex; flex-direction:column; gap:12px;" id="hubServicesListArea">' + T('common_loading', 'Inapakia...') + '</div></div>';
+    let page = window.__skhMyServicesPage;
+    if (!loadMore || !page || page.uid !== uid) {
+        page = { uid: uid, cursor: null, hasMore: false, loading: false };
+        window.__skhMyServicesPage = page;
+        loadMore = false;
+        area.innerHTML = '<div style="text-align:left; animation:fadeIn 0.2s ease-out;">'
+            + '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">'
+            + '<div><h3 style="color:var(--primary-dark); margin:0; text-transform:uppercase;"> ' + T('hub_services_title', 'Huduma Zangu (My Services List)') + '</h3>'
+            + '<p style="color:gray; font-size:12px;">' + T('hub_services_sub', 'Maelezo ya ujuzi na matoleo yote uliyosajili sokoni hivi sasa.') + '</p></div>'
+            + '<button onclick="(window.skhServiceFormNew || showForm)(\'serviceForm\')" style="padding:10px 18px; background:var(--primary-blue); color:white; border:none; border-radius:10px; font-weight:bold; font-size:13px; cursor:pointer;"> ' + T('hub_services_add', 'Ongeza Huduma') + '</button></div>'
+            + '<div style="display:flex; flex-direction:column; gap:12px;" id="hubServicesListArea">' + T('common_loading', 'Inapakia...') + '</div></div>';
+    }
 
     const listDiv = document.getElementById('hubServicesListArea');
+    if (!listDiv || page.loading || (loadMore && !page.cursor)) return;
+    page.loading = true;
+    const moreButton = document.getElementById('hubServicesMoreBtn');
+    if (moreButton) moreButton.remove();
     try {
-        const q = skh.query(skh.collection(skh.db, "services"), skh.where("userId", "==", skh.currentUser.uid));
+        const clauses = [skh.where('userId', '==', uid), skh.orderBy(skh.documentId())];
+        if (page.cursor) clauses.push(skh.startAfter(page.cursor));
+        clauses.push(skh.limit(40));
+        const q = skh.query.apply(null, [skh.collection(skh.db, 'services')].concat(clauses));
         const snap = await skh.getDocs(q);
+        if (!skh.currentUser || skh.currentUser.uid !== uid) return;
+        const docs = snap.docs || [];
+        page.cursor = docs.length ? docs[docs.length - 1] : page.cursor;
+        page.hasMore = docs.length === 40;
         let html = '';
 
-        if (!snap.empty) {
-            snap.forEach(docSnap => {
-                const s = docSnap.data();
-                var priceHtml = (s.price != null && window.skhFmt) ? window.skhFmt.money(s.price) : 'TZS ' + (s.price != null ? Number(s.price) : 0).toLocaleString();
-                /* [PART 4 2026-11-24] Hali ya uchapishaji — thamani ZILE ZILE zinazotumika kwa bidhaa
-                   (draft = imesimamishwa; published/active = iko sokoni). Bila status = hati ya zamani = iko sokoni. */
-                var svcState = String(s.publicationStatus || s.status || '').toLowerCase();
-                var svcOff = ['draft', 'suspended', 'archived', 'inactive', 'deleted'].indexOf(svcState) !== -1;
-                var svcBadge = svcOff ? '<span style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fde68a;font-size:12px;font-weight:900;">Imezimwa</span>' : '';
-                html += `
-                    <div style="background:white; border:1px solid #e2e8f0; padding:15px; border-radius:16px; display:flex; justify-content:space-between; align-items:center;"> <div style="display:flex; gap:12px; align-items:center;"> <img src="${s.image}" style="width:45px; height:45px; border-radius:8px; object-fit:cover; border:1px solid #eee;"> <div> <b style="font-size:14px; color:#0f172a; display:block;"> ${s.title}</b> <span style="font-size:13px; color:gray; display:block;">Kundi: ${s.groupType || s.category} |  ${s.location}</span>${svcBadge} </div> </div> <div style="text-align:right;"> <b style="display:block; color:var(--terracotta); font-size:14px; margin-bottom:5px;">${priceHtml}</b> <div style="display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap;"> <button onclick="openProduct(\'${docSnap.id}\', \'services\')" style="padding:4px 10px; background:#e2e8f0; color:#0f172a; border:none; border-radius:6px; font-weight:bold; font-size:12.5px; cursor:pointer;">Angalia</button> <button onclick="window.skhServiceEditOpen(\'${docSnap.id}\')" style="padding:4px 10px; background:#e0f2fe; color:#03509d; border:none; border-radius:6px; font-weight:bold; font-size:12.5px; cursor:pointer;">Hariri</button> <button onclick="window.skhSetServicePublication(\'${docSnap.id}\', \'${svcOff ? 'published' : 'draft'}\')" style="padding:4px 10px; background:#ecfdf5; color:#047857; border:none; border-radius:6px; font-weight:bold; font-size:12.5px; cursor:pointer;">${svcOff ? 'Chapisha' : 'Simamisha'}</button> <button onclick="window.deleteAd('${docSnap.id}', 'services', '${s.title.replace(/'/g, "\\'")}')"  style="padding:4px 10px; background:#fee2e2; color:#ef4444; border:none; border-radius:6px; font-weight:bold; font-size:12.5px; cursor:pointer;">Futa</button> </div> </div> </div>`;
-            });
-        } else {
-            // [REAL DATA 2026-09] Mockup imeondolewa — hali ya kweli ya ukurasa mtupu.
-            html = '<p style="color:#64748b; font-size:13px; text-align:left;">' + T('empty_services', 'Hakuna huduma')
-                + ' — ' + T('hub_services_empty_hint', 'Bonyeza "Ongeza Huduma" kusajili huduma yako ya kwanza.') + '</p>';
+        docs.forEach(docSnap => {
+            const s = docSnap.data() || {};
+            const svcState = String(s.publicationStatus || s.status || '').toLowerCase();
+            if (String(s.publicationStatus || '').toLowerCase() === 'deleted' || String(s.status || '').toLowerCase() === 'deleted') return;
+            var priceHtml = (s.price != null && window.skhFmt) ? window.skhFmt.money(s.price) : 'TZS ' + (s.price != null ? Number(s.price) : 0).toLocaleString();
+            var svcOff = ['draft', 'suspended', 'archived', 'inactive'].indexOf(svcState) !== -1;
+            var svcBadge = svcOff ? '<span style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fde68a;font-size:12px;font-weight:900;">Imezimwa</span>' : '';
+            html += `
+                <div style="background:white; border:1px solid #e2e8f0; padding:15px; border-radius:16px; display:flex; justify-content:space-between; align-items:center;"> <div style="display:flex; gap:12px; align-items:center;"> <img src="${s.image}" style="width:45px; height:45px; border-radius:8px; object-fit:cover; border:1px solid #eee;"> <div> <b style="font-size:14px; color:#0f172a; display:block;"> ${s.title}</b> <span style="font-size:13px; color:gray; display:block;">Kundi: ${s.groupType || s.category} |  ${s.location}</span>${svcBadge} </div> </div> <div style="text-align:right;"> <b style="display:block; color:var(--terracotta); font-size:14px; margin-bottom:5px;">${priceHtml}</b> <div style="display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap;"> <button onclick="openProduct(\'${docSnap.id}\', \'services\')" style="padding:4px 10px; background:#e2e8f0; color:#0f172a; border:none; border-radius:6px; font-weight:bold; font-size:12.5px; cursor:pointer;">Angalia</button> <button onclick="window.skhServiceEditOpen(\'${docSnap.id}\')" style="padding:4px 10px; background:#e0f2fe; color:#03509d; border:none; border-radius:6px; font-weight:bold; font-size:12.5px; cursor:pointer;">Hariri</button> <button onclick="window.skhSetServicePublication(\'${docSnap.id}\', \'${svcOff ? 'published' : 'draft'}\')" style="padding:4px 10px; background:#ecfdf5; color:#047857; border:none; border-radius:6px; font-weight:bold; font-size:12.5px; cursor:pointer;">${svcOff ? 'Chapisha' : 'Simamisha'}</button> <button onclick="window.deleteAd('${docSnap.id}', 'services', '${s.title.replace(/'/g, "\\'")}')"  style="padding:4px 10px; background:#fee2e2; color:#ef4444; border:none; border-radius:6px; font-weight:bold; font-size:12.5px; cursor:pointer;">Futa</button> </div> </div> </div>`;
+        });
+        if (!html && !loadMore) html = '<p style="color:#64748b; font-size:13px; text-align:left;">' + T('empty_services', 'Hakuna huduma')
+            + ' — ' + T('hub_services_empty_hint', 'Bonyeza "Ongeza Huduma" kusajili huduma yako ya kwanza.') + '</p>';
+        if (loadMore) listDiv.insertAdjacentHTML('beforeend', html);
+        else listDiv.innerHTML = html;
+        if (page.hasMore) listDiv.insertAdjacentHTML('beforeend', '<button id="hubServicesMoreBtn" onclick="window.loadHubDetailedMyServices(true)" style="padding:10px 18px; background:#e2e8f0; color:#0f172a; border:0; border-radius:10px; font-weight:bold; cursor:pointer;">' + T('common_load_more', 'Pakia zaidi') + '</button>');
+    } catch (e) {
+        if (!loadMore) listDiv.innerHTML = '<p style="color:red;">' + T('err_network', 'Kosa la mtandao wakati wa kupakia.') + '</p>';
+        else {
+            listDiv.insertAdjacentHTML('beforeend', '<p style="color:red;">' + T('err_network', 'Kosa la mtandao wakati wa kupakia.') + '</p>');
+            if (page.cursor) listDiv.insertAdjacentHTML('beforeend', '<button id="hubServicesMoreBtn" onclick="window.loadHubDetailedMyServices(true)" style="padding:10px 18px; background:#e2e8f0; color:#0f172a; border:0; border-radius:10px; font-weight:bold; cursor:pointer;">' + T('common_retry', 'Jaribu tena') + '</button>');
         }
-        listDiv.innerHTML = html;
-    } catch (e) { listDiv.innerHTML = '<p style="color:red;">' + T('err_network', 'Kosa la mtandao wakati wa kupakia.') + '</p>'; }
+    } finally { page.loading = false; }
 };
 
 /* [PART 4 2026-11-24] Mtoa huduma anaweza kusimamisha/kuchapisha huduma yake — kama bidhaa.
@@ -2440,9 +2461,10 @@ window.skhSetServicePublication = async function (id, state) {
         var snap = await skh.getDoc(ref);
         if (!snap || (snap.exists && !snap.exists())) throw new Error('Huduma haipo tena.');
         var data = (snap.data && snap.data()) || {};
-        var owner = String(data.userId || data.ownerId || '');
+        var owner = String(data.userId || '');
         if (!owner) throw new Error('Huduma hii haina mmiliki aliyesajiliwa — haiwezi kubadilishwa hapa.');
         if (owner !== me) throw new Error('Huduma hii si yako — huwezi kuibadilisha.');
+        if (String(data.status || '').toLowerCase() === 'deleted' || String(data.publicationStatus || '').toLowerCase() === 'deleted') throw new Error('Huduma iliyofutwa haiwezi kuchapishwa tena.');
         await skh.updateDoc(ref, { publicationStatus: state, status: state === 'published' ? 'active' : state, updatedAt: new Date().toISOString() });
         if (skh._feedCache && skh._feedCache.clear) skh._feedCache.clear();
         await window.loadHubDetailedMyServices();

@@ -8,12 +8,13 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
+import androidx.core.graphics.toColorInt
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.messaging.FirebaseMessagingService
@@ -57,8 +58,10 @@ class SokoHaiFirebaseMessagingService : FirebaseMessagingService() {
                 FirebaseFunctions.getInstance("europe-west1").getHttpsCallable("pushRegisterToken")
                     .call(mapOf("token" to token, "platform" to "android", "ua" to (Build.MODEL ?: "Android").take(160)))
                     .await()
-                getSharedPreferences("sokohai_push_state", MODE_PRIVATE).edit()
-                    .putString("owner_uid", uid).putString("registered_fcm_token", token).apply()
+                getSharedPreferences("sokohai_push_state", MODE_PRIVATE).edit {
+                    putString("owner_uid", uid)
+                    putString("registered_fcm_token", token)
+                }
             } catch (error: Exception) {
                 Log.e(TAG, "FCM token registration failed; it will retry on next enable/refresh", error)
             }
@@ -144,7 +147,7 @@ class SokoHaiFirebaseMessagingService : FirebaseMessagingService() {
             val channel = NotificationChannel(CHANNEL_ID, "SokoHai Notifications", SystemNotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Ujumbe, oda, malipo na taarifa za akaunti"
                 enableLights(true)
-                lightColor = Color.parseColor("#0F7A5C")
+                lightColor = "#0F7A5C".toColorInt()
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 250, 150, 250)
                 lockscreenVisibility = Notification.VISIBILITY_PRIVATE

@@ -14,6 +14,7 @@ import android.webkit.WebView
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
@@ -108,7 +109,7 @@ class SokoHaiWebBridge(
                 val current = notificationPermission()
                 if (current == "default" || current == "denied") {
                     requestNotificationPermission { androidResponded ->
-                        if (androidResponded) prefs.edit().putBoolean(KEY_ASKED, true).apply()
+                        if (androidResponded) prefs.edit { putBoolean(KEY_ASKED, true) }
                         respond(JSONObject().put("type", "push:permission")
                             .put("permission", notificationPermission())
                             .put("cancelled", !androidResponded))
@@ -186,6 +187,7 @@ class SokoHaiWebBridge(
     }
 
     private fun reply(proxy: JavaScriptReplyProxy, json: JSONObject) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
         try { proxy.postMessage(json.toString()) } catch (error: Exception) { Log.w(TAG, "bridge reply failed", error) }
     }
 

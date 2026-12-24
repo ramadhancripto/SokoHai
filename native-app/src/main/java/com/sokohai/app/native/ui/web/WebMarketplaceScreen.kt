@@ -28,16 +28,22 @@ import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.net.toUri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -67,19 +73,58 @@ import org.json.JSONObject
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import com.sokohai.app.BuildConfig
+import java.net.URI
+import kotlinx.coroutines.delay
 
-private const val DEFAULT_MARKETPLACE_URL = "https://sokohai.com/index.html?source=android-hybrid"
+internal fun marketplaceWebCacheMode(isOnline: Boolean): Int =
+    if (isOnline) WebSettings.LOAD_DEFAULT else WebSettings.LOAD_CACHE_ELSE_NETWORK
+
+internal fun marketplaceShouldReserveNoticeSpace(hasSuccessfulPage: Boolean, hasLoadError: Boolean): Boolean =
+    hasSuccessfulPage && hasLoadError
+
+private val DEFAULT_MARKETPLACE_URL = BuildConfig.MARKETPLACE_URL
+private const val STARTUP_TIMEOUT_MS = 25_000L
+private const val STARTUP_CHANNEL = "SokoHaiStartup"
+internal val WEB_STARTUP_HANDOFF = """
+    (function () {
+        if (window !== window.top) return;
+        function prepare() {
+            var root = document.documentElement;
+            if (!root) return false;
+            if (root.classList.contains('skh-booting')) root.classList.remove('skh-booting');
+            var splash = document.getElementById('skhBootSplash');
+            if (splash) splash.remove();
+            return true;
+        }
+        var observer = new MutationObserver(prepare);
+        observer.observe(document, {childList:true, subtree:true, attributes:true, attributeFilter:['class']});
+        prepare();
+        function ready() {
+            observer.disconnect();
+            if (prepare() && document.body && window.SokoHaiStartup) {
+                window.SokoHaiStartup.postMessage('first-screen');
+            }
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready, {once:true});
+        else ready();
+    })();
+""".trimIndent()
 
 /**
  * Live SokoHai marketplace hosted inside the native Compose application.
  * No addJavascriptInterface is exposed. A narrow origin-locked message channel (SokoHaiWebBridge) handles
  * push-token registration and ongoing-call state only. Web-to-native media permissions are granted only
- * for trusted HTTPS SokoHai origins and only after Android runtime permission succeeds.
+ * for the configured trusted origin and only after Android runtime permission succeeds.
  */
 @Composable
 fun WebMarketplaceScreen(
     requestedUrl: String?,
-    onOpenExternalLink: (String) -> Unit = {}
+    onOpenExternalLink: (String) -> Unit = {},
+    onStartupProgress: (Int) -> Unit = {},
+    onStartupReady: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -91,6 +136,26 @@ fun WebMarketplaceScreen(
     var progress by remember { mutableIntStateOf(0) }
     var isOnline by remember { mutableStateOf(isNetworkAvailable(context)) }
     var pageLoaded by remember { mutableStateOf(false) }
+    var hasSuccessfulPage by remember { mutableStateOf(false) }
+    var startupResolved by remember { mutableStateOf(false) }
+    fun resolveStartup() {
+        if (!startupResolved) {
+            startupResolved = true
+            onStartupReady()
+        }
+    }
+    LaunchedEffect(webView) {
+        val view = webView ?: return@LaunchedEffect
+        if (startupResolved) return@LaunchedEffect
+        delay(STARTUP_TIMEOUT_MS)
+        if (!startupResolved && webView === view) {
+            isLoading = false
+            loadError = if (isOnline) "Ukurasa umechelewa kupakia. Jaribu tena."
+                else "Hakuna muunganisho wa intaneti. Angalia mtandao kisha ujaribu tena."
+            view.stopLoading()
+            resolveStartup()
+        }
+    }
     var fileLaunch by rememberSaveable { mutableStateOf<String?>(null) }
     var captureName by rememberSaveable { mutableStateOf<String?>(null) }
     val fileResult = remember { ActivityResultSlot<Array<Uri>>(fileLaunch != null) }
@@ -300,8 +365,7 @@ fun WebMarketplaceScreen(
 
             override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
                 val hasInternet = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                val isValidated = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
-                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                val isValidated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
                 isOnline = hasInternet && isValidated
             }
         }
@@ -330,6 +394,7 @@ fun WebMarketplaceScreen(
     }
 
     LaunchedEffect(isOnline, webView, pageLoaded) {
+        webView?.settings?.cacheMode = marketplaceWebCacheMode(isOnline)
         if (isOnline && loadError == "Hakuna muunganisho wa intaneti. Angalia mtandao kisha ujaribu tena.") {
             loadError = null
             pageLoaded = false
@@ -374,6 +439,7 @@ fun WebMarketplaceScreen(
         canGoBack = webView?.canGoBack() == true
     }
 
+    val showCompactNetworkNotice = marketplaceShouldReserveNoticeSpace(hasSuccessfulPage, loadError != null)
     Box(Modifier.fillMaxSize()) {
         if (permissionExplanation != null) {
             AlertDialog(
@@ -424,9 +490,23 @@ fun WebMarketplaceScreen(
             )
         }
         if (!rendererLost) AndroidView(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().padding(top = if (showCompactNetworkNotice) 56.dp else 0.dp),
             factory = { viewContext ->
                 val browser = WebView(viewContext)
+                val startupOrigin = Uri.parse(DEFAULT_MARKETPLACE_URL).let { "${it.scheme}://${it.encodedAuthority}" }
+                var pageRevision = 0L
+                val hasEarlyHandoff = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) &&
+                    WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
+                fun awaitFirstFrame(view: WebView) {
+                    if (startupResolved || loadError != null) return
+                    view.postVisualStateCallback(pageRevision, object : WebView.VisualStateCallback() {
+                        override fun onComplete(requestId: Long) {
+                            if (webView !== view || pageRevision != requestId || loadError != null) return
+                            hasSuccessfulPage = true
+                            resolveStartup()
+                        }
+                    })
+                }
                 browser.apply {
                     layoutParams = ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -435,14 +515,16 @@ fun WebMarketplaceScreen(
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
                     settings.databaseEnabled = true
-                    settings.cacheMode = WebSettings.LOAD_DEFAULT
+                    settings.cacheMode = marketplaceWebCacheMode(isOnline)
                     settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                     settings.allowFileAccess = false
                     settings.allowContentAccess = true
                     settings.javaScriptCanOpenWindowsAutomatically = false
                     settings.setSupportMultipleWindows(false)
                     settings.mediaPlaybackRequiresUserGesture = true
-                    settings.safeBrowsingEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        settings.safeBrowsingEnabled = true
+                    }
                     CookieManager.getInstance().setAcceptCookie(true)
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     isSaveEnabled = true
@@ -462,6 +544,7 @@ fun WebMarketplaceScreen(
                         override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                             if (webView !== view) return
                             super.onPageStarted(view, url, favicon)
+                            pageRevision++
                             pageLoaded = false
                             bridge.clearPage()
                             clearPageRecipients()
@@ -469,19 +552,38 @@ fun WebMarketplaceScreen(
                                 view.stopLoading()
                                 loadError = "Kiungo hiki hakiruhusiwi ndani ya SokoHai."
                                 isLoading = false
+                                resolveStartup()
                                 return
                             }
                             loadError = null
                             isLoading = true
+                            progress = 0
+                            onStartupProgress(0)
                             canGoBack = view.canGoBack()
                         }
 
+                        override fun onPageCommitVisible(view: WebView, url: String?) {
+                            if (webView === view && !hasEarlyHandoff && loadError == null &&
+                                url != null && isTrustedSokoHaiUrl(url)
+                            ) view.evaluateJavascript(WEB_STARTUP_HANDOFF, null)
+                        }
+
                         override fun onPageFinished(view: WebView, url: String?) {
-                            if (webView !== view) return
+                            if (webView !== view || loadError != null || url == null ||
+                                !isTrustedSokoHaiUrl(url) || view.url != url
+                            ) return
                             super.onPageFinished(view, url)
                             pageLoaded = true
+                            hasSuccessfulPage = true
                             isLoading = false
                             progress = 100
+                            onStartupProgress(100)
+                            if (!startupResolved) {
+                                val finishedRevision = pageRevision
+                                view.evaluateJavascript(WEB_STARTUP_HANDOFF) {
+                                    if (webView === view && finishedRevision == pageRevision) awaitFirstFrame(view)
+                                }
+                            }
                             canGoBack = view.canGoBack()
                             CookieManager.getInstance().flush()
                         }
@@ -501,6 +603,7 @@ fun WebMarketplaceScreen(
                                 } else {
                                     "Ukurasa haukupatikana kwa sasa. Tafadhali jaribu tena."
                                 }
+                                resolveStartup()
                             }
                         }
 
@@ -514,6 +617,7 @@ fun WebMarketplaceScreen(
                             if (request.isForMainFrame && errorResponse.statusCode >= 500) {
                                 isLoading = false
                                 loadError = "Huduma haipatikani kwa sasa (${errorResponse.statusCode}). Jaribu tena."
+                                resolveStartup()
                             }
                         }
 
@@ -522,6 +626,7 @@ fun WebMarketplaceScreen(
                             if (webView !== view) return
                             isLoading = false
                             loadError = "Muunganisho salama haukuweza kuthibitishwa. Taarifa zako zinalindwa."
+                            resolveStartup()
                         }
 
                         override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
@@ -531,9 +636,11 @@ fun WebMarketplaceScreen(
                                 clearPageRecipients(rendererAlive = false)
                                 rendererLost = true // Remove the AndroidView; onRelease destroys it.
                                 pageLoaded = false
+                                hasSuccessfulPage = false
                                 isLoading = false
                                 canGoBack = false
                                 loadError = "Ukurasa ulifungwa baada ya hitilafu. Gusa Jaribu tena."
+                                resolveStartup()
                             }
                             return true
                         }
@@ -543,6 +650,7 @@ fun WebMarketplaceScreen(
                         override fun onProgressChanged(view: WebView, newProgress: Int) {
                             if (webView !== view) return
                             progress = newProgress
+                            onStartupProgress(newProgress)
                             isLoading = newProgress < 100 && loadError == null
                         }
 
@@ -608,7 +716,7 @@ fun WebMarketplaceScreen(
                             callback: GeolocationPermissions.Callback
                         ) {
                             if (webView !== browser) return
-                            if (!isTrustedSokoHaiOrigin(Uri.parse(origin)) ||
+                            if (!isTrustedSokoHaiOrigin(origin.toUri()) ||
                                 !isTrustedSokoHaiUrl(url.orEmpty()) || pendingGeoCallback != null
                             ) {
                                 callback.invoke(origin, false, false)
@@ -691,6 +799,17 @@ fun WebMarketplaceScreen(
                         ): Boolean = false
                     }
 
+                    if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) &&
+                        WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
+                    ) {
+                        val origins = setOf(startupOrigin)
+                        WebViewCompat.addWebMessageListener(this, STARTUP_CHANNEL, origins) { view, message, origin, mainFrame, _ ->
+                            if (view === webView && mainFrame && isTrustedSokoHaiOrigin(origin) &&
+                                message.data == "first-screen"
+                            ) awaitFirstFrame(view)
+                        }
+                        WebViewCompat.addDocumentStartJavaScript(this, WEB_STARTUP_HANDOFF, origins)
+                    }
                     bridge.install(this)
                     webView = this
                     loadUrl(requestedUrl?.takeIf(::isTrustedSokoHaiUrl) ?: DEFAULT_MARKETPLACE_URL)
@@ -709,23 +828,53 @@ fun WebMarketplaceScreen(
         )
 
         if (loadError != null) {
-            Column(
-                modifier = Modifier.align(Alignment.Center).padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text("SokoHai", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
-                Text(loadError.orEmpty(), style = MaterialTheme.typography.bodyMedium)
-                Button(onClick = {
-                    loadError = null
-                    isLoading = true
-                    progress = 0
-                    pageLoaded = false
-                    if (rendererLost) rendererLost = false else webView?.reload()
-                }) { Text("Jaribu tena") }
-                if (!isOnline) Text("Mtandao haupatikani", color = MaterialTheme.colorScheme.error)
+            if (showCompactNetworkNotice) {
+                Surface(
+                    modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.errorContainer
+                ) {
+                    Row(
+                        modifier = Modifier.heightIn(min = 44.dp).padding(start = 12.dp, end = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            if (!isOnline) "Nje ya mtandao · maudhui yaliyohifadhiwa bado yanaonekana."
+                            else "Ukurasa haupatikani. Jaribu tena.",
+                            modifier = Modifier.weight(1f),
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1
+                        )
+                        if (isOnline) TextButton(onClick = {
+                            loadError = null
+                            isLoading = true
+                            progress = 0
+                            pageLoaded = false
+                            if (rendererLost) rendererLost = false else webView?.reload()
+                        }) { Text("Jaribu tena") }
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("SokoHai", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(loadError.orEmpty(), style = MaterialTheme.typography.bodyMedium)
+                    Button(onClick = {
+                        loadError = null
+                        isLoading = true
+                        progress = 0
+                        pageLoaded = false
+                        if (rendererLost) rendererLost = false else webView?.reload()
+                    }) { Text("Jaribu tena") }
+                    if (!isOnline) Text("Mtandao haupatikani", color = MaterialTheme.colorScheme.error)
+                }
             }
-        } else if (isLoading && progress < 100) {
+        } else if (!startupResolved && isLoading && progress < 100) {
             Column(
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -738,18 +887,38 @@ fun WebMarketplaceScreen(
 }
 
 internal fun isTrustedSokoHaiOrigin(uri: Uri): Boolean =
-    uri.scheme.equals("https", ignoreCase = true) &&
-        uri.host?.lowercase() in setOf("sokohai.com", "www.sokohai.com") &&
-        (uri.port == -1 || uri.port == 443) && uri.userInfo == null
+    isTrustedSokoHaiUrl(uri.toString())
 
-internal fun isTrustedSokoHaiUrl(rawUrl: String): Boolean = try {
-    isTrustedSokoHaiOrigin(Uri.parse(rawUrl))
-} catch (_: Exception) {
-    false
+internal fun isTrustedSokoHaiUrl(rawUrl: String): Boolean =
+    isTrustedMarketplaceUrl(rawUrl, BuildConfig.MARKETPLACE_URL, BuildConfig.DEBUG)
+
+internal fun isTrustedMarketplaceUrl(rawUrl: String, configuredUrl: String, debug: Boolean): Boolean {
+    val target = try { URI(rawUrl) } catch (_: Exception) { return false }
+    val configured = try { URI(configuredUrl) } catch (_: Exception) { return false }
+    val targetScheme = target.scheme?.lowercase() ?: return false
+    val configuredScheme = configured.scheme?.lowercase() ?: return false
+    val targetHost = target.host?.lowercase() ?: return false
+    val configuredHost = configured.host?.lowercase() ?: return false
+    if (!target.isAbsolute || !configured.isAbsolute || target.rawUserInfo != null || configured.rawUserInfo != null ||
+        target.rawFragment != null || configured.rawFragment != null
+    ) return false
+
+    val targetPort = if (target.port >= 0) target.port else if (targetScheme == "https") 443 else 80
+    val configuredPort = if (configured.port >= 0) configured.port else if (configuredScheme == "https") 443 else 80
+    val configuredIsAllowed =
+        (configuredScheme == "https" && configuredHost in setOf("sokohai.com", "www.sokohai.com") && configuredPort == 443) ||
+            (debug && configuredScheme == "http" && configuredHost == "localhost" && configured.port in 1..65535)
+    if (!configuredIsAllowed) return false
+
+    val targetIsAllowed =
+        (targetScheme == "https" && targetHost in setOf("sokohai.com", "www.sokohai.com") && targetPort == 443) ||
+            (debug && targetScheme == "http" && targetHost == "localhost" && target.port in 1..65535)
+    return targetIsAllowed && targetScheme == configuredScheme &&
+        targetHost == configuredHost && targetPort == configuredPort
 }
 
 private fun openSafeExternalUrl(context: Context, rawUrl: String, onOpen: (String) -> Unit) {
-    val uri = try { Uri.parse(rawUrl) } catch (_: Exception) { return }
+    val uri = try { rawUrl.toUri() } catch (_: Exception) { return }
     if (isTrustedSokoHaiOrigin(uri)) return
     val scheme = uri.scheme?.lowercase() ?: return
     if (scheme !in setOf("https", "http", "mailto", "tel") || uri.userInfo != null) return
@@ -768,7 +937,6 @@ private fun isNetworkAvailable(context: Context): Boolean {
     val network = manager.activeNetwork ?: return false
     val capabilities = manager.getNetworkCapabilities(network) ?: return false
     val hasInternet = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-    val isValidated = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
-        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    val isValidated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     return hasInternet && isValidated
 }

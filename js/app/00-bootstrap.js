@@ -5,7 +5,7 @@
 // Mutable state & helpers zote za kiwango cha juu zimehamia kwenye `skh` object.
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
-import { getAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithCustomToken, signOut, updateProfile, signInWithPopup, GoogleAuthProvider, sendPasswordResetEmail, sendEmailVerification, verifyPasswordResetCode, confirmPasswordReset } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+import { getAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithCustomToken, signOut, updateProfile, updatePassword, signInWithPopup, GoogleAuthProvider, EmailAuthProvider, linkWithCredential, sendPasswordResetEmail, sendEmailVerification, verifyPasswordResetCode, confirmPasswordReset } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
 import { getFirestore, connectFirestoreEmulator, collection, addDoc, onSnapshot, query, orderBy, limit, where, updateDoc, doc, increment, arrayUnion, arrayRemove, getDocs, getDoc, getCountFromServer, startAfter, setDoc, deleteDoc, runTransaction, writeBatch, serverTimestamp, deleteField, documentId } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
 import { getFunctions, httpsCallable, httpsCallableFromURL } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-functions.js";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider, getToken } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app-check.js";
@@ -19,6 +19,7 @@ import '../../shared/seo-paths.js'; // [SEO 2026-11-21] globalThis.SKHSeoPaths (
 import { categoryFilterValues, categoryMatches, canonicalCategoryId, categoryInfo, buyerSubcategories, buyerProductCategories, legacySubcategoriesFor, categoryLabel } from '../../shared/category-filter-core.mjs';
 import { buildMarketplaceSections, boostEligibility, MARKET_RANKING_VERSION } from './39-market-ranking.js';
 import { psRatingDisplay } from './39-showcase-logic.js';
+import { createPublicFeedCache, installMarketplaceNetworkRecovery, readFeedRowsForRefresh } from '../../shared/public-feed-cache.mjs';
 import { buildProductWrite, validateProduct, filterProducts, scoreProduct, productEligible, publicationStatus, availabilityStatus, normalizeVariants, normalizeConcreteVariantCombinations, normalizeTaxonomyMetadata, normalizeProductUploadData, resolveVariantImages, PRODUCT_SCHEMA_VERSION } from './39-product-core.js';
 
 const skh = {};
@@ -56,8 +57,11 @@ skh.createUserWithEmailAndPassword = createUserWithEmailAndPassword;
 skh.signInWithCustomToken = signInWithCustomToken;
 skh.signOut = signOut;
 skh.updateProfile = updateProfile;
+skh.updatePassword = updatePassword;
 skh.signInWithPopup = signInWithPopup;
 skh.GoogleAuthProvider = GoogleAuthProvider;
+skh.EmailAuthProvider = EmailAuthProvider;
+skh.linkWithCredential = linkWithCredential;
 skh.sendPasswordResetEmail = sendPasswordResetEmail;
 skh.verifyPasswordResetCode = verifyPasswordResetCode;   // [R15] in-app password reset
 skh.confirmPasswordReset = confirmPasswordReset;
@@ -2343,6 +2347,30 @@ skh._feedCacheKey = function _feedCacheKey(col) {
     const lim = (c === 'all') ? '' : ('|lim' + (skh.currentLimit || 20));
     return c + '|' + mode + '|' + cat + '|' + sub + '|' + sec + lim;
 };
+skh._feedPersistentCache = createPublicFeedCache(skh.safeLocalStorage, { maxAgeMs: 24 * 60 * 60 * 1000, maxEntries: 12, maxItems: 120, maxCharacters: 900000 });
+skh._marketNetworkOverride = null;
+skh._marketIsOnline = function _marketIsOnline() {
+    return typeof skh._marketNetworkOverride === 'boolean' ? skh._marketNetworkOverride : navigator.onLine !== false;
+};
+skh._feedPersistentEligible = function _feedPersistentEligible(item) {
+    if (!item || !item.id || ['products', 'services', 'drivers'].indexOf(item.collectionName) === -1) return false;
+    if (item.collectionName === 'products') return typeof skh.productEligible !== 'function' || skh.productEligible(item);
+    if (item.collectionName === 'services') return typeof skh.serviceEligible !== 'function' || skh.serviceEligible(item);
+    if (item.deleted === true || item.archived === true || item.adminHidden === true || item.deletedAt || item.archivedAt || item.suspendedAt) return false;
+    return !['deleted', 'archived', 'suspended', 'blocked', 'rejected', 'removed', 'inactive', 'draft'].includes(String(item.publicationStatus || item.status || item.listingStatus || '').toLowerCase());
+};
+skh._feedPersistentGet = function _feedPersistentGet(key) {
+    return skh._feedPersistentCache.get(key, { isEligible: skh._feedPersistentEligible });
+};
+skh._feedPersistentSet = function _feedPersistentSet(key, rows) {
+    return skh._feedPersistentCache.set(key, rows, { isEligible: skh._feedPersistentEligible });
+};
+skh._feedPersistentClearKey = function _feedPersistentClearKey(key) {
+    return skh._feedPersistentCache.remove(key);
+};
+skh._feedPersistentRemove = function _feedPersistentRemove(id) {
+    return skh._feedPersistentCache.removeListing(id);
+};
 skh._feedCacheGet = function _feedCacheGet(key) {
     const e = skh._feedCache.get(key);
     if (!e) return null;
@@ -2358,6 +2386,7 @@ skh.forgetListing = function forgetListing(id) {
     try {
         skh.cachedItems = drop(skh.cachedItems); skh._visibleFeedItems = drop(skh._visibleFeedItems); skh._feedSourceItems = drop(skh._feedSourceItems);
         if (skh._feedCache) skh._feedCache.forEach((e) => { if (e && Array.isArray(e.data)) e.data = drop(e.data); });
+        if (skh._feedPersistentRemove) skh._feedPersistentRemove(id);
         // every card that opens this listing (feed, Home rails, related rails, storefront)
         const sid = String(id).replace(/[^A-Za-z0-9_-]/g, '');
         if (sid) document.querySelectorAll('[onclick*="openProduct(\'' + sid + '\'"]').forEach(el => el.remove());
@@ -2405,16 +2434,16 @@ skh.forgetListing = function forgetListing(id) {
     });
     document.addEventListener('click', (e) => { if (e.target && e.target.closest && e.target.closest('#navTabHome')) setTimeout(() => skh.revalidateVisibleListings(), 400); }, true);
 })();
-skh._feedCacheSet = function _feedCacheSet(key, data) {
-    if (!Array.isArray(data)) return;
-    if (data.length === 0) return;        // usihifadhi "hakuna matokeo" (inaweza kuwa ya muda)
-    skh._feedCache.delete(key);           // weka upya kwenye mwisho (LRU)
+skh._feedCacheSet = function _feedCacheSet(key, data, options = {}) {
+    if (!Array.isArray(data) || data.length === 0) return;
+    skh._feedCache.delete(key);
     skh._feedCache.set(key, { data: data, expiresAt: Date.now() + skh._feedCacheTTL });
     while (skh._feedCache.size > skh._feedCacheMax) {
         const oldest = skh._feedCache.keys().next().value;
         if (oldest === undefined) break;
         skh._feedCache.delete(oldest);
     }
+    if (options.persist === true) skh._feedPersistentSet(key, data);
 };
 
 // Search activity ya kweli kwa "Zinazotafutwa Sana". Hifadhi event moja
@@ -2483,8 +2512,33 @@ skh._catalogSearchAugment = async function (base, collectionToFetch, gen, feedGr
 };
 
 skh.loadMainFeed = function loadMainFeed(collectionToFetch = 'products') {
-    const feedGrid = document.getElementById('mainFeed'); 
-    if(!feedGrid) return;
+    const feedGrid = document.getElementById('mainFeed');
+    if (!feedGrid) return;
+    if (collectionToFetch === 'all') skh.currentFeedCollection = 'all';
+    if (!skh._marketIsOnline()) {
+        skh._feedGen = (skh._feedGen || 0) + 1;
+        if (skh._tabFeed) skh._tabFeed.active = false;
+        if (window.unsubscribeFeed) {
+            try { window.unsubscribeFeed(); } catch (e) {}
+            window.unsubscribeFeed = null;
+            skh._feedKey = null;
+        }
+        const saved = skh._feedCacheGet(skh._feedCacheKey(collectionToFetch)) || skh._feedPersistentGet(skh._feedCacheKey(collectionToFetch));
+        if (saved && saved.length) {
+            skh.cachedItems = saved;
+            skh.renderFeedUI(saved, feedGrid);
+            const note = document.createElement('div');
+            note.className = 'skh-feed-cache-note';
+            note.setAttribute('role', 'status');
+            note.textContent = 'Unaonyesha bidhaa na huduma zilizohifadhiwa. Zitasasishwa mtandao ukirejea.';
+            feedGrid.insertBefore(note, feedGrid.firstChild);
+        } else {
+            feedGrid.innerHTML = '<div class="skh-empty skh-empty--error" style="grid-column:1/-1;"><b>Hakuna bidhaa zilizohifadhiwa kwenye kifaa hiki</b><p>Unganisha intaneti ili kupakia soko. Hakuna data iliyofutwa.</p><button type="button" class="skh-empty-btn">Jaribu tena</button></div>';
+            const retry = feedGrid.querySelector('button');
+            if (retry) retry.addEventListener('click', () => skh.loadMainFeed(collectionToFetch));
+        }
+        return;
+    }
     skh.loadMarketSearchSignals().then(function () {
         if (skh._visibleFeedItems && skh._visibleFeedItems.length) skh.renderMarketplaceSections(skh._visibleFeedItems);
     });
@@ -2566,11 +2620,39 @@ skh.loadMainFeed = function loadMainFeed(collectionToFetch = 'products') {
         return isNaN(t) ? 0 : t;
     };
     const sortByCreated = (arr) => arr.slice().sort((a, b) => tsOf(b.createdAt) - tsOf(a.createdAt));
+    const persistentKey = skh._feedCacheKey(collectionToFetch);
+    const showFeedNotice = (message) => {
+        const notice = document.createElement('div');
+        notice.className = 'skh-feed-cache-note';
+        notice.setAttribute('role', 'status');
+        const text = document.createElement('span');
+        text.textContent = message;
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.textContent = 'Jaribu tena';
+        retry.addEventListener('click', () => {
+            skh._feedCache.clear();
+            skh.loadMainFeed(collectionToFetch);
+        });
+        notice.appendChild(text);
+        notice.appendChild(retry);
+        feedGrid.insertBefore(notice, feedGrid.firstChild);
+    };
     const showFeedError = (msg) => {
-        // [COMMERCE CARDS 2026-09] Usionyeshe hitilafu mbichi ya Firebase/API kwa
-        // mtumiaji — iwe kwenye console tu; UI inaonyesha ujumbe mzuri na "Jaribu Tena".
         console.warn('[loadMainFeed] hitilafu ya kupakia soko:', msg);
-        feedGrid.innerHTML = `<div class="skh-empty skh-empty--error" style="grid-column:1/-1;"> <span class="skh-empty-icon">${window.skhNavIcon ? window.skhNavIcon('refresh', 26) : ''}</span> <b>Imeshindikana kupakia soko</b> <p>Angalia muunganisho wako wa mtandao kisha ujaribu tena.</p> <button class="skh-empty-btn" onclick="resetAppState(); loadMainFeed('all');">Jaribu Tena</button> </div>`;
+        const saved = skh._feedCacheGet(persistentKey) || skh._feedPersistentGet(persistentKey);
+        if (saved && saved.length) {
+            skh.cachedItems = saved;
+            __paint(saved);
+            showFeedNotice('Taarifa zilizohifadhiwa zinaonyeshwa; seva bado haijathibitishwa kuwa inapatikana.');
+            return;
+        }
+        feedGrid.innerHTML = `<div class="skh-empty skh-empty--error" style="grid-column:1/-1;"> <span class="skh-empty-icon">${window.skhNavIcon ? window.skhNavIcon('refresh', 26) : ''}</span> <b>Imeshindikana kupakia soko</b> <p>Angalia muunganisho wako wa mtandao kisha ujaribu tena.</p> <button type="button" class="skh-empty-btn">Jaribu Tena</button> </div>`;
+        const retry = feedGrid.querySelector('button');
+        if (retry) retry.addEventListener('click', () => {
+            skh._feedCache.clear();
+            skh.loadMainFeed(collectionToFetch);
+        });
     };
 
     // Kama ni "ALL" (HOME PAGE)
@@ -2583,37 +2665,61 @@ skh.loadMainFeed = function loadMainFeed(collectionToFetch = 'products') {
         // [PERF 2026-09] Cache: ukurasa tayari umepakuliwa ndani ya dakika 2 —
         // chora mara moja bila kugusa mtandao tena (kasi + offline-friendly).
         const cacheKey = skh._feedCacheKey('all');
-        const cached = skh._feedCacheGet(cacheKey);
+        const cachedResult = readFeedRowsForRefresh(
+            skh._feedCacheGet,
+            skh._feedPersistentGet,
+            cacheKey
+        );
+        const cached = cachedResult.rows;
         if (cached) {
             skh.cachedItems = cached;
             __paint(cached);
-            return;
+            if (cachedResult.isFresh) return;
         }
-        const safeSnap = (q) => skh.getDocs(q).catch(() => ({ empty: true, forEach() {}, docs: [] }));
+        const safeSnap = q => skh.getDocs(q).then(snapshot => ({ snapshot })).catch(error => ({ error }));
         Promise.all([
             safeSnap(skh.query(skh.collection(skh.db, 'products'), skh.orderBy('createdAt', 'desc'), skh.limit(100))),
             safeSnap(skh.query(skh.collection(skh.db, 'services'), skh.orderBy('createdAt', 'desc'), skh.limit(30))),
             safeSnap(skh.query(skh.collection(skh.db, 'drivers'), skh.orderBy('createdAt', 'desc'), skh.limit(30)))
         ]).then(results => {
             let combinedData = [];
-            // Tunazipa bidhaa jina la collection zilikotoka ili App isipotee
-            results.forEach((snap, index) => {
-                const colNames = ['products', 'services', 'drivers'];
-                snap.forEach(doc => {
+            const colNames = ['products', 'services', 'drivers'];
+            results.forEach((result, index) => {
+                if (!result.snapshot) return;
+                result.snapshot.forEach(doc => {
                     combinedData.push({ id: doc.id, collectionName: colNames[index], ...doc.data() });
                 });
             });
-            // [RECYCLE 2026-11-21] chuja kwenye chanzo pia: skh.cachedItems inatumiwa na moduli nyingine (Gundua,
-            // utafutaji wa gumzo, wasifu, showcase) — bidhaa za Recycle Bin zisiingie humo kabisa.
-            combinedData = combinedData.filter(d => !d
-                || (d.collectionName === 'products' ? (typeof skh.productEligible !== 'function' || skh.productEligible(d))
-                    : (d.collectionName === 'services' ? skh.serviceEligible(d) : true)));   // [PART 4] huduma zilizosimamishwa hazionekani
+            combinedData = combinedData.filter(skh._feedPersistentEligible);
             combinedData = sortByCreated(combinedData);
-            skh._feedCacheSet(cacheKey, combinedData);
-            if (__feedGen !== skh._feedGen || skh._feedShownKey !== cacheKey) return; // [NAV] tab nyingine imeshafunguliwa
-            // Hapa ndipo tunazihifadhi kwenye kumbukumbu ya App
-            skh.cachedItems = combinedData;
-            __paint(combinedData);
+            const complete = results.every(result => result.snapshot);
+            const serverConfirmed = complete && results.every(result => result.snapshot.metadata && result.snapshot.metadata.fromCache === false);
+            if (serverConfirmed && combinedData.length) skh._feedPersistentSet(cacheKey, combinedData);
+            if (serverConfirmed && !combinedData.length) skh._feedPersistentClearKey(cacheKey);
+            if (results.some(result => result.error) && !combinedData.length) {
+                showFeedError(results.find(result => result.error).error);
+                return;
+            }
+            if (!serverConfirmed && !combinedData.length) {
+                showFeedError('Server has not confirmed a marketplace response.');
+                return;
+            }
+            let visibleData = combinedData;
+            if (!serverConfirmed && cached && cached.length) {
+                const merged = new Map();
+                combinedData.forEach(row => merged.set(`${row.collectionName}/${row.id}`, row));
+                cached.forEach(row => {
+                    const key = `${row.collectionName}/${row.id}`;
+                    if (!merged.has(key)) merged.set(key, row);
+                });
+                visibleData = sortByCreated(Array.from(merged.values()));
+            }
+            skh._feedCacheSet(cacheKey, visibleData);
+            if (__feedGen !== skh._feedGen || skh._feedShownKey !== cacheKey) return;
+            skh.cachedItems = visibleData;
+            __paint(visibleData);
+            if (!serverConfirmed) showFeedNotice('Soko limeonyesha data ya kifaa; bado linasubiri uthibitisho wa seva.');
+            else if (results.some(result => result.error)) showFeedNotice('Baadhi ya sehemu hazijapakiwa. Jaribu tena ukiwa na mtandao.');
         }).catch((err) => {
             showFeedError((err && err.message) ? err.message : 'Angalia muunganisho wa mtandao.');
         });
@@ -2680,12 +2786,17 @@ let qNormal;
     const state = skh._tabFeed = { key: __tabKey, active: true, renderLimit: skh.currentLimit,
         docs: [], cursor: null, hasMore: false, loading: false, version: 0, error: false };
     const active = () => state.active && skh._tabFeed === state && __feedGen === skh._feedGen && skh.currentFeedCollection === collectionToFetch;
-    const paint = () => {
-        if (!active()) return;
+    const rowsFromState = () => {
         let rows = state.docs.map(doc => ({ id: doc.id, collectionName: collectionToFetch, ...doc.data() }));
         if (collectionToFetch === 'products') rows = rows.filter(skh.productEligible);
-        if (collectionToFetch === 'services') rows = rows.filter(skh.serviceEligible);   // [PART 4] huduma zilizosimamishwa hazionekani
-        __paint(sortByCreated(rows));
+        if (collectionToFetch === 'services') rows = rows.filter(skh.serviceEligible);
+        return sortByCreated(rows);
+    };
+    const paint = () => {
+        if (!active()) return;
+        const rows = rowsFromState();
+        skh.cachedItems = rows;
+        __paint(rows);
     };
     state.more = async () => {
         if (!active() || state.loading) return;
@@ -2696,9 +2807,17 @@ let qNormal;
             const snapshot = await skh.getDocs(skh.query(qNormal, skh.startAfter(cursor), skh.limit(20)));
             if (!active() || version !== state.version) return;
             const docs = snapshot.docs;
-            state.docs = state.docs.concat(docs);
+            const knownIds = new Set(state.docs.map(doc => doc.id));
+            docs.forEach(doc => {
+                if (!knownIds.has(doc.id)) {
+                    knownIds.add(doc.id);
+                    state.docs.push(doc);
+                }
+            });
             if (docs.length) state.cursor = docs[docs.length - 1];
             state.hasMore = docs.length === 20;
+            const rows = rowsFromState();
+            if (snapshot.metadata && snapshot.metadata.fromCache === false && rows.length) skh._feedPersistentSet(cacheKey, rows);
             paint();
         } catch (err) {
             if (!active() || version !== state.version) return;
@@ -2709,13 +2828,31 @@ let qNormal;
             if (version === state.version) state.loading = false;
         }
     };
+    const initialRows = cached || skh._feedPersistentGet(cacheKey);
+    if (initialRows && initialRows.length) {
+        skh.cachedItems = initialRows;
+        __paint(initialRows);
+    }
     skh._feedKey = cacheKey;
-    window.unsubscribeFeed = skh.onSnapshot(skh.query(qNormal, skh.limit(20)), (snapshot) => {
+    window.unsubscribeFeed = skh.onSnapshot(skh.query(qNormal, skh.limit(20)), { includeMetadataChanges: true }, (snapshot) => {
         if (!active()) return;
         state.version++; state.loading = false; state.error = false;
         state.docs = snapshot.docs.slice();
         state.cursor = state.docs.length ? state.docs[state.docs.length - 1] : null;
         state.hasMore = state.docs.length === 20;
+        const rows = rowsFromState();
+        const serverConfirmed = snapshot.metadata && snapshot.metadata.fromCache === false;
+        if (serverConfirmed && rows.length) skh._feedPersistentSet(cacheKey, rows);
+        if (serverConfirmed && !rows.length) skh._feedPersistentClearKey(cacheKey);
+        if (!serverConfirmed && !rows.length) {
+            const saved = skh._feedPersistentGet(cacheKey);
+            if (saved && saved.length) {
+                skh.cachedItems = saved;
+                __paint(saved);
+                showFeedNotice('Taarifa zilizohifadhiwa zinaonyeshwa wakati soko linasawazishwa.');
+                return;
+            }
+        }
         paint();
     }, (err) => {
         if (!active()) return;
@@ -2723,6 +2860,17 @@ let qNormal;
         showFeedError((err && err.message) ? err.message : 'Angalia muunganisho wa mtandao.');
     });
 }
+
+installMarketplaceNetworkRecovery(window, {
+    getOnline: () => skh._marketIsOnline(),
+    setOnline: online => { skh._marketNetworkOverride = online; },
+    onTransition: online => {
+        if (skh.currentMode && skh.currentMode !== 'buyer') return;
+        if (!document.getElementById('mainFeed')) return;
+        if (online) skh._feedCache.clear();
+        skh.loadMainFeed(skh.currentFeedCollection || 'products');
+    }
+});
 
 // ============================================================
 // [COMMERCE CARDS 2026-09] Shared post-card architecture.

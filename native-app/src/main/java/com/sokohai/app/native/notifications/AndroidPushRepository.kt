@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.messaging.FirebaseMessaging
@@ -43,7 +44,10 @@ class AndroidPushRepository @Inject constructor(
         functions.getHttpsCallable("pushSetPrefs").call(
             mapOf("enabled" to true, "categories" to mapOf("chat" to true))
         ).await()
-        preferences.edit().putString("owner_uid", uid).putString(tokenKey, token).apply()
+        preferences.edit {
+            putString("owner_uid", uid)
+            putString(tokenKey, token)
+        }
         Unit
     }
 
@@ -52,9 +56,15 @@ class AndroidPushRepository @Inject constructor(
         val ownerUid = preferences.getString("owner_uid", null)
         if (!token.isNullOrBlank() && auth.currentUser?.uid == ownerUid) {
             functions.getHttpsCallable("pushUnregisterToken").call(mapOf("token" to token)).await()
-            preferences.edit().remove(tokenKey).remove("owner_uid").apply()
+            preferences.edit {
+                remove(tokenKey)
+                remove("owner_uid")
+            }
         } else if (token.isNullOrBlank()) {
-            preferences.edit().remove(tokenKey).remove("owner_uid").apply()
+            preferences.edit {
+                remove(tokenKey)
+                remove("owner_uid")
+            }
         }
         Unit
     }
@@ -63,7 +73,10 @@ class AndroidPushRepository @Inject constructor(
         val ownerUid = preferences.getString("owner_uid", null)
         if (token == preferences.getString(tokenKey, null) && ownerUid == auth.currentUser?.uid) {
             functions.getHttpsCallable("pushUnregisterToken").call(mapOf("token" to token)).await()
-            preferences.edit().remove(tokenKey).remove("owner_uid").apply()
+            preferences.edit {
+                remove(tokenKey)
+                remove("owner_uid")
+            }
         }
     }
 }

@@ -31,20 +31,47 @@ function signedIn(x) {
 function verifiedEmail(t) {
     return (t && t.email && t.email_verified === true) ? String(t.email).toLowerCase() : '';
 }
-function isSuperAdmin(x) {
-    if (!signedIn(x)) return false;
+const ADMIN_ROLE_PERMISSIONS = Object.freeze({
+    superAdmin: Object.freeze(['*']),
+    financeAdmin: Object.freeze(['finance.read', 'finance.manage', 'audit.read']),
+    marketplaceAdmin: Object.freeze(['marketplace.read', 'marketplace.manage']),
+    customerSupportAdmin: Object.freeze(['support.read', 'support.manage', 'users.read', 'orders.read']),
+    moderationAdmin: Object.freeze(['moderation.read', 'moderation.manage', 'reports.read']),
+    securityAdmin: Object.freeze(['security.read', 'security.manage', 'users.read', 'audit.read'])
+});
+const SCOPED_ADMIN_ROLES = new Set(Object.keys(ADMIN_ROLE_PERMISSIONS).filter(role => role !== 'superAdmin'));
+function roleOf(x) {
+    if (!signedIn(x)) return '';
     const t = tokenFrom(x) || {};
-    if (t.superAdmin === true) return true;
-    const em = verifiedEmail(t);
-    const supers = emailsFrom('SUPER_ADMIN_EMAILS');
-    const list = supers.length ? supers : emailsFrom('ADMIN_EMAILS');
-    return !!em && list.includes(em);
+    if (t.superAdmin === true || t.role === 'superAdmin') return 'superAdmin';
+    const email = verifiedEmail(t);
+    const superEmails = emailsFrom('SUPER_ADMIN_EMAILS');
+    if (email && superEmails.includes(email)) return 'superAdmin';
+    if (SCOPED_ADMIN_ROLES.has(t.role)) return t.role;
+    if (t.role === 'support') return 'customerSupportAdmin';
+    const adminEmails = emailsFrom('ADMIN_EMAILS');
+    if (!superEmails.length && email && adminEmails.includes(email)) return 'superAdmin';
+    if (t.admin === true || t.role === 'admin' || (email && adminEmails.includes(email))) return 'admin';
+    return '';
+}
+function isSuperAdmin(x) {
+    return roleOf(x) === 'superAdmin';
 }
 function isAdmin(x) {
-    if (!signedIn(x)) return false;
-    const t = tokenFrom(x) || {};
-    if (t.admin === true || t.role === 'admin' || t.superAdmin === true) return true;
-    const em = verifiedEmail(t);
-    return (!!em && emailsFrom('ADMIN_EMAILS').includes(em)) || isSuperAdmin(x);
+    const role = roleOf(x);
+    return role === 'admin' || role === 'superAdmin';
 }
-module.exports = { isAdmin, isSuperAdmin, verifiedEmail, emailsFrom, tokenFrom };
+function hasAdminAccess(x) {
+    return roleOf(x) !== '';
+}
+function hasPermission(x, permission) {
+    const role = roleOf(x);
+    if (role === 'admin' || role === 'superAdmin') return true;
+    return !!role && (ADMIN_ROLE_PERMISSIONS[role] || []).includes(permission);
+}
+function permissionsFor(x) {
+    const role = roleOf(x);
+    if (role === 'admin' || role === 'superAdmin') return ['*'];
+    return role ? [...(ADMIN_ROLE_PERMISSIONS[role] || [])] : [];
+}
+module.exports = { ADMIN_ROLE_PERMISSIONS, hasAdminAccess, hasPermission, isAdmin, isSuperAdmin, permissionsFor, roleOf, verifiedEmail, emailsFrom, tokenFrom };

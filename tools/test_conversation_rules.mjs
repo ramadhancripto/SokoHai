@@ -79,4 +79,4 @@ if (JSON.stringify(ids) === JSON.stringify(['conv_ab', 'conv_group_g1'])) { pass
 else { fail++; failures.push('inbox contents'); console.log('FAIL  inbox contents ' + JSON.stringify(ids)); }
 
 console.log(`\nCONVERSATION RULES: ${pass} passed, ${fail} failed`);
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.SokoHai.Launch" parent="@style/Theme.SokoHai.NoActionBar">
+        <item name="android:windowSplashScreenBackground">#F5FAFF</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+    </style>
+</resources>

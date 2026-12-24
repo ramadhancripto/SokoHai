@@ -110,7 +110,7 @@ import { skh } from './00-bootstrap.js';
 
         /* ---- BUSINESS kwa masharti: matangazo ---- */
         products: { tier: TIER.BUSINESS, label: 'Bidhaa', guard: SOLD_PRODUCT, deletableWhenClean: true },
-        services: { tier: TIER.BUSINESS, label: 'Huduma', guard: SOLD_PRODUCT, deletableWhenClean: true },
+        services: { tier: TIER.BUSINESS, label: 'Huduma', guard: SOLD_PRODUCT },
         drivers:  { tier: TIER.BUSINESS, label: 'Tangazo la usafiri', guard: LIVE_TRANSPORT, deletableWhenClean: true },
 
         /* ---- SOFT: ifichwe per-user, rekodi ibaki ---- */
@@ -280,6 +280,10 @@ import { skh } from './00-bootstrap.js';
             const map = Object.assign({}, got.data[p.userMap] || {});
             map[uid] = true;
             patch[p.userMap] = map;
+        } else if (collection === 'services') {
+            patch.publicationStatus = 'draft';
+            patch.status = 'draft';
+            patch.updatedAt = nowIso();
         } else {
             patch.archived = true;
             patch.archivedAt = nowIso();

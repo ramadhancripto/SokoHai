@@ -52,6 +52,14 @@ await test('no personal / hard-coded e-mail grants admin anywhere in functions/ 
   ok(hits.length === 0, 'hard-coded addresses in ' + hits.join(','));
   ok(!authz.isAdmin({ auth: { uid: 'z', token: { email: 'someone@gmail.com', email_verified: true } } }), 'random verified gmail is not admin');
 });
+await test('financeAdmin cannot grant Super Admin and the refusal is audited', async () => {
+  const finance = { uid: 'finance' + T, token: { role: 'financeAdmin', admin: true } };
+  const code = await run('adminSetRole', finance, { uid: 'victim' + T, role: 'superAdmin', reason: 'attempt role escalation' });
+  ok(code === 'permission-denied', 'role grant refused (' + code + ')');
+  const rows = await db.collection('admin_audit_log').where('action', '==', 'ROLE_SET').get();
+  const entry = rows.docs.map(d => d.data()).find(d => d.actorUid === finance.uid && d.target === 'victim' + T);
+  ok(!!entry && entry.result === 'denied' && entry.actorRole === 'financeAdmin', 'denial audit records actor role and target');
+});
 
 const S = 'st' + T; await db.doc('stories/' + S).set({ authorUid: 'author' + T, status: 'active', expiresAt: new Date(Date.now() + 3600e3).toISOString() });
 const C = 'cm' + T; await db.doc('comments/' + C).set({ text: 'x', userId: 'author' + T, moderationStatus: 'visible' });

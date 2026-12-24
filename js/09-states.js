@@ -15,31 +15,38 @@
         if (pill) return pill;
         pill = document.createElement('div');
         pill.id = 'skhNetPill';
+        pill.setAttribute('role', 'status');
+        pill.setAttribute('aria-live', 'polite');
+        pill.setAttribute('aria-atomic', 'true');
         pill.style.display = 'none';
-        document.body.appendChild(pill);
+        var header = document.querySelector('.sticky-top-section');
+        var topRow = header && header.querySelector('.top-nav-row');
+        if (header) header.insertBefore(pill, topRow || header.firstChild);
+        else document.body.appendChild(pill);
         return pill;
     }
 
     function showNet(state) {
         var p = ensurePill();
+        var nextClass = state === 'online' ? 'skh-online' : 'skh-offline';
+        if (p.classList.contains(nextClass)) return;
         clearTimeout(hideTimer);
-        p.className = state === 'online' ? 'skh-online' : 'skh-offline';
+        p.className = nextClass;
         p.innerHTML = '';
         var dot = document.createElement('span'); dot.className = 'skh-dot';
         var txt = document.createElement('span');
-        txt.textContent = state === 'online'
-            ? ' Intaneti imerudi — unaunganishwa'
-            : ' HAKUNA INTANETI — vitu vingi vitaendelea, mengine vinakisubiri';
+        txt.textContent = state === 'online' ? ' Muunganisho umerudi' : ' Bila mtandao';
         p.appendChild(dot); p.appendChild(txt);
         p.style.display = 'flex';
         if (state === 'online') {
-            // pill ya online inajificha yenyewe baada ya sekunde 2.5
             hideTimer = setTimeout(function () { p.style.display = 'none'; }, 2500);
         }
     }
 
     window.addEventListener('offline', function () { showNet('offline'); });
-    window.addEventListener('online', function () { showNet('online'); });
+    window.addEventListener('online', function () {
+        if (pill && pill.classList.contains('skh-offline')) showNet('online');
+    });
 
     // Android WebView may not emit navigator's online event after connectivity returns.
     // The native Compose shell reports validated network transitions through this event.

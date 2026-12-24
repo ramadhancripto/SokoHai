@@ -13,6 +13,7 @@
  *     granted by a Super Admin (adminSetRole), which also records an audit entry.
  * Roles: superAdmin (everything incl. roles), admin (operations), support (support requests only). */
 import { skh } from '../app/00-bootstrap.js';
+import { browserSessionPersistence, getMultiFactorResolver, multiFactor, setPersistence, TotpMultiFactorGenerator } from 'https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js';
 import '../app/98-admin-control-center.js';
 import '../app/130-support-center.js';
 import '../app/131-search-insights.js';
@@ -34,6 +35,18 @@ const TX = {
   back: ['Back to the marketplace', 'Rudi sokoni'], sign_out: ['Sign out', 'Toka'], loading: ['Loading…', 'Inapakia…'], menu: ['Menu', 'Menyu'], nav: ['Administration sections', 'Sehemu za utawala'],
   lang_other: ['Kiswahili', 'English'],
   role_super: ['Super Admin', 'Super Admin'], role_admin: ['Admin', 'Admin'], role_support: ['Support', 'Msaada'],
+  role_finance: ['Finance Admin', 'Msimamizi wa Fedha'], role_marketplace: ['Marketplace Admin', 'Msimamizi wa Soko'],
+  role_customer_support: ['Customer Support Admin', 'Msimamizi wa Huduma kwa Wateja'],
+  role_moderation: ['Moderation Admin', 'Msimamizi wa Udhibiti'], role_security: ['Security Admin', 'Msimamizi wa Usalama'],
+  mfa_unavailable: ['Secure authenticator setup is unavailable. Contact a Super Admin.', 'Usanidi salama wa uthibitishaji haupatikani. Wasiliana na Super Admin.'],
+  mfa_enrolled: ['MFA configured. Sign in again to complete MFA verification.', 'MFA imesanidiwa. Ingia tena ili kukamilisha uthibitishaji.'],
+  mfa_signin_h: ['Verify administrator sign-in', 'Thibitisha kuingia kwa msimamizi'],
+  mfa_signin_note: ['Enter the current six-digit code from your authenticator app.', 'Weka nambari sita ya sasa kutoka kwenye programu yako ya uthibitishaji.'],
+  mfa_setup_h: ['Set up administrator MFA', 'Sanidi MFA ya msimamizi'],
+  mfa_setup_note: ['Add this key to an authenticator app and enter its current six-digit code to continue.', 'Ongeza ufunguo huu kwenye programu ya uthibitishaji kisha uweke nambari sita ya sasa ili kuendelea.'],
+  mfa_manual_key: ['Manual authenticator key', 'Ufunguo wa programu ya uthibitishaji'],
+  mfa_code: ['Authenticator code', 'Nambari ya uthibitishaji'], mfa_verify: ['Verify', 'Thibitisha'],
+  mfa_cancel: ['Sign out', 'Toka'], mfa_failed: ['MFA verification failed. Check the code and try again.', 'Uthibitishaji wa MFA umeshindikana. Kagua nambari ujaribu tena.'],
   no_access: ['This account has no administration access. Contact a Super Admin.', 'Akaunti hii haina ruhusa ya utawala. Wasiliana na Super Admin.'],
   bad_login: ['Wrong email or password.', 'Barua pepe au nenosiri si sahihi.'], too_many: ['Too many attempts. Wait a little and try again.', 'Majaribio mengi. Subiri kidogo kisha ujaribu tena.'],
   login_fail: ['Sign-in failed. Try again.', 'Imeshindikana kuingia. Jaribu tena.'], google_fail: ['Google sign-in did not complete.', 'Kuingia kwa Google hakukukamilika.'],
@@ -41,6 +54,7 @@ const TX = {
   rec_denied: ['The security rules do not allow this account to read this section.', 'Sheria za usalama haziruhusu akaunti hii kusoma sehemu hii.'],
   rec_failed: ['Could not load the records. Try again.', 'Imeshindikana kupakia rekodi. Jaribu tena.'], rec_none: ['No records yet.', 'Hakuna rekodi bado.'],
   tools_missing: ['The administration tools did not load.', 'Zana za utawala hazijapakia.'],
+  module_unavailable: ['This section is not available yet. No live data or actions are shown here.', 'Sehemu hii bado haipatikani. Hakuna data au vitendo vya moja kwa moja vinavyoonyeshwa hapa.'],
   act_h: ['Activate administration access', 'Washa ruhusa za utawala'],
   act_note: ['The server has confirmed this account as an administrator. Activate the access on this account to continue. This step is recorded in the audit log.',
     'Server imeithibitisha akaunti hii kuwa msimamizi. Washa ruhusa kwenye akaunti hii ili uingie. Hatua hii inarekodiwa kwenye kumbukumbu za ukaguzi.'],
@@ -63,9 +77,14 @@ function applyStatic() {
 function setLang(l) {
   LANG = l === 'en' ? 'en' : 'sw'; try { localStorage.setItem(LS_LANG, LANG); } catch (e) {}
   applyStatic(); setRoleLabel(); nav();
+  if (CURRENT.startsWith('unavailable:')) return open(CURRENT);
   const it = CURRENT && find(CURRENT); if (it && it[2].records) records(it[2].records, L2(it[1]));
 }
-function setRoleLabel() { const el = $('apRole'); if (el && (ROLE.admin || ROLE.support)) el.textContent = tr(ROLE.superAdmin ? 'role_super' : ROLE.admin ? 'role_admin' : 'role_support'); }
+function setRoleLabel() {
+  const labels = { superAdmin: 'role_super', admin: 'role_admin', support: 'role_support', financeAdmin: 'role_finance', marketplaceAdmin: 'role_marketplace', customerSupportAdmin: 'role_customer_support', moderationAdmin: 'role_moderation', securityAdmin: 'role_security' };
+  const el = $('apRole');
+  if (el) el.textContent = labels[ROLE.role] ? tr(labels[ROLE.role]) : '';
+}
 
 /* Sections. `cc` = a view of the existing Admin Control Center; `records` = read-only list of real documents. */
 const SECTIONS = [
@@ -88,12 +107,81 @@ const SECTIONS = [
   { group: ['Security', 'Usalama'], items: [['security', ['Security events', 'Matukio ya usalama'], { records: { col: 'security_events', fields: ['type', 'uid', 'by', 'at', 'createdAt'] } }],
     ['audit', ['Audit log', 'Kumbukumbu za ukaguzi'], { cc: 'audit' }], ['errors', ['Application errors', 'Hitilafu za programu'], { records: { col: 'client_errors', fields: ['message', 'page', 'at', 'createdAt'] } }]] }
 ];
-const allowed = (o) => ROLE.superAdmin || (ROLE.admin && !o.superOnly) || (ROLE.support && o.support === true);
+const SECTION_PERMISSIONS = Object.freeze({
+  accounts: 'users.read', agents: 'marketplace.read', verify: 'marketplace.read', trust: 'marketplace.read', users: 'users.read',
+  listings: 'marketplace.read', products: 'marketplace.read', services: 'marketplace.read', drivers: 'marketplace.read', prices: 'marketplace.read',
+  auctions: 'marketplace.read', groupbuy: 'marketplace.read', live: 'moderation.read', orders: 'orders.read', sokopay: 'finance.read',
+  disputes: 'finance.read', withdrawals: 'finance.read', policy: 'finance.read', reports: 'reports.read', chatreports: 'moderation.read',
+  support: 'support.read', search: 'marketplace.read', seo: 'marketplace.read', security: 'security.read', audit: 'audit.read', errors: 'security.read'
+});
+const hasServerPermission = (permission) => ROLE.permissions.includes('*') || ROLE.permissions.includes(permission);
+const allowed = (o, key) => {
+  if (ROLE.superAdmin) return true;
+  if (o.superOnly) return false;
+  if (ROLE.legacyAdmin) return true;
+  const permission = SECTION_PERMISSIONS[key];
+  return !!permission && hasServerPermission(permission);
+};
+const ROUTE_SECTIONS = Object.freeze({
+  login: 'overview', dashboard: 'overview', users: 'users', sellers: 'accounts', products: 'products',
+  orders: 'orders', payments: 'sokopay', finance: null, escrow: null, services: 'services', transport: 'drivers',
+  live: 'live', auctions: 'auctions', notifications: null, reports: 'reports', security: 'security',
+  roles: null, 'audit-logs': 'audit', settings: null
+});
+const ROUTE_LABELS = {
+  finance: ['Finance', 'Fedha'], escrow: ['Escrow', 'Escrow'], notifications: ['Notifications', 'Arifa'],
+  roles: ['Roles', 'Majukumu'], settings: ['Settings', 'Mipangilio'], denied: ['Access denied', 'Huna ruhusa']
+};
+const ROUTE_PERMISSIONS = Object.freeze({
+  users: 'users.read', sellers: 'marketplace.read', products: 'marketplace.read', orders: 'orders.read',
+  payments: 'finance.read', finance: 'finance.read', escrow: 'finance.read', services: 'marketplace.read',
+  transport: 'marketplace.read', live: 'moderation.read', auctions: 'marketplace.read', reports: 'reports.read',
+  security: 'security.read', support: 'support.read', 'audit-logs': 'audit.read'
+});
+function canOpenRoute(slug) {
+  if (ROLE.superAdmin || ROLE.legacyAdmin) return true;
+  const permission = ROUTE_PERMISSIONS[slug];
+  return !!permission && hasServerPermission(permission);
+}
+function requestedSection() {
+  const slug = location.pathname.split('/').filter(Boolean).pop() || '';
+  if (Object.prototype.hasOwnProperty.call(ROUTE_SECTIONS, slug)) {
+    return ROUTE_SECTIONS[slug] || 'unavailable:' + slug;
+  }
+  return (location.hash || '').slice(1);
+}
+function defaultAdminSection() {
+  const defaults = { financeAdmin: 'sokopay', marketplaceAdmin: 'products', customerSupportAdmin: 'support', moderationAdmin: 'reports', securityAdmin: 'security' };
+  const preferred = defaults[ROLE.role];
+  if (preferred && find(preferred) && allowed(find(preferred)[2], preferred)) return preferred;
+  for (const group of SECTIONS) for (const [key, , options] of group.items) if (allowed(options, key)) return key;
+  return ROLE.admin || ROLE.superAdmin ? 'unavailable:denied' : 'support';
+}
+function initialSection() {
+  const slug = location.pathname.split('/').filter(Boolean).pop() || '';
+  if (ROLE.admin && !ROLE.legacyAdmin && !ROLE.superAdmin) {
+    if (slug && Object.prototype.hasOwnProperty.call(ROUTE_SECTIONS, slug)) {
+      if (!canOpenRoute(slug)) return 'unavailable:denied';
+      const section = ROUTE_SECTIONS[slug];
+      if (section && find(section) && allowed(find(section)[2], section)) return section;
+      return slug === 'audit-logs' ? 'audit' : 'unavailable:' + slug;
+    }
+    return defaultAdminSection();
+  }
+  const key = requestedSection();
+  if (key.startsWith('unavailable:')) {
+    const route = key.slice(12);
+    if (route !== 'denied' && !canOpenRoute(route)) return 'unavailable:denied';
+    return ROLE.admin || ROLE.superAdmin ? key : 'support';
+  }
+  const item = find(key);
+  return item && allowed(item[2], key) ? key : defaultAdminSection();
+}
 
 function show(el, on) { if (el) el.hidden = !on; }
 function nav() {
   $('apNav').innerHTML = SECTIONS.map(g => {
-    const items = g.items.filter(([, , o]) => allowed(o));
+    const items = g.items.filter(([key, , o]) => allowed(o, key));
     if (!items.length) return '';
     return '<div class="ap-nav-g"><span>' + esc(L2(g.group)) + '</span>' + items.map(([k, label]) =>
       '<button type="button" data-ap="' + esc(k) + '"' + (k === CURRENT ? ' aria-current="page"' : '') + '>' + esc(L2(label)) + '</button>').join('') + '</div>';
@@ -122,7 +210,18 @@ async function records(spec, title) {
 }
 
 async function open(key) {
-  const it = find(key); if (!it || !allowed(it[2])) return;
+  if (typeof key === 'string' && key.startsWith('unavailable:')) {
+    if (!ROLE.admin && !ROLE.superAdmin) return;
+    const slug = key.slice(12);
+    if (slug !== 'denied' && !canOpenRoute(slug)) return;
+    const label = L2(ROUTE_LABELS[slug] || slug), main = $('apMain');
+    CURRENT = key; nav();
+    try { history.replaceState(null, '', '/' + slug); } catch (e) {}
+    main.innerHTML = '<h1 class="ap-h1">' + esc(label) + '</h1><div class="ap-empty">' + esc(tr('module_unavailable')) + '</div>';
+    main.focus({ preventScroll: true });
+    return;
+  }
+  const it = find(key); if (!it || !allowed(it[2], key)) return;
   CURRENT = key; nav();
   const o = it[2], main = $('apMain');
   try { history.replaceState(null, '', '#' + key); } catch (e) {}
@@ -138,21 +237,161 @@ async function open(key) {
 }
 
 async function claims(user) {
-  const t = await user.getIdTokenResult(true);
-  const c = t.claims || {};
-  const superAdmin = c.superAdmin === true;
-  const admin = superAdmin || c.admin === true || c.role === 'admin';
-  const support = c.role === 'support';
-  return { admin, superAdmin, support, email: user.email || '' };
+  const token = await user.getIdTokenResult(true);
+  const claims = token.claims || {};
+  const who = ((await skh.callFunction('adminWhoAmI', {})) || {}).data || {};
+  if (who.uid !== user.uid) throw new Error('Server identity did not match the signed-in account.');
+  const role = who.role || '';
+  return {
+    admin: who.admin === true,
+    superAdmin: who.superAdmin === true,
+    support: role === 'support' || role === 'customerSupportAdmin',
+    legacyAdmin: role === 'admin',
+    role,
+    permissions: Array.isArray(who.permissions) ? who.permissions : [],
+    tokenAdmin: claims.admin === true || claims.superAdmin === true || claims.role === 'admin' || claims.role === 'superAdmin',
+    email: user.email || ''
+  };
 }
 
+const ADMIN_SESSION_STARTED = 'sokohai_admin_session_started';
+const ADMIN_SESSION_ACTIVITY = 'sokohai_admin_session_activity';
+const ADMIN_SESSION_MAX_AGE = 8 * 60 * 60 * 1000;
+const ADMIN_SESSION_IDLE = 20 * 60 * 1000;
+let adminSessionTimer = null;
+let sessionListenersInstalled = false;
+let endingAdminSession = null;
+let memorySessionStarted = 0;
+let memorySessionActivity = 0;
+let mfaResolver = null;
+let mfaEnrollmentSecret = null;
+let mfaEnrolledNotice = false;
+function sessionStorageValue(key) {
+  try { return sessionStorage.getItem(key); } catch (e) {
+    return key === ADMIN_SESSION_STARTED ? memorySessionStarted : memorySessionActivity;
+  }
+}
+function setSessionStorageValue(key, value) {
+  if (key === ADMIN_SESSION_STARTED) memorySessionStarted = Number(value) || 0;
+  else memorySessionActivity = Number(value) || 0;
+  try { sessionStorage.setItem(key, String(value)); } catch (e) {}
+}
+function removeSessionStorageValue(key) {
+  if (key === ADMIN_SESSION_STARTED) memorySessionStarted = 0;
+  else memorySessionActivity = 0;
+  try { sessionStorage.removeItem(key); } catch (e) {}
+}
+function clearAdminSessionState() {
+  removeSessionStorageValue(ADMIN_SESSION_STARTED);
+  removeSessionStorageValue(ADMIN_SESSION_ACTIVITY);
+  if (adminSessionTimer) window.clearInterval(adminSessionTimer);
+  adminSessionTimer = null;
+  mfaResolver = null;
+  mfaEnrollmentSecret = null;
+}
+function sessionIsExpired(now) {
+  const started = Number(sessionStorageValue(ADMIN_SESSION_STARTED)) || 0;
+  const activity = Number(sessionStorageValue(ADMIN_SESSION_ACTIVITY)) || started;
+  return !!started && (now - started >= ADMIN_SESSION_MAX_AGE || now - activity >= ADMIN_SESSION_IDLE);
+}
+async function checkAdminSessionExpiry() {
+  if (!skh.auth.currentUser || !sessionIsExpired(Date.now())) return false;
+  await endAdminSession();
+  return true;
+}
+function recordAdminActivity() {
+  if (!skh.auth.currentUser || !Number(sessionStorageValue(ADMIN_SESSION_STARTED))) return;
+  if (sessionIsExpired(Date.now())) { endAdminSession(); return; }
+  setSessionStorageValue(ADMIN_SESSION_ACTIVITY, Date.now());
+}
+async function startAdminSession(user) {
+  if (!user) return false;
+  const now = Date.now();
+  const existingStart = Number(sessionStorageValue(ADMIN_SESSION_STARTED)) || 0;
+  const started = existingStart || now;
+  if (existingStart && sessionIsExpired(now)) {
+    await endAdminSession();
+    return false;
+  }
+  setSessionStorageValue(ADMIN_SESSION_STARTED, started);
+  setSessionStorageValue(ADMIN_SESSION_ACTIVITY, now);
+  if (!sessionListenersInstalled) {
+    sessionListenersInstalled = true;
+    ['pointerdown', 'keydown', 'touchstart'].forEach(type => window.addEventListener(type, recordAdminActivity, { passive: true }));
+    window.addEventListener('focus', checkAdminSessionExpiry);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkAdminSessionExpiry(); });
+  }
+  if (!adminSessionTimer) {
+    adminSessionTimer = window.setInterval(checkAdminSessionExpiry, 30000);
+  }
+  return true;
+}
+async function endAdminSession() {
+  if (endingAdminSession) return endingAdminSession;
+  clearAdminSessionState();
+  endingAdminSession = (async () => {
+    try { await skh.signOut(skh.auth); } catch (e) {}
+    endingAdminSession = null;
+  })();
+  return endingAdminSession;
+}
+function showMfaCard(titleKey, messageKey, secret) {
+  show($('apLoginForm'), false); show($('apActivate'), false); show($('apApp'), false); show($('apLogin'), true);
+  let card = $('apMfaCard');
+  if (!card) { card = document.createElement('section'); card.id = 'apMfaCard'; card.className = 'ap-card'; $('apLogin').appendChild(card); }
+  card.innerHTML = '<h1></h1><p class="ap-muted"></p>' + (secret ? '<p class="ap-muted ap-mfa-label"></p><code class="ap-mfa-secret"></code>' : '') + '<form><label for="apMfaCode"></label><input id="apMfaCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required><button type="submit" class="ap-btn"></button><p class="ap-msg" role="alert"></p></form><button type="button" class="ap-btn ap-btn--ghost ap-mfa-cancel"></button>';
+  card.querySelector('h1').textContent = tr(titleKey);
+  card.querySelector('p').textContent = tr(messageKey);
+  if (secret) {
+    card.querySelector('.ap-mfa-label').textContent = tr('mfa_manual_key');
+    card.querySelector('.ap-mfa-secret').textContent = secret;
+  }
+  card.querySelector('label').textContent = tr('mfa_code');
+  card.querySelector('form button').textContent = tr('mfa_verify');
+  card.querySelector('.ap-mfa-cancel').textContent = tr('mfa_cancel');
+  card.querySelector('form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const input = card.querySelector('#apMfaCode');
+    const code = input.value.trim();
+    const error = card.querySelector('.ap-msg');
+    const button = card.querySelector('form button');
+    button.disabled = true;
+    try {
+      if (mfaResolver) {
+        const hint = mfaResolver.hints.find(item => item.factorId === TotpMultiFactorGenerator.FACTOR_ID);
+        if (!hint) throw new Error('Unsupported MFA factor.');
+        const assertion = TotpMultiFactorGenerator.assertionForSignIn(hint.uid, code);
+        await mfaResolver.resolveSignIn(assertion);
+        mfaResolver = null;
+        return;
+      }
+      const user = skh.auth.currentUser;
+      if (!user || !mfaEnrollmentSecret) throw new Error('MFA enrollment is no longer available.');
+      const assertion = TotpMultiFactorGenerator.assertionForEnrollment(mfaEnrollmentSecret, code);
+      await multiFactor(user).enroll(assertion, 'SokoHai Admin Portal');
+      mfaEnrollmentSecret = null;
+      mfaEnrolledNotice = true;
+      await endAdminSession();
+    } catch (e) { error.textContent = tr('mfa_failed'); input.select(); }
+    finally { button.disabled = false; }
+  });
+  card.querySelector('.ap-mfa-cancel').addEventListener('click', endAdminSession);
+}
+async function requireMfaEnrollment(user) {
+  if (multiFactor(user).enrolledFactors.some(factor => factor.factorId === TotpMultiFactorGenerator.FACTOR_ID)) return false;
+  const session = await multiFactor(user).getSession();
+  mfaEnrollmentSecret = await TotpMultiFactorGenerator.generateSecret(session);
+  showMfaCard('mfa_setup_h', 'mfa_setup_note', mfaEnrollmentSecret.secretKey);
+  return true;
+}
 function showLoginForm(msg) {
+  const card = $('apMfaCard'); if (card) card.remove();
   show($('apActivate'), false); show($('apLoginForm'), true);
   show($('apApp'), false); show($('apLogin'), true);
   $('apLoginMsg').textContent = msg || '';
 }
 async function deny(msg) {
-  try { await skh.signOut(skh.auth); } catch (e) {}
+  await endAdminSession();
   showLoginForm(msg);
 }
 /* [ADMIN 2026-12-11] No claims on the token: ask the SERVER (adminWhoAmI). If its policy (functions/.env
@@ -189,50 +428,83 @@ async function activate() {
   } finally { btn.disabled = false; btn.textContent = tr('act_btn'); }
 }
 function enterServerMode(user, who) {
-  ROLE = { admin: who.admin === true || who.superAdmin === true, superAdmin: who.superAdmin === true, support: false, email: user.email || '', serverOnly: true };
+  ROLE = { admin: who.admin === true || who.superAdmin === true, superAdmin: who.superAdmin === true, legacyAdmin: who.role === 'admin', support: who.role === 'support', role: who.role || '', permissions: who.permissions || [], email: user.email || '', serverOnly: true };
   show($('apActivate'), false); show($('apLoginForm'), true);
   $('apWho').textContent = ROLE.email; setRoleLabel();
   let note = $('apServerNote');
   if (!note) { note = document.createElement('p'); note.id = 'apServerNote'; note.className = 'ap-msg'; note.setAttribute('role', 'status'); $('apApp').insertBefore(note, $('apApp').children[1] || null); }
   note.textContent = tr('server_mode');
   show($('apLogin'), false); show($('apApp'), true);
-  const want = (location.hash || '').slice(1);
-  open(find(want) && allowed(find(want)[2]) ? want : 'overview');
+  open(initialSection());
 }
 
 async function onUser(user) {
   show($('apBoot'), false);
-  if (!user) return showLoginForm('');
-  try { ROLE = await claims(user); } catch (e) { ROLE = { admin: false, superAdmin: false, support: false }; }
-  if (!ROLE.admin && !ROLE.support) return offerActivation(user);
+  if (!user) {
+    ROLE = { admin: false, superAdmin: false, support: false, role: '', permissions: [] };
+    clearAdminSessionState();
+    const message = mfaEnrolledNotice ? tr('mfa_enrolled') : '';
+    mfaEnrolledNotice = false;
+    showLoginForm(message);
+    return;
+  }
+  if (!await startAdminSession(user)) return;
+  try { ROLE = await claims(user); } catch (e) { return deny(tr('server_down')); }
+  if (!ROLE.admin && !ROLE.support) return deny(tr('no_access'));
+  if (user.emailVerified !== true) return deny(tr('act_unverified'));
+  if ((ROLE.role === 'admin' || ROLE.role === 'superAdmin') && !ROLE.tokenAdmin) return offerActivation(user);
+  try { if (await requireMfaEnrollment(user)) return; }
+  catch (e) { return deny(tr('mfa_unavailable')); }
   show($('apActivate'), false); show($('apLoginForm'), true);
   $('apWho').textContent = ROLE.email; setRoleLabel();
   show($('apLogin'), false); show($('apApp'), true);
-  const want = (location.hash || '').slice(1);
-  const first = find(want) && allowed(find(want)[2]) ? want : (ROLE.admin ? 'overview' : 'support');
-  open(first);
+  open(initialSection());
 }
 
+function showMfaSignIn(error) {
+  try {
+    mfaResolver = getMultiFactorResolver(skh.auth, error);
+    const hasTotp = mfaResolver.hints.some(hint => hint.factorId === TotpMultiFactorGenerator.FACTOR_ID);
+    if (!hasTotp) throw new Error('This account does not have a supported TOTP factor enrolled.');
+    showMfaCard('mfa_signin_h', 'mfa_signin_note', null);
+  } catch (e) {
+    mfaResolver = null;
+    showLoginForm(e.message || tr('login_fail'));
+  }
+}
 function wire() {
   $('apLoginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const msg = $('apLoginMsg'); msg.textContent = '';
     const btn = $('apSignIn'); btn.disabled = true;
-    try { await skh.signInWithEmailAndPassword(skh.auth, $('apEmail').value.trim(), $('apPass').value); }
-    catch (err) { msg.textContent = /wrong-password|invalid-credential|user-not-found|invalid-email/.test(String(err && err.code)) ? tr('bad_login') : /too-many/.test(String(err && err.code)) ? tr('too_many') : tr('login_fail'); }
-    finally { btn.disabled = false; }
+    try {
+      await setPersistence(skh.auth, browserSessionPersistence);
+      await skh.signInWithEmailAndPassword(skh.auth, $('apEmail').value.trim(), $('apPass').value);
+    } catch (err) {
+      if (err && err.code === 'auth/multi-factor-auth-required') showMfaSignIn(err);
+      else msg.textContent = /wrong-password|invalid-credential|user-not-found|invalid-email/.test(String(err && err.code)) ? tr('bad_login') : /too-many/.test(String(err && err.code)) ? tr('too_many') : tr('login_fail');
+    } finally { btn.disabled = false; }
   });
   $('apGoogle').addEventListener('click', async () => {
-    try { const p = new skh.GoogleAuthProvider(); await skh.signInWithPopup(skh.auth, p); } catch (e) { $('apLoginMsg').textContent = tr('google_fail'); }
+    try {
+      await setPersistence(skh.auth, browserSessionPersistence);
+      const provider = new skh.GoogleAuthProvider();
+      await skh.signInWithPopup(skh.auth, provider);
+    } catch (error) {
+      if (error && error.code === 'auth/multi-factor-auth-required') showMfaSignIn(error);
+      else $('apLoginMsg').textContent = tr('google_fail');
+    }
   });
-  $('apSignOut').addEventListener('click', () => skh.signOut(skh.auth));
+  $('apSignOut').addEventListener('click', endAdminSession);
   $('apActivateBtn').addEventListener('click', activate);
-  $('apActivateCancel').addEventListener('click', () => skh.signOut(skh.auth));
+  $('apActivateCancel').addEventListener('click', endAdminSession);
   $('apNav').addEventListener('click', (e) => { const b = e.target.closest('[data-ap]'); if (b) open(b.getAttribute('data-ap')); });
   $('apMenuBtn').addEventListener('click', () => { const on = document.body.classList.toggle('ap-nav-open'); $('apMenuBtn').setAttribute('aria-expanded', String(on)); });
   document.querySelectorAll('[data-ap-lang]').forEach(b => b.addEventListener('click', () => setLang(LANG === 'en' ? 'sw' : 'en')));
   applyStatic();
-  skh.onAuthStateChanged(skh.auth, onUser);
+  setPersistence(skh.auth, browserSessionPersistence)
+    .then(() => skh.onAuthStateChanged(skh.auth, onUser))
+    .catch(() => showLoginForm(tr('login_fail')));
 }
 window.skhAdminPortal = { open, role: () => Object.assign({}, ROLE), setLang, lang: () => LANG };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();

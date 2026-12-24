@@ -314,10 +314,13 @@ window.setMarketMode = function(mode, btnElement) {
 };
 
 window.openCategoryModal = function() {
-    closeModals(); 
+    window.closeModals();
     const container = document.getElementById('catGridContainer');
-    // [PHASE 5.9] ikoni za SVG (hakuna emoji) — js/18-icons.js
-    let html = `<div class="cat-box" onclick="selectAdvancedCategory('Zote', 'all')"><div class="cat-icon">${window.skhCatIcon ? skhCatIcon('Zote') : ''}</div><div class="cat-name">${(window.skhTF ? skhTF('cat_all_caps', 'ZOTE') : 'ZOTE')}</div></div>`;
+    const showExplorer = function() {
+        if (typeof window.skhCategoryExplorerSync === 'function') window.skhCategoryExplorerSync();
+        document.getElementById('categoryModal').style.display = 'flex';
+    };
+    let html = '';
     // MPYA: KAMA UPO KWENYE TAB YA USAFIRI (DRIVERS)
     if (skh.currentFeedCollection === 'drivers') {
         html += `<div style="grid-column: 1 / -1; color: var(--terracotta); font-weight: 900; font-size: 13px; margin-top: 10px; border-bottom: 2px solid #e2e8f0; padding-bottom: 5px;">CHAGUA HUDUMA YA USAFIRI</div>`; // [PHASE 5.9] emoji imetolewa
@@ -326,7 +329,7 @@ window.openCategoryModal = function() {
                 <div class="cat-box" onclick="selectAdvancedCategory('${catName}')"> <div class="cat-icon">${window.skhCatIcon ? skhCatIcon(catName) : ''}</div> <div class="cat-name">${catName.toUpperCase()}</div> </div>`;
         }
         container.innerHTML = html;
-        document.getElementById('categoryModal').style.display = 'flex';
+        showExplorer();
         return; // Maliza hapa isiendelee kusoma bidhaa
     }
     // 1. KAMA UPO KWENYE TAB YA HUDUMA
@@ -368,46 +371,39 @@ window.openCategoryModal = function() {
     }
 
     container.innerHTML = html;
-    document.getElementById('categoryModal').style.display = 'flex';
+    showExplorer();
 };
 
 window.switchToTabAndCategory = function(tabMode, catName, sectionName) {
-    // 1. Mpeleke kwenye Tab husika
     const tabId = tabMode === 'bidhaa' ? 'navTabBidhaa' : (tabMode === 'services' ? 'navTabHuduma' : 'navTabHome');
     const tab = document.getElementById(tabId);
-    if (tab) {
-        updateApp(tabMode, tab);
-    }
-    
-    // 2. Muwashe ile Sub-nav ya juu (Physical/Online n.k) kama ni Huduma
+    if (tab) updateApp(tabMode, tab);
+
     if (tabMode === 'services' && sectionName) {
-        const secBtns = document.getElementById('serviceModesNav').querySelectorAll('.mode-tab-btn');
+        const nav = document.getElementById('serviceModesNav');
+        const secBtns = nav ? nav.querySelectorAll('.mode-tab-btn') : [];
         secBtns.forEach(b => {
-            if(b.getAttribute('onclick').includes(`'${sectionName}'`)) {
-                setServiceSection(sectionName, b);
-            }
+            if ((b.getAttribute('onclick') || '').includes(`'${sectionName}'`)) setServiceSection(sectionName, b);
         });
     }
-    
-    // 3. Mfungulie Kategoria husika na Filters zake
-    setTimeout(() => {
-        selectAdvancedCategory(catName, sectionName);
-    }, 150); 
+
+    selectAdvancedCategory(catName, sectionName);
 };
 
 window.selectAdvancedCategory = function(catName, sectionName = null) {
+    const isAllCategories = catName === 'Zote';
     skh.activeCategory = catName;
-    skh.activeSubCategory = "Zote"; 
-    skh.activeFilterValues = {}; 
+    skh.activeSubCategory = "Zote";
+    skh.activeFilterValues = {};
+    if (isAllCategories) skh.activeServiceSection = 'all';
 
-    // [FIX 2026-09] USAFIRI: "ZOTE" kwenye modal = futa kichujio cha sehemu (all).
     if (skh.currentFeedCollection === 'drivers') {
-        skh.activeDeliverySection = (catName === 'Zote') ? 'all' : catName;
+        skh.activeDeliverySection = isAllCategories ? 'all' : catName;
     }
     
     const actText = document.getElementById('activeCategoryText');
     if(actText) actText.innerHTML = (window.skhNavIcon ? skhNavIcon('folder', 15) + ' ' : '') + `Kategoria: ${_ce(skh.categoryLabel ? skh.categoryLabel(catName) : catName)}`; // [PHASE 5.9] [R4] label, not raw id
-    closeModals();
+    window.closeModals();
 
     const slidersDiv = document.getElementById('dynamicSliders');
     const subRow = document.getElementById('subcatRow');
@@ -668,6 +664,10 @@ window.openModeMenu = function() {
 };
 
 window.switchMode = async function(mode) {
+    if (mode === 'admin') {
+        window.location.assign('https://admin.sokohai.com/login');
+        return;
+    }
     if(mode !== 'buyer' && !skh.requireAuth()) return; 
 
     if(mode === 'seller' || mode === 'business_os') {
@@ -679,30 +679,13 @@ window.switchMode = async function(mode) {
     }
 }
 
-    // Ulinzi wa Admin
-    // [ADMIN 2026-12-11] Custom claims PEKEE (kama firestore.rules); hakuna barua-pepe ya admin kwenye browser.
-    // [REPAIR 2026-11-04] Ulinzi wa null: awali `skh.currentUser.email` ilisomwa
-    // moja kwa moja — mtumiaji asiye na kikao (au wakati wa kuhidrati) alisababisha
-    // TypeError KABLA ya `skh.currentMode = mode`, hivyo kubadili mode kushindikana
-    // kimya (mf. "Rudi Soko Kuu" kwenye Business OS haikufanya kitu).
-    let sokohaiIsAdmin = (typeof skh.isAdminUser === 'function')
-        ? skh.isAdminUser()
-        : !!(window.SOKOHAI_CLAIMS && window.SOKOHAI_CLAIMS.isAdmin === true);
-    // [ADMIN 2026-12-11] no claims on the token yet: ask the server (adminWhoAmI) before refusing.
-    if (mode === 'admin' && !sokohaiIsAdmin && typeof skh.ensureServerAdmin === 'function') {
-        sokohaiIsAdmin = await skh.ensureServerAdmin();
-    }
-    if(mode === 'admin' && !sokohaiIsAdmin) {
-        alert(" Hauna ruhusa ya Admin."); return;
-    }
-
     skh.currentMode = mode; 
     skh.localStorage.setItem('sokohai_mode', mode); 
-    /* [NAV 2026-11-13] Kubadili mode (Soko <-> Duka/Huduma Hub/Admin) ni ukurasa mpya:
+    /* [NAV 2026-11-13] Kubadili mode (Soko <-> Duka/Huduma Hub) ni ukurasa mpya:
        funga KILA overlay (si hatua moja tu ya rundo) na weka hatua kwenye historia ili
        Back irudishe ulipotoka. */
     if (window.skhNavClosing) window.skhNavClosing(true);
-    try { closeModals(true); } finally { if (window.skhNavClosing) window.skhNavClosing(false); }
+    try { window.closeModals(true); } finally { if (window.skhNavClosing) window.skhNavClosing(false); }
     skh.applyModeUI();
     if (typeof window.skhNavTab === 'function') window.skhNavTab(mode === 'buyer' ? ((window.skhNavBuyerTab && window.skhNavBuyerTab()) || 'home') : 'mode:' + mode);
 };
@@ -715,7 +698,7 @@ window.openBoostModal = function(id, collectionName) {
 
     
     skh.activeBoostItem = { id, collectionName };
-    closeModals();
+    window.closeModals();
     
     // Set default days
     document.getElementById('boostDays').value = (collectionName === 'products') ? 3 : 7;
@@ -785,7 +768,7 @@ window.payForBoost = async function() {
             // Accounting is server-authoritative; no client adminRevenue write.
 
             alert(" Ada ya BOOST imezimwa (FREE MODE)! Tangazo lako limekuwa Boosted BURE.");
-            closeModals();
+            window.closeModals();
             loadAndRenderDashboard();
         } catch (e) {
             alert(" Hitilafu: " + e.message);

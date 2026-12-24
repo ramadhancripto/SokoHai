@@ -57,9 +57,19 @@ import { channelsOf, resolveUnit } from '../../shared/product-listing-core.mjs';
         var orders = [];
         var ordersUnavailable = false;
         try {
-            var pq = skh.query(skh.collection(skh.db, 'products'), skh.where('userId', '==', uid), skh.limit(300));
-            var ps = await skh.getDocs(pq);
-            ps.forEach(function (d) { products.push(Object.assign({ id: d.id }, d.data())); });
+            var productCursor = null;
+            var productPageSize = 300;
+            var productPage;
+            do {
+                var productClauses = [skh.where('userId', '==', uid)];
+                if (productCursor) productClauses.push(skh.startAfter(productCursor));
+                productClauses.push(skh.limit(productPageSize));
+                var productQuery = skh.query.apply(null, [skh.collection(skh.db, 'products')].concat(productClauses));
+                productPage = await skh.getDocs(productQuery);
+                productPage.forEach(function (d) { products.push(Object.assign({ id: d.id }, d.data())); });
+                var productDocs = productPage.docs || [];
+                productCursor = productDocs.length ? productDocs[productDocs.length - 1] : null;
+            } while (productPage.size === productPageSize && productCursor);
         } catch (e) { console.warn('[seller-products] bidhaa hazikupakiwa', e); META = null; return null; }
         try {
             var oq = skh.query(skh.collection(skh.db, 'orders'), skh.where('sellerId', '==', uid), skh.limit(300));
@@ -123,12 +133,10 @@ import { channelsOf, resolveUnit } from '../../shared/product-listing-core.mjs';
         /* [COMPARE 2026-11-03] `raw` = nyongeza pekee (haibadilishi `rows`) — inatoa
            description/attributes/features/images/bidhaa mbichi kwa jedwali la kulinganisha. */
         META = { rows: rows, byProduct: byProduct, orders: orders, raw: rawMap,
-            /* [REMEDIATION 2026-11-20] honest coverage flags (queries are capped at 300 records each) */
-            ordersUnavailable: ordersUnavailable, productsTruncated: products.length >= 300, ordersTruncated: orders.length >= 300 };
-        if (ordersUnavailable || META.productsTruncated || META.ordersTruncated) {
+            ordersUnavailable: ordersUnavailable, ordersTruncated: orders.length >= 300 };
+        if (ordersUnavailable || META.ordersTruncated) {
             var why = [];
             if (ordersUnavailable) why.push('oda hazikupatikana sasa (mauzo yanaonyeshwa 0 si ya mwisho)');
-            if (META.productsTruncated) why.push('bidhaa 300 za kwanza tu ndizo zimehesabiwa');
             if (META.ordersTruncated) why.push('oda 300 za kwanza tu ndizo zimehesabiwa');
             try { (window.sokohaiToast || window.skhToast || function () {})('Takwimu za Bidhaa Zangu: ' + why.join('; ') + '.', 'warn', 7000); } catch (e) {}
         }
@@ -770,7 +778,7 @@ import { channelsOf, resolveUnit } from '../../shared/product-listing-core.mjs';
                     </select> <select id="mpStatus" onchange="window.skhMPFilter('status', this.value)" style="flex:1;min-width:110px;padding:9px;border:1px solid #cbd5e1;border-radius:10px;font-size:12px;background:white;"> <option value="">${T('smp_all_status', 'Hali zote')}</option> <option value="active"${MP_STATUS === 'active' ? ' selected' : ''}>${T('mpk_st_active', 'Inatumika (Active)')}</option><option value="draft"${MP_STATUS === 'draft' ? ' selected' : ''}>${T('mpk_st_draft', 'Rasimu')}</option><option value="suspended"${MP_STATUS === 'suspended' ? ' selected' : ''}>${T('mpk_st_suspended', 'Imesimamishwa')}</option> </select> <select id="mpStock" onchange="window.skhMPFilter('stock', this.value)" style="flex:1;min-width:110px;padding:9px;border:1px solid #cbd5e1;border-radius:10px;font-size:12px;background:white;"> <option value="">${T('smp_all_stock', 'Stoo yote')}</option> <option value="in"${MP_STOCK === 'in' ? ' selected' : ''}>${T('eng_in_stock', 'In stock')}</option> <option value="low"${MP_STOCK === 'low' ? ' selected' : ''}>${T('mpk_stock_low', 'Stoo chini')}</option> <option value="out"${MP_STOCK === 'out' ? ' selected' : ''}>${T('eng_out_stock', 'Out of stock')}</option> <option value="untracked"${MP_STOCK === 'untracked' ? ' selected' : ''}>${T('mpk_stock_untracked', 'Bila stock tracking')}</option> </select> <select id="mpSort" onchange="window.skhMPFilter('sort', this.value)" style="flex:1;min-width:120px;padding:9px;border:1px solid #cbd5e1;border-radius:10px;font-size:12px;background:white;"> <option value="newest"${MP_SORT === 'newest' ? ' selected' : ''}>${T('smp_newest', 'Newest')}</option> <option value="oldest"${MP_SORT === 'oldest' ? ' selected' : ''}>${T('mpk_sort_oldest', 'Ya zamani zaidi')}</option> <option value="name"${MP_SORT === 'name' ? ' selected' : ''}>${T('mpk_sort_name', 'Jina (A–Z)')}</option> <option value="stock"${MP_SORT === 'stock' ? ' selected' : ''}>${T('mpk_sort_stock', 'Kiasi cha Stoo')}</option> <option value="best"${MP_SORT === 'best' ? ' selected' : ''}>${T('smp_best', 'Best selling')}</option> <option value="lowest"${MP_SORT === 'lowest' ? ' selected' : ''}>${T('smp_lowest', 'Slow selling')}</option> <option value="highest"${MP_SORT === 'highest' ? ' selected' : ''}>${T('smp_highest', 'Highest revenue')}</option> </select> <button type="button" class="mp-clear" onclick="window.skhMPClearAll()">${T('mpk_clear', 'Ondoa filters zote')}</button> </div> </div>
         <div id="mpResultInfo">${resultInfoHtml()}</div>
         <section class="mp-selection" aria-label="Chagua bidhaa za kuondoa sokoni">
-            <div><b>Hamisha bidhaa kwenye Recycle Bin</b><small>Chagua moja au zaidi kutoka bidhaa zilizopakiwa (hadi 300); historia na rekodi hazifutwi.</small></div>
+            <div><b>Hamisha bidhaa kwenye Recycle Bin</b><small>Chagua bidhaa ulizopakia; historia na rekodi hazifutwi.</small></div>
             <div class="mp-selection-actions"><button type="button" id="mpSelectVisible" onclick="window.skhMPSelectVisible()">Chagua zilizoonyeshwa</button><button type="button" id="mpRemoveSelected" class="mp-danger" onclick="window.skhMPRemoveSelected()" disabled>Hamisha zilizochaguliwa (0)</button></div>
             <p id="mpSelectionStatus" role="status" aria-live="polite"></p>
         </section>

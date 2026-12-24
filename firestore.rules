@@ -21,18 +21,20 @@ service cloud.firestore {
     // ---------------------------------------------------------------
     function signedIn() { return request.auth != null; }
 
+    function isScopedAdmin() {
+      return request.auth != null && request.auth.token.get('role', '') in [
+        'financeAdmin', 'marketplaceAdmin', 'customerSupportAdmin',
+        'moderationAdmin', 'securityAdmin', 'support'
+      ];
+    }
     function isAdmin() {
       // [GROUP STAGE 1] token.get(): token isiyo na custom claims haitoi
       // evaluation error (ilikuwa inasababisha deny kwa makosa badala ya false).
       // [D-05 2026-11] Barua-pepe HAIKUWI ruhusa ya admin hata iliyothibitishwa.
-      // Ruhusa: claims pekee (admin | role:'admin' | superAdmin) — kama ambavyo
-      // server (functions/authz.js) hufanya; tofauti ni kwamba server pia
-      // hulinganisha SUPER_ADMIN_EMAILS/ADMIN_EMAILS kutoka kwenye .env, si
-      // anwani iliyowekwa kwenye msimbo.
       return request.auth != null && (
-        request.auth.token.get('admin', false) == true ||
-        request.auth.token.get('role', '') == 'admin' ||
-        request.auth.token.get('superAdmin', false) == true
+        request.auth.token.get('superAdmin', false) == true ||
+        request.auth.token.get('role', '') in ['admin', 'superAdmin'] ||
+        (request.auth.token.get('admin', false) == true && !isScopedAdmin())
       );
     }
     function isSuperAdmin() {
@@ -417,12 +419,26 @@ service cloud.firestore {
           || (('managedByAgentUid' in request.resource.data) && request.resource.data.managedByAgentUid == request.auth.uid && isApprovedAgent())
           || isAdmin());
       allow update: if ownsService(resource.data) && validService(request.resource.data)
+        && resource.data.get('status', '') != 'deleted'
+        && resource.data.get('publicationStatus', '') != 'deleted'
         && noNewContactKeys()
         && request.resource.data.userId == resource.data.userId
         && searchTokensUntouched()
         && (isAdmin() || unchanged(['providerVerified','moderationStatus','adminHidden','isBoosted','boostTargetViews','boostedViewsCount','boostDays','boostedAt','boostExpiresAt','boostPaidRef','boostPrice']))
         && (isAdmin() || unchanged(listingTrustKeys()))
         && unchanged(['trust']);
+      allow update: if signedIn()
+        && resource.data.get('userId', '') == request.auth.uid
+        && resource.data.get('adminHidden', false) != true
+        && resource.data.get('moderationStatus', '') != 'removed'
+        && resource.data.get('permanentlyDeleted', false) != true
+        && resource.data.get('deletedAt', null) == null
+        && resource.data.get('status', '') != 'deleted'
+        && resource.data.get('publicationStatus', '') != 'deleted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['publicationStatus','status','updatedAt'])
+        && request.resource.data.get('publicationStatus', '') == 'draft'
+        && request.resource.data.get('status', '') == 'draft'
+        && request.resource.data.get('updatedAt', null) is string;
       allow delete: if false;
       match /private/{doc} {
         allow read, delete: if signedIn() && doc == 'contact' && (isAdmin() || ownsService(get(/databases/$(database)/documents/services/$(id)).data));
