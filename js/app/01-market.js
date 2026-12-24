@@ -403,7 +403,7 @@ window.selectAdvancedCategory = function(catName, sectionName = null) {
     
     const actText = document.getElementById('activeCategoryText');
     if(actText) actText.innerHTML = (window.skhNavIcon ? skhNavIcon('folder', 15) + ' ' : '') + `Kategoria: ${_ce(skh.categoryLabel ? skh.categoryLabel(catName) : catName)}`; // [PHASE 5.9] [R4] label, not raw id
-    closeModals();
+    window.closeModals();
 
     const slidersDiv = document.getElementById('dynamicSliders');
     const subRow = document.getElementById('subcatRow');
@@ -685,7 +685,7 @@ window.switchMode = async function(mode) {
        funga KILA overlay (si hatua moja tu ya rundo) na weka hatua kwenye historia ili
        Back irudishe ulipotoka. */
     if (window.skhNavClosing) window.skhNavClosing(true);
-    try { closeModals(true); } finally { if (window.skhNavClosing) window.skhNavClosing(false); }
+    try { window.closeModals(true); } finally { if (window.skhNavClosing) window.skhNavClosing(false); }
     skh.applyModeUI();
     if (typeof window.skhNavTab === 'function') window.skhNavTab(mode === 'buyer' ? ((window.skhNavBuyerTab && window.skhNavBuyerTab()) || 'home') : 'mode:' + mode);
 };
@@ -698,7 +698,7 @@ window.openBoostModal = function(id, collectionName) {
 
     
     skh.activeBoostItem = { id, collectionName };
-    closeModals();
+    window.closeModals();
     
     // Set default days
     document.getElementById('boostDays').value = (collectionName === 'products') ? 3 : 7;
@@ -768,7 +768,7 @@ window.payForBoost = async function() {
             // Accounting is server-authoritative; no client adminRevenue write.
 
             alert(" Ada ya BOOST imezimwa (FREE MODE)! Tangazo lako limekuwa Boosted BURE.");
-            closeModals();
+            window.closeModals();
             loadAndRenderDashboard();
         } catch (e) {
             alert(" Hitilafu: " + e.message);
