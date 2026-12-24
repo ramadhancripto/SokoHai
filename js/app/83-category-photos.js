@@ -348,19 +348,20 @@
     var selectedCat = '';
 
     function currentCategory() {
-        /* 0) [R6] the app state itself  1) kichwa cha feed  2) kitufe cha kategoria  3) kadi iliyoguswa */
         try {
-            var a = window.skh && window.skh.activeCategory;
-            if (a === 'Zote') return '';
-            if (a && (!window.skh.currentFeedCollection || window.skh.currentFeedCollection === 'products' || window.skh.currentFeedCollection === 'all')) return a;
+            var state = window.skh;
+            if (state && Object.prototype.hasOwnProperty.call(state, 'activeCategory')) {
+                var active = state.activeCategory;
+                return active && active !== 'Zote' ? active : '';
+            }
         } catch (e0) {}
         try {
             var t = (document.getElementById('feedTitleText') || {}).textContent || '';
             var m = /Kategoria:\s*(.+)$/i.exec(t);
-            if (m && m[1].trim() && !/zote\s*\/\s*all/i.test(m[1])) return m[1].trim();
+            if (m && m[1].trim() && !/zote\s*(?:\/\s*all)?$/i.test(m[1])) return m[1].trim();
             var t2 = (document.getElementById('activeCategoryText') || {}).textContent || '';
             var m2 = /Kategoria:\s*(.+)$/i.exec(t2);
-            if (m2) return m2[1].trim();
+            if (m2 && !/zote\s*(?:\/\s*all)?$/i.test(m2[1])) return m2[1].trim();
         } catch (e) {}
         return selectedCat;
     }

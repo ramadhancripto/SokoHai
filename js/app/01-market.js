@@ -375,38 +375,30 @@ window.openCategoryModal = function() {
 };
 
 window.switchToTabAndCategory = function(tabMode, catName, sectionName) {
-    // 1. Mpeleke kwenye Tab husika
     const tabId = tabMode === 'bidhaa' ? 'navTabBidhaa' : (tabMode === 'services' ? 'navTabHuduma' : 'navTabHome');
     const tab = document.getElementById(tabId);
-    if (tab) {
-        updateApp(tabMode, tab);
-    }
-    
-    // 2. Muwashe ile Sub-nav ya juu (Physical/Online n.k) kama ni Huduma
+    if (tab) updateApp(tabMode, tab);
+
     if (tabMode === 'services' && sectionName) {
-        const secBtns = document.getElementById('serviceModesNav').querySelectorAll('.mode-tab-btn');
+        const nav = document.getElementById('serviceModesNav');
+        const secBtns = nav ? nav.querySelectorAll('.mode-tab-btn') : [];
         secBtns.forEach(b => {
-            if(b.getAttribute('onclick').includes(`'${sectionName}'`)) {
-                setServiceSection(sectionName, b);
-            }
+            if ((b.getAttribute('onclick') || '').includes(`'${sectionName}'`)) setServiceSection(sectionName, b);
         });
     }
-    
-    // 3. Mfungulie Kategoria husika na Filters zake
-    setTimeout(() => {
-        selectAdvancedCategory(catName, sectionName);
-    }, 150); 
+
+    selectAdvancedCategory(catName, sectionName);
 };
 
 window.selectAdvancedCategory = function(catName, sectionName = null) {
+    const isAllCategories = catName === 'Zote';
     skh.activeCategory = catName;
-    skh.activeSubCategory = "Zote"; 
-    skh.activeFilterValues = {}; 
-    if (catName === 'Zote' && skh.currentFeedCollection === 'services') skh.activeServiceSection = 'all';
+    skh.activeSubCategory = "Zote";
+    skh.activeFilterValues = {};
+    if (isAllCategories) skh.activeServiceSection = 'all';
 
-    // [FIX 2026-09] USAFIRI: "ZOTE" kwenye modal = futa kichujio cha sehemu (all).
     if (skh.currentFeedCollection === 'drivers') {
-        skh.activeDeliverySection = (catName === 'Zote') ? 'all' : catName;
+        skh.activeDeliverySection = isAllCategories ? 'all' : catName;
     }
     
     const actText = document.getElementById('activeCategoryText');

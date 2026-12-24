@@ -13,6 +13,10 @@ const save=(name)=>path.join(screenshotDir,`categories-${tag}-${name}.png`);
 const browser=await chromium.launch();
 try {
  const page=await browser.newPage({viewport:{width:390,height:900}});
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  return ['127.0.0.1','localhost','::1'].includes(url.hostname)?route.continue():route.abort();
+ });
  await page.goto(`http://127.0.0.1:${port}/`,{waitUntil:'load'});
  await page.waitForFunction(()=>window.previewReady);
  await page.evaluate(async()=>{
@@ -35,8 +39,9 @@ try {
  await page.locator('#categoryStrip').screenshot({path:save('home')});
  const carousel=await page.evaluate(()=>{
   const strip=document.getElementById('categoryPhotoStrip');
-  strip.scrollLeft=strip.scrollWidth;
-  const more=strip.querySelector('.cps-card--more').getBoundingClientRect();
+  const moreCard=strip.querySelector('.cps-card--more');
+  moreCard.scrollIntoView({block:'nearest',inline:'end'});
+  const more=moreCard.getBoundingClientRect();
   const bounds=strip.getBoundingClientRect();
   return {count:strip.querySelectorAll('.cps-card').length,moreVisible:more.left>=bounds.left-1&&more.right<=bounds.right+1,overflow:strip.scrollWidth>strip.clientWidth};
  });
@@ -44,6 +49,9 @@ try {
  const expected=await page.evaluate(()=>window.skh.buyerProductCategories().map(category=>category.value));
  assert(expected.length>0);
  assert.equal(new Set(expected).size,expected.length,'buyer category data contains no duplicates');
+ await page.locator('#categoryStrip .cps-open-explorer').click();
+ assert.equal(await page.locator('#categoryModal').evaluate(element=>getComputedStyle(element).display),'flex','Gundua Soko title opens the category explorer');
+ await page.locator('#categoryModal .category-explorer__back').click();
  await page.locator('#categoryStrip .cps-more').click();
  await page.locator('#categoryModal').screenshot({path:save('full-page')});
  const allCount=await page.locator('#categoryModal .category-explorer__all').count();
@@ -54,6 +62,10 @@ try {
  await page.locator('#catGridContainer .cat-box[data-cat]').first().click();
  let state=await page.evaluate(()=>({cat:window.skh.activeCategory,sub:window.skh.activeSubCategory,calls:window.__feedCalls.length}));
  assert.equal(state.cat,expected[0]);assert.equal(state.sub,'Zote');assert(state.calls>0);
+ await page.locator('#categoryStrip .cps-more').click();
+ await page.locator('#categoryModal .category-explorer__back').click();
+ state=await page.evaluate(()=>({cat:window.skh.activeCategory,sub:window.skh.activeSubCategory}));
+ assert.equal(state.cat,expected[0],'Back preserves the selected category feed');assert.equal(state.sub,'Zote');
  await page.locator('#categoryStrip .cps-more').click();
  assert.equal(await page.locator('#categoryModal .category-explorer__all').getAttribute('aria-pressed'),'false');
  await page.locator('#categoryModal .category-explorer__all').click();
@@ -72,5 +84,14 @@ try {
   await page.locator('#categoryModal .category-explorer__back').click();
   assert.equal(await page.locator('#categoryModal').evaluate(element=>getComputedStyle(element).display),'none');
  }
- console.log(`PASS navigation: ${expected.length} buyer categories render once; selecting categories, returning to All, reopening More, and closing all refresh through the existing feed selection handler (local mock cloud).`);
+ await page.locator('#categoryPhotoStrip .cps-card--more').scrollIntoViewIfNeeded();
+ await page.locator('#categoryPhotoStrip .cps-card--more').click();
+ assert.equal(await page.locator('#categoryModal').evaluate(element=>getComputedStyle(element).display),'flex','Zaidi carousel tile opens the category explorer');
+ await page.locator('#categoryModal .category-explorer__back').click();
+ await page.setViewportSize({width:1280,height:900});
+ await page.locator('#categoryStrip .cps-open-explorer').click();
+ await page.locator('#categoryModal').screenshot({path:save('desktop')});
+ const desktop=await page.evaluate(()=>({columns:getComputedStyle(document.getElementById('catGridContainer')).gridTemplateColumns.split(/\\s+/).length,width:document.querySelector('#categoryModal .category-explorer').getBoundingClientRect().width,overflow:document.documentElement.scrollWidth>window.innerWidth}));
+ assert.equal(desktop.columns,7);assert(desktop.width<=1120);assert.equal(desktop.overflow,false);
+ console.log(`PASS navigation: ${expected.length} buyer categories render once; Gundua Soko, Kategoria zote, Zaidi, category selection, All reset and Back work with immediate feed refresh. Mobile and desktop screenshots saved (local mock cloud; external URLs blocked).`);
 }finally{await browser.close()}
