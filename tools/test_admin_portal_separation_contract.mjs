@@ -48,5 +48,21 @@ for (const route of ['finance', 'escrow', 'notifications', 'roles', 'settings'])
 }
 assert.match(portal, /module_unavailable/);
 assert.match(portalHtml, /href="https:\/\/sokohai\.com\/"/);
+assert.match(portal, /browserSessionPersistence[\s\S]*setPersistence\(skh\.auth, browserSessionPersistence\)/);
+assert.match(portal, /getMultiFactorResolver\(skh\.auth, error\)/);
+assert.match(portal, /TotpMultiFactorGenerator\.assertionForSignIn\(hint\.uid, code\)/);
+assert.match(portal, /TotpMultiFactorGenerator\.assertionForEnrollment\(mfaEnrollmentSecret, code\)/);
+assert.match(portal, /multiFactor\(user\)\.enroll\(assertion, 'SokoHai Admin Portal'\)/);
+assert.match(portal, /ADMIN_SESSION_MAX_AGE = 8 \* 60 \* 60 \* 1000/);
+assert.match(portal, /ADMIN_SESSION_IDLE = 20 \* 60 \* 1000/);
+assert.match(portal, /sessionIsExpired\(Date\.now\(\)\)/);
+assert.match(portal, /document\.addEventListener\('visibilitychange'/);
+assert.match(portal, /window\.addEventListener\('focus', checkAdminSessionExpiry\)/);
+assert.match(portal, /adminWhoAmI/);
+assert.match(portal, /who\.uid !== user\.uid/);
+assert.match(portal, /hasServerPermission = \(permission\) => ROLE\.permissions\.includes\('\*'\) \|\| ROLE\.permissions\.includes\(permission\)/);
+assert.match(portal, /SECTION_PERMISSIONS = Object\.freeze/);
+assert.doesNotMatch(portal, /localStorage\.setItem\(['"]sokohai_admin_session_/);
+assert.doesNotMatch(portalHtml, /register|sign up|create account/i);
 
 console.log('ADMIN PORTAL SEPARATION CONTRACT: 0 failures');

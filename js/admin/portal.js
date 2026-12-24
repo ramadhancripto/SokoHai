@@ -40,6 +40,13 @@ const TX = {
   role_moderation: ['Moderation Admin', 'Msimamizi wa Udhibiti'], role_security: ['Security Admin', 'Msimamizi wa Usalama'],
   mfa_unavailable: ['Secure authenticator setup is unavailable. Contact a Super Admin.', 'Usanidi salama wa uthibitishaji haupatikani. Wasiliana na Super Admin.'],
   mfa_enrolled: ['MFA configured. Sign in again to complete MFA verification.', 'MFA imesanidiwa. Ingia tena ili kukamilisha uthibitishaji.'],
+  mfa_signin_h: ['Verify administrator sign-in', 'Thibitisha kuingia kwa msimamizi'],
+  mfa_signin_note: ['Enter the current six-digit code from your authenticator app.', 'Weka nambari sita ya sasa kutoka kwenye programu yako ya uthibitishaji.'],
+  mfa_setup_h: ['Set up administrator MFA', 'Sanidi MFA ya msimamizi'],
+  mfa_setup_note: ['Add this key to an authenticator app and enter its current six-digit code to continue.', 'Ongeza ufunguo huu kwenye programu ya uthibitishaji kisha uweke nambari sita ya sasa ili kuendelea.'],
+  mfa_manual_key: ['Manual authenticator key', 'Ufunguo wa programu ya uthibitishaji'],
+  mfa_code: ['Authenticator code', 'Nambari ya uthibitishaji'], mfa_verify: ['Verify', 'Thibitisha'],
+  mfa_cancel: ['Sign out', 'Toka'], mfa_failed: ['MFA verification failed. Check the code and try again.', 'Uthibitishaji wa MFA umeshindikana. Kagua nambari ujaribu tena.'],
   no_access: ['This account has no administration access. Contact a Super Admin.', 'Akaunti hii haina ruhusa ya utawala. Wasiliana na Super Admin.'],
   bad_login: ['Wrong email or password.', 'Barua pepe au nenosiri si sahihi.'], too_many: ['Too many attempts. Wait a little and try again.', 'Majaribio mengi. Subiri kidogo kisha ujaribu tena.'],
   login_fail: ['Sign-in failed. Try again.', 'Imeshindikana kuingia. Jaribu tena.'], google_fail: ['Google sign-in did not complete.', 'Kuingia kwa Google hakukukamilika.'],
@@ -100,7 +107,21 @@ const SECTIONS = [
   { group: ['Security', 'Usalama'], items: [['security', ['Security events', 'Matukio ya usalama'], { records: { col: 'security_events', fields: ['type', 'uid', 'by', 'at', 'createdAt'] } }],
     ['audit', ['Audit log', 'Kumbukumbu za ukaguzi'], { cc: 'audit' }], ['errors', ['Application errors', 'Hitilafu za programu'], { records: { col: 'client_errors', fields: ['message', 'page', 'at', 'createdAt'] } }]] }
 ];
-const allowed = (o, key) => ROLE.superAdmin || (ROLE.legacyAdmin && !o.superOnly) || (ROLE.support && o.support === true) || (key === 'audit' && ROLE.permissions.includes('audit.read'));
+const SECTION_PERMISSIONS = Object.freeze({
+  accounts: 'users.read', agents: 'marketplace.read', verify: 'marketplace.read', trust: 'marketplace.read', users: 'users.read',
+  listings: 'marketplace.read', products: 'marketplace.read', services: 'marketplace.read', drivers: 'marketplace.read', prices: 'marketplace.read',
+  auctions: 'marketplace.read', groupbuy: 'marketplace.read', live: 'moderation.read', orders: 'orders.read', sokopay: 'finance.read',
+  disputes: 'finance.read', withdrawals: 'finance.read', policy: 'finance.read', reports: 'reports.read', chatreports: 'moderation.read',
+  support: 'support.read', search: 'marketplace.read', seo: 'marketplace.read', security: 'security.read', audit: 'audit.read', errors: 'security.read'
+});
+const hasServerPermission = (permission) => ROLE.permissions.includes('*') || ROLE.permissions.includes(permission);
+const allowed = (o, key) => {
+  if (ROLE.superAdmin) return true;
+  if (o.superOnly) return false;
+  if (ROLE.legacyAdmin) return true;
+  const permission = SECTION_PERMISSIONS[key];
+  return !!permission && hasServerPermission(permission);
+};
 const ROUTE_SECTIONS = Object.freeze({
   login: 'overview', dashboard: 'overview', users: 'users', sellers: 'accounts', products: 'products',
   orders: 'orders', payments: 'sokopay', finance: null, escrow: null, services: 'services', transport: 'drivers',
@@ -120,7 +141,7 @@ const ROUTE_PERMISSIONS = Object.freeze({
 function canOpenRoute(slug) {
   if (ROLE.superAdmin || ROLE.legacyAdmin) return true;
   const permission = ROUTE_PERMISSIONS[slug];
-  return !!permission && ROLE.permissions.includes(permission);
+  return !!permission && hasServerPermission(permission);
 }
 function requestedSection() {
   const slug = location.pathname.split('/').filter(Boolean).pop() || '';
@@ -129,22 +150,32 @@ function requestedSection() {
   }
   return (location.hash || '').slice(1);
 }
+function defaultAdminSection() {
+  const defaults = { financeAdmin: 'sokopay', marketplaceAdmin: 'products', customerSupportAdmin: 'support', moderationAdmin: 'reports', securityAdmin: 'security' };
+  const preferred = defaults[ROLE.role];
+  if (preferred && find(preferred) && allowed(find(preferred)[2], preferred)) return preferred;
+  for (const group of SECTIONS) for (const [key, , options] of group.items) if (allowed(options, key)) return key;
+  return ROLE.admin || ROLE.superAdmin ? 'unavailable:denied' : 'support';
+}
 function initialSection() {
   const slug = location.pathname.split('/').filter(Boolean).pop() || '';
   if (ROLE.admin && !ROLE.legacyAdmin && !ROLE.superAdmin) {
     if (slug && Object.prototype.hasOwnProperty.call(ROUTE_SECTIONS, slug)) {
       if (!canOpenRoute(slug)) return 'unavailable:denied';
+      const section = ROUTE_SECTIONS[slug];
+      if (section && find(section) && allowed(find(section)[2], section)) return section;
       return slug === 'audit-logs' ? 'audit' : 'unavailable:' + slug;
     }
-    if (ROLE.permissions.includes('audit.read')) return 'audit';
-    const defaults = { financeAdmin: 'finance', marketplaceAdmin: 'products', customerSupportAdmin: 'support', moderationAdmin: 'reports', securityAdmin: 'security' };
-    const route = defaults[ROLE.role];
-    return route && canOpenRoute(route) ? 'unavailable:' + route : 'unavailable:denied';
+    return defaultAdminSection();
   }
   const key = requestedSection();
-  if (key.startsWith('unavailable:')) return ROLE.admin || ROLE.superAdmin ? key : 'support';
+  if (key.startsWith('unavailable:')) {
+    const route = key.slice(12);
+    if (route !== 'denied' && !canOpenRoute(route)) return 'unavailable:denied';
+    return ROLE.admin || ROLE.superAdmin ? key : 'support';
+  }
   const item = find(key);
-  return item && allowed(item[2], key) ? key : (ROLE.admin || ROLE.superAdmin ? 'overview' : 'support');
+  return item && allowed(item[2], key) ? key : defaultAdminSection();
 }
 
 function show(el, on) { if (el) el.hidden = !on; }
@@ -209,6 +240,7 @@ async function claims(user) {
   const token = await user.getIdTokenResult(true);
   const claims = token.claims || {};
   const who = ((await skh.callFunction('adminWhoAmI', {})) || {}).data || {};
+  if (who.uid !== user.uid) throw new Error('Server identity did not match the signed-in account.');
   const role = who.role || '';
   return {
     admin: who.admin === true,
@@ -228,55 +260,106 @@ const ADMIN_SESSION_MAX_AGE = 8 * 60 * 60 * 1000;
 const ADMIN_SESSION_IDLE = 20 * 60 * 1000;
 let adminSessionTimer = null;
 let sessionListenersInstalled = false;
+let endingAdminSession = null;
+let memorySessionStarted = 0;
+let memorySessionActivity = 0;
 let mfaResolver = null;
 let mfaEnrollmentSecret = null;
 let mfaEnrolledNotice = false;
+function sessionStorageValue(key) {
+  try { return sessionStorage.getItem(key); } catch (e) {
+    return key === ADMIN_SESSION_STARTED ? memorySessionStarted : memorySessionActivity;
+  }
+}
+function setSessionStorageValue(key, value) {
+  if (key === ADMIN_SESSION_STARTED) memorySessionStarted = Number(value) || 0;
+  else memorySessionActivity = Number(value) || 0;
+  try { sessionStorage.setItem(key, String(value)); } catch (e) {}
+}
+function removeSessionStorageValue(key) {
+  if (key === ADMIN_SESSION_STARTED) memorySessionStarted = 0;
+  else memorySessionActivity = 0;
+  try { sessionStorage.removeItem(key); } catch (e) {}
+}
+function clearAdminSessionState() {
+  removeSessionStorageValue(ADMIN_SESSION_STARTED);
+  removeSessionStorageValue(ADMIN_SESSION_ACTIVITY);
+  if (adminSessionTimer) window.clearInterval(adminSessionTimer);
+  adminSessionTimer = null;
+  mfaResolver = null;
+  mfaEnrollmentSecret = null;
+}
+function sessionIsExpired(now) {
+  const started = Number(sessionStorageValue(ADMIN_SESSION_STARTED)) || 0;
+  const activity = Number(sessionStorageValue(ADMIN_SESSION_ACTIVITY)) || started;
+  return !!started && (now - started >= ADMIN_SESSION_MAX_AGE || now - activity >= ADMIN_SESSION_IDLE);
+}
+async function checkAdminSessionExpiry() {
+  if (!skh.auth.currentUser || !sessionIsExpired(Date.now())) return false;
+  await endAdminSession();
+  return true;
+}
+function recordAdminActivity() {
+  if (!skh.auth.currentUser || !Number(sessionStorageValue(ADMIN_SESSION_STARTED))) return;
+  if (sessionIsExpired(Date.now())) { endAdminSession(); return; }
+  setSessionStorageValue(ADMIN_SESSION_ACTIVITY, Date.now());
+}
 async function startAdminSession(user) {
+  if (!user) return false;
   const now = Date.now();
-  const started = Number(sessionStorage.getItem(ADMIN_SESSION_STARTED)) || now;
-  const activity = Number(sessionStorage.getItem(ADMIN_SESSION_ACTIVITY)) || now;
-  if (now - started >= ADMIN_SESSION_MAX_AGE || now - activity >= ADMIN_SESSION_IDLE) {
+  const existingStart = Number(sessionStorageValue(ADMIN_SESSION_STARTED)) || 0;
+  const started = existingStart || now;
+  if (existingStart && sessionIsExpired(now)) {
     await endAdminSession();
     return false;
   }
-  sessionStorage.setItem(ADMIN_SESSION_STARTED, String(started));
-  sessionStorage.setItem(ADMIN_SESSION_ACTIVITY, String(now));
+  setSessionStorageValue(ADMIN_SESSION_STARTED, started);
+  setSessionStorageValue(ADMIN_SESSION_ACTIVITY, now);
   if (!sessionListenersInstalled) {
     sessionListenersInstalled = true;
-    ['pointerdown', 'keydown', 'touchstart'].forEach(type => window.addEventListener(type, () => sessionStorage.setItem(ADMIN_SESSION_ACTIVITY, String(Date.now())), { passive: true }));
-    adminSessionTimer = window.setInterval(() => {
-      const current = Date.now();
-      const lastActivity = Number(sessionStorage.getItem(ADMIN_SESSION_ACTIVITY)) || current;
-      const sessionStarted = Number(sessionStorage.getItem(ADMIN_SESSION_STARTED)) || current;
-      if (current - lastActivity >= ADMIN_SESSION_IDLE || current - sessionStarted >= ADMIN_SESSION_MAX_AGE) endAdminSession();
-    }, 30000);
+    ['pointerdown', 'keydown', 'touchstart'].forEach(type => window.addEventListener(type, recordAdminActivity, { passive: true }));
+    window.addEventListener('focus', checkAdminSessionExpiry);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkAdminSessionExpiry(); });
   }
-  return !!user;
+  if (!adminSessionTimer) {
+    adminSessionTimer = window.setInterval(checkAdminSessionExpiry, 30000);
+  }
+  return true;
 }
 async function endAdminSession() {
-  sessionStorage.removeItem(ADMIN_SESSION_STARTED);
-  sessionStorage.removeItem(ADMIN_SESSION_ACTIVITY);
-  if (adminSessionTimer) window.clearInterval(adminSessionTimer);
-  adminSessionTimer = null;
-  try { await skh.signOut(skh.auth); } catch (e) {}
+  if (endingAdminSession) return endingAdminSession;
+  clearAdminSessionState();
+  endingAdminSession = (async () => {
+    try { await skh.signOut(skh.auth); } catch (e) {}
+    endingAdminSession = null;
+  })();
+  return endingAdminSession;
 }
-function showMfaCard(title, message, secret) {
+function showMfaCard(titleKey, messageKey, secret) {
   show($('apLoginForm'), false); show($('apActivate'), false); show($('apApp'), false); show($('apLogin'), true);
   let card = $('apMfaCard');
   if (!card) { card = document.createElement('section'); card.id = 'apMfaCard'; card.className = 'ap-card'; $('apLogin').appendChild(card); }
-  card.innerHTML = '<h1></h1><p class="ap-muted"></p>' + (secret ? '<p class="ap-muted">Manual authenticator key</p><code class="ap-mfa-secret"></code>' : '') + '<form><label for="apMfaCode">Authenticator code</label><input id="apMfaCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required><button type="submit" class="ap-btn">Verify</button><p class="ap-msg" role="alert"></p></form><button type="button" class="ap-btn ap-btn--ghost ap-mfa-cancel">Sign out</button>';
-  card.querySelector('h1').textContent = title;
-  card.querySelector('p').textContent = message;
-  if (secret) card.querySelector('.ap-mfa-secret').textContent = secret;
+  card.innerHTML = '<h1></h1><p class="ap-muted"></p>' + (secret ? '<p class="ap-muted ap-mfa-label"></p><code class="ap-mfa-secret"></code>' : '') + '<form><label for="apMfaCode"></label><input id="apMfaCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required><button type="submit" class="ap-btn"></button><p class="ap-msg" role="alert"></p></form><button type="button" class="ap-btn ap-btn--ghost ap-mfa-cancel"></button>';
+  card.querySelector('h1').textContent = tr(titleKey);
+  card.querySelector('p').textContent = tr(messageKey);
+  if (secret) {
+    card.querySelector('.ap-mfa-label').textContent = tr('mfa_manual_key');
+    card.querySelector('.ap-mfa-secret').textContent = secret;
+  }
+  card.querySelector('label').textContent = tr('mfa_code');
+  card.querySelector('form button').textContent = tr('mfa_verify');
+  card.querySelector('.ap-mfa-cancel').textContent = tr('mfa_cancel');
   card.querySelector('form').addEventListener('submit', async event => {
     event.preventDefault();
     const input = card.querySelector('#apMfaCode');
     const code = input.value.trim();
     const error = card.querySelector('.ap-msg');
+    const button = card.querySelector('form button');
+    button.disabled = true;
     try {
       if (mfaResolver) {
         const hint = mfaResolver.hints.find(item => item.factorId === TotpMultiFactorGenerator.FACTOR_ID);
-        if (!hint) throw new Error('This account has no supported TOTP factor.');
+        if (!hint) throw new Error('Unsupported MFA factor.');
         const assertion = TotpMultiFactorGenerator.assertionForSignIn(hint.uid, code);
         await mfaResolver.resolveSignIn(assertion);
         mfaResolver = null;
@@ -289,7 +372,8 @@ function showMfaCard(title, message, secret) {
       mfaEnrollmentSecret = null;
       mfaEnrolledNotice = true;
       await endAdminSession();
-    } catch (e) { error.textContent = e && e.message ? e.message : 'MFA verification failed.'; input.select(); }
+    } catch (e) { error.textContent = tr('mfa_failed'); input.select(); }
+    finally { button.disabled = false; }
   });
   card.querySelector('.ap-mfa-cancel').addEventListener('click', endAdminSession);
 }
@@ -297,7 +381,7 @@ async function requireMfaEnrollment(user) {
   if (multiFactor(user).enrolledFactors.some(factor => factor.factorId === TotpMultiFactorGenerator.FACTOR_ID)) return false;
   const session = await multiFactor(user).getSession();
   mfaEnrollmentSecret = await TotpMultiFactorGenerator.generateSecret(session);
-  showMfaCard('Set up administrator MFA', 'Add this key to an authenticator app and enter its current six-digit code to continue.', mfaEnrollmentSecret.secretKey);
+  showMfaCard('mfa_setup_h', 'mfa_setup_note', mfaEnrollmentSecret.secretKey);
   return true;
 }
 function showLoginForm(msg) {
@@ -358,8 +442,7 @@ async function onUser(user) {
   show($('apBoot'), false);
   if (!user) {
     ROLE = { admin: false, superAdmin: false, support: false, role: '', permissions: [] };
-    sessionStorage.removeItem(ADMIN_SESSION_STARTED);
-    sessionStorage.removeItem(ADMIN_SESSION_ACTIVITY);
+    clearAdminSessionState();
     const message = mfaEnrolledNotice ? tr('mfa_enrolled') : '';
     mfaEnrolledNotice = false;
     showLoginForm(message);
@@ -383,7 +466,7 @@ function showMfaSignIn(error) {
     mfaResolver = getMultiFactorResolver(skh.auth, error);
     const hasTotp = mfaResolver.hints.some(hint => hint.factorId === TotpMultiFactorGenerator.FACTOR_ID);
     if (!hasTotp) throw new Error('This account does not have a supported TOTP factor enrolled.');
-    showMfaCard('Verify administrator sign-in', 'Enter the current six-digit code from your authenticator app.', null);
+    showMfaCard('mfa_signin_h', 'mfa_signin_note', null);
   } catch (e) {
     mfaResolver = null;
     showLoginForm(e.message || tr('login_fail'));
