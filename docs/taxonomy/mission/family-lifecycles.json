@@ -135,6 +135,15 @@
     "inventoryKey": ":product:Piece"
   },
   {
+    "categoryId": "CAT-16",
+    "leaf": "Shipping Cartons & Packaging Boxes",
+    "status": "PASS",
+    "scope": "Seller-selected simple, save, edit, buyer, upload mocked, three viewport screenshots",
+    "sku": "CAT-16-SKU",
+    "unitId": "Piece",
+    "inventoryKey": ":product:Piece"
+  },
+  {
     "categoryId": "CAT-19",
     "leaf": "Dawa na Medicinal Products",
     "status": "PASS",
