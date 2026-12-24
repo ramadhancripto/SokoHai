@@ -344,27 +344,12 @@ html body.skh-mode-buyer #buyerView .shx, html body.skh-mode-buyer #buyerView .s
  * 9. [CATEGORY ART 2026-11-23] category images in the owner's reference style: picture on a light sky with clouds,
  *    bold dark-green name underneath; 2 columns on phones, 4 on desktop. Categories that have 3D art
  *    (assets/img/categories/sky/) fill the tile; the others keep their photo inside the same sky frame until art exists.
+ *    [CLOUD REDESIGN 2026-12-24] rules za #catGridContainer (explorer) zimeondolewa hapa — zilikuwa
+ *    zinafanya kadi za explorer ziwe transparent na kuzipunguza, zikipingana na css/69. Muonekano wa
+ *    explorer sasa una chanzo kimoja: css/69-category-tiles.css (anga+mawingu, kadi nyeupe kubwa,
+ *    columns 2/3/4/5). Section hii imebaki kwa --cat-sky token na home strip tu.
  * ===================================================================================================================== */
 :root { --cat-sky: url("../assets/img/home/sky-clouds.svg") center / 260% auto no-repeat, linear-gradient(180deg, #bfe3f8 0%, #e3f3fc 100%); }
-html body #catGridContainer.cat-grid { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-auto-rows: max-content !important; align-content: start !important; gap: 14px 12px !important; }
-@media (min-width: 900px) { html body #catGridContainer.cat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 18px 16px !important; } }
-html body #catGridContainer.cat-grid > :not(.cat-box) { grid-column: 1 / -1 !important; }
-html body #catGridContainer .cat-box { max-width: none !important; width: auto !important; flex: none !important; height: auto !important; overflow: visible !important; background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; min-height: 0 !important; display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: 8px !important; cursor: pointer; }
-html body #catGridContainer .cat-box .cat-icon.skh-cat-photo {
-  display: block !important; position: relative !important; width: 100% !important; max-width: none !important; height: auto !important; aspect-ratio: 1 / 1 !important; margin: 0 !important;
-  padding: 0 !important; box-sizing: border-box !important; border-radius: 18px !important; overflow: hidden !important; line-height: 0 !important;
-  background: var(--cat-sky) !important; box-shadow: 0 6px 16px rgba(22, 35, 107, .10) !important;
-}
-/* Fill a definite square. Flex + height:100% on height:auto collapsed sky photos to 0. */
-html body #catGridContainer .cat-box .cat-icon.skh-cat-photo img {
-  display: block !important; position: absolute !important; inset: 8% !important; width: auto !important; height: auto !important; aspect-ratio: auto !important;
-  object-fit: cover !important; border-radius: 12px !important; box-shadow: 0 6px 14px rgba(22, 35, 107, .16);
-}
-html body #catGridContainer .cat-box .cat-icon.skh-cat-photo img[src*="categories/sky/"] {
-  inset: 0 !important; border-radius: 0 !important; box-shadow: none !important; object-fit: contain !important;
-}
-html body #catGridContainer .cat-box .cat-name { color: #0b5d3b !important; font: 800 14px/1.25 Inter, system-ui, sans-serif !important; text-align: center !important; text-transform: none !important; }
-html body #catGridContainer .cat-box:hover .cat-icon, html body #catGridContainer .cat-box:focus-visible .cat-icon { box-shadow: 0 10px 22px rgba(18, 153, 87, .22) !important; }
 /* home strip: same sky tiles */
 html body #categoryStrip .cps-card-img {
   background: var(--cat-sky) !important; border-radius: 16px !important; overflow: hidden !important;

@@ -75,27 +75,32 @@ try {
     imageFits:[...document.querySelectorAll('#categoryModal .cat-icon img')].every(image=>getComputedStyle(image).objectFit==='contain'),
     pending:document.querySelectorAll('#categoryModal .skh-photo-pending').length,
     columns:getComputedStyle(grid).gridTemplateColumns.split(/\s+/).length,
-    background:getComputedStyle(document.querySelector('#categoryModal .category-explorer')).backgroundColor,
+    background:getComputedStyle(document.getElementById('categoryModal')).backgroundImage,
+    frameAspectOk:frames.length>0&&frames.every(rect=>{const a=rect.width/rect.height;return a>1.3&&a<1.37;}),
+    namesClamped:[...grid.querySelectorAll('.cat-box .cat-name')].some(el=>el.scrollHeight-el.clientHeight>2),
     whiteCards:boxes.every(box=>getComputedStyle(box).backgroundColor==='rgb(255, 255, 255)'),
     scroll:document.documentElement.scrollWidth,
     lastAtBottom:!!lastAtBottom&&lastAtBottom.bottom<=viewport.bottom+1,
     logo:document.querySelector('.top-nav-row .skh-brand-logo')?.getAttribute('src')
    };
   });
-  const columns=width<600?4:width<900?5:7;
+  /* [CLOUD REDESIGN 2026-12-24] spec mpya ya mmiliki: simu columns 2, tablet 3,
+     desktop 4 (900-1149) / 5 (>=1150); fremu kubwa za 4:3; anga+mawingu nyuma. */
+  const columns=width<600?2:width<900?3:width<1150?4:5;
   assert.equal(state.boxes,expected);
   assert.equal(state.images,state.boxes);
   assert.deepEqual(state.broken,[]);
-  assert.equal(state.nonSquare,0,'category image frames are square');
-  assert.equal(state.maxFrameSize,width<600?48:width<900?58:72,'category image frames remain compact at each breakpoint');
+  assert.equal(state.frameAspectOk,true,'category image frames are large 4:3 tiles at every width');
+  assert.ok(state.maxFrameSize>100,'category images are large, not tiny icons ('+state.maxFrameSize+'px)');
+  assert.equal(state.namesClamped,false,'category names are never clamped/cut');
   assert.equal(state.imageFits,true,'category images use contain sizing');
   assert.equal(state.pending,0);
   assert.equal(state.columns,columns,`${columns} responsive category columns`);
-  assert.equal(state.background,'rgb(234, 246, 252)','Categories retains the light-blue background');
+  assert.ok(state.background.includes('sky-clouds.svg'),'Categories explorer sits on the shared cloud/sky background');
   assert.equal(state.whiteCards,true,'Category cards retain their white background');
   assert.equal(state.scroll,width);
   assert.equal(state.lastAtBottom,true,'the last category can scroll fully into view');
   assert.ok(['assets/img/sokohai-cart-mark.png','assets/img/sokohai-cart-mark-192.webp'].includes(state.logo),'SokoHai brand mark remains visible');
-  console.log(`PASS ${width}px: ${state.images} category/service/transport tiles, ${state.columns} columns, contained images, scrollable final row, no page overflow (local mock cloud).`);
+  console.log(`PASS ${width}px: ${state.images} category/service/transport tiles, ${state.columns} columns, large contained 4:3 images, cloud background, scrollable final row, no page overflow (local mock cloud).`);
  }
 }finally{await browser.close()}

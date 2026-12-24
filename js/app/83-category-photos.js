@@ -304,6 +304,17 @@
 
     function labelOf(name) {
         if (LABEL[name]) return LABEL[name];
+        /* [CLOUD REDESIGN 2026-12-24] explorer inaonyesha majina mafupi yale yale
+           ya home grid (GRID_SHORT/SHORT_EN — tayari yameidhinishwa na mmiliki huko):
+           "Vyakula", "Simu", "Nguo"... Category ID (data-cat) na data hazibadiliki;
+           kategoria isiyo na jina fupi linalojulikana inabaki na jina lake kamili
+           la canonical na CSS inajipanga bila kulikata. */
+        try {
+            if (/^CAT-\d{2}$/i.test(String(name))) {
+                var sn = shortName(String(name).toUpperCase(), false);
+                if (sn) return sn;
+            }
+        } catch (e) {}
         try { if (/^CAT-\d{2}$/i.test(String(name)) && window.skh && window.skh.categoryLabel) return window.skh.categoryLabel(name); } catch (e) {}
         return String(name).replace(/\s*\([^)]*\)\s*$/, '');
     }
