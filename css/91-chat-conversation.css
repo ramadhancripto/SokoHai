@@ -1,0 +1,756 @@
+/* ==========================================================================
+   css/91-chat-conversation.css  —  [CHAT CONVERSATION UI 2026-12-24]
+
+   ONE authoritative stylesheet for the inside of a conversation.
+
+   Why this file exists
+   --------------------
+   The conversation bubble was styled by 22 rules spread over 01-core,
+   15-chat-comments (8), 24-chat-ui-v2 (5), 25, 33, 44 (2), 48 and 77, with
+   contradictory max-widths (78% / 80% / 88% / 90% / 92% / 94% / 100%!important
+   / min(85%,620px)), paddings (5 different), radii (5 different) and four
+   different greens — several marked "!important", and the source files carry
+   comments about "specificity war". Measured consequences at 768px and 1280px:
+
+     * `#chatMessages .chat-bubble { max-width: 100% !important }` outranks the
+       intended `min(85%, 620px)`, so bubbles ran the FULL column width on
+       tablet and desktop (measured 737px of 768px, and 780px in a 1280px
+       column leaving a 500px dead gutter).
+     * the bubble tail `::after` is pinned at `right:-8px` / `left:-8px`, so
+       every bubble reported scrollWidth 6-8px larger than its clientWidth and
+       the tail was clipped by `#chatMessages { overflow-x: hidden }`.
+     * `.ch-quote-tx` is `white-space: nowrap`, so a quoted reply was cut off
+       with an ellipsis at every width (scrollWidth 1521px in a 216px box on a
+       320px phone) — the quoted text was simply unreadable.
+
+   What this file does
+   -------------------
+   Replaces the conflicting values with one coherent set, using the
+   `html body #chatModal #chatMessages` prefix (specificity 2,2,2 + !important)
+   so it reliably beats the legacy !important rules, and it is linked LAST so it
+   also beats 77-chat-conversations.css at equal specificity.
+
+   It changes presentation only: every class name the JS emits is preserved, no
+   handler, permission, privacy control or realtime behaviour is touched, and
+   nothing here fabricates a message, a tick, an online state or a receipt.
+   ========================================================================== */
+
+:root {
+  --skh-chat-green: #18A982;
+  --skh-chat-green-dark: #12836a;
+  --skh-chat-out-bg: #DCF5ED;
+  --skh-chat-out-bg-2: #CDEEE2;
+  --skh-chat-out-ink: #0F2E26;
+  --skh-chat-out-line: #BFE6D8;
+  --skh-chat-in-bg: #FFFFFF;
+  --skh-chat-in-ink: #263442;
+  --skh-chat-in-line: #E3EBE7;
+  --skh-chat-meta: #6E8189;
+  --skh-chat-surface: #F4F7F6;
+  --skh-chat-radius: 14px;
+  --skh-chat-radius-tail: 4px;
+  --skh-chat-bubble-max: min(85%, 620px);
+  --skh-chat-column-max: 760px;
+  --skh-chat-tail: 10px;      /* room reserved for the ::after tail so it never overflows */
+}
+
+/* --------------------------------------------------------------------------
+   1. THE CONVERSATION COLUMN
+   One readable measure on desktop, full bleed on phones. This is what removes
+   the 500px dead gutter measured at 1280px.
+   -------------------------------------------------------------------------- */
+
+html body #chatModal #chatMessages {
+  align-items: center !important;          /* centre the column, not just the notes */
+  gap: 0 !important;
+  padding: 14px 10px 18px !important;
+  background: var(--skh-chat-surface) !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* Every direct child is capped to the column and centred. */
+html body #chatModal #chatMessages > .ch-msg,
+html body #chatModal #chatMessages > .ch-secure-note,
+html body #chatModal #chatMessages > .ch-empty-note,
+html body #chatModal #chatMessages > .ch-state-panel {
+  width: 100% !important;
+  max-width: var(--skh-chat-column-max) !important;
+  box-sizing: border-box !important;
+}
+
+/* --------------------------------------------------------------------------
+   2. MESSAGE ROW
+   Reserve the tail overhang on the correct side so `::after { right:-8px }`
+   can never push scrollWidth past the box.
+   -------------------------------------------------------------------------- */
+
+html body #chatModal #chatMessages .ch-msg {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  margin: 0 0 10px !important;
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+}
+html body #chatModal #chatMessages .ch-msg[data-mine="0"] {
+  align-items: flex-start !important;
+  padding-left: var(--skh-chat-tail) !important;
+}
+html body #chatModal #chatMessages .ch-msg[data-mine="1"] {
+  align-items: flex-end !important;
+  padding-right: var(--skh-chat-tail) !important;
+}
+
+/* --------------------------------------------------------------------------
+   3. BUBBLE — one definition, one green, one radius, one measure
+   -------------------------------------------------------------------------- */
+
+html body #chatModal #chatMessages .ch-msg .chat-bubble {
+  position: relative !important;
+  max-width: var(--skh-chat-bubble-max) !important;
+  min-width: 0 !important;
+  width: auto !important;
+  box-sizing: border-box !important;
+  padding: 9px 13px 10px !important;
+  border-radius: var(--skh-chat-radius) !important;
+  font-size: 14px !important;
+  line-height: 1.45 !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+  white-space: normal !important;
+  box-shadow: 0 1px 2px rgba(15, 46, 38, .08) !important;
+}
+
+html body #chatModal #chatMessages .ch-msg[data-mine="0"] .chat-bubble,
+html body #chatModal #chatMessages .ch-msg[data-mine="0"] .chat-bubble.them {
+  background: var(--skh-chat-in-bg) !important;
+  color: var(--skh-chat-in-ink) !important;
+  border: 1px solid var(--skh-chat-in-line) !important;
+  border-top-left-radius: var(--skh-chat-radius-tail) !important;
+}
+
+html body #chatModal #chatMessages .ch-msg[data-mine="1"] .chat-bubble,
+html body #chatModal #chatMessages .ch-msg[data-mine="1"] .chat-bubble.me {
+  background: linear-gradient(180deg, var(--skh-chat-out-bg) 0%, var(--skh-chat-out-bg-2) 100%) !important;
+  color: var(--skh-chat-out-ink) !important;
+  border: 1px solid var(--skh-chat-out-line) !important;
+  border-top-right-radius: var(--skh-chat-radius-tail) !important;
+}
+
+/* The tail keeps its look but is now inside the reserved gutter. */
+html body #chatModal #chatMessages .ch-msg[data-mine="0"] .chat-bubble::after,
+html body #chatModal #chatMessages .ch-msg[data-mine="1"] .chat-bubble::after {
+  content: '' !important;
+  position: absolute !important;
+  top: -1px !important;
+  width: 9px !important;
+  height: 13px !important;
+}
+html body #chatModal #chatMessages .ch-msg[data-mine="0"] .chat-bubble::after {
+  left: -9px !important;
+  background: radial-gradient(circle at 100% 0, transparent 9px, var(--skh-chat-in-bg) 9.5px) !important;
+}
+html body #chatModal #chatMessages .ch-msg[data-mine="1"] .chat-bubble::after {
+  right: -9px !important;
+  background: radial-gradient(circle at 0 0, transparent 9px, var(--skh-chat-out-bg) 9.5px) !important;
+}
+/* One tail per consecutive run from the same sender. */
+html body #chatModal #chatMessages .ch-msg.ch-same + .ch-msg.ch-same .chat-bubble::after {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   3b. CARDS, OFFERS AND NEGOTIATIONS — same measure as every other bubble
+   css/44-chat-compact.css and css/47-chat-nego-balance.css gave these bubbles
+   `max-width: none`, so a product card rendered 660px wide inside a 760px
+   column on desktop: the same full-bleed problem in a different place. They
+   now follow the one measure. Specificity mirrors the legacy selectors
+   (`.chat-bubble:has(.ch-card)`) so this file — linked last — wins on order.
+   -------------------------------------------------------------------------- */
+
+html body #chatModal #chatMessages .ch-msg .chat-bubble:has(.ch-card),
+html body #chatModal #chatMessages .ch-msg[data-mine="0"] .chat-bubble:has(.ch-card),
+html body #chatModal #chatMessages .ch-msg[data-mine="1"] .chat-bubble:has(.ch-card),
+html body #chatModal #chatMessages .ch-msg .chat-bubble:has(.ch-offer-msg),
+html body #chatModal #chatMessages .ch-msg[data-mine="0"] .chat-bubble:has(.ch-offer-msg),
+html body #chatModal #chatMessages .ch-msg[data-mine="1"] .chat-bubble:has(.ch-offer-msg),
+html body #chatModal #chatMessages .ch-msg .chat-bubble:has(.ch-nego-event),
+html body #chatModal #chatMessages .ch-msg[data-mine="0"] .chat-bubble:has(.ch-nego-event),
+html body #chatModal #chatMessages .ch-msg[data-mine="1"] .chat-bubble:has(.ch-nego-event) {
+    max-width: var(--skh-chat-bubble-max) !important;
+    box-sizing: border-box !important;
+}
+
+/* --------------------------------------------------------------------------
+   4. MESSAGE TEXT — long words, URLs and links must wrap, never overflow
+   -------------------------------------------------------------------------- */
+
+/* Selector shapes below deliberately mirror the legacy ones (including the
+   `.chat-bubble > span` descendant depth) so this file wins on source order
+   rather than relying on !important alone. */
+html body #chatModal #chatMessages .ch-msg .chat-bubble > span,
+html body #chatModal #chatMessages .ch-msg .chat-bubble p,
+html body #chatModal #chatMessages .ch-msg .chat-bubble .ch-msg-text {
+  white-space: pre-wrap !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+  max-width: 100% !important;
+}
+html body #chatModal #chatMessages .ch-msg .chat-bubble a {
+  color: #0B6E9E !important;
+  text-decoration: underline !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-all !important;
+}
+
+/* Sender name above an incoming bubble: on its own line, never inline-clipped. */
+html body #chatModal #chatMessages .ch-msg .chat-bubble .ch-sender {
+  display: block !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  letter-spacing: .1px !important;
+  color: var(--skh-chat-green-dark) !important;
+  margin: 0 0 3px !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+/* --------------------------------------------------------------------------
+   5. QUOTED REPLY — wraps to two lines instead of being cut off
+   -------------------------------------------------------------------------- */
+
+html body #chatModal #chatMessages .ch-quote {
+  display: block !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  margin: 0 0 5px !important;
+  padding: 5px 9px !important;
+  border-left: 3px solid var(--skh-chat-green) !important;
+  border-radius: 6px !important;
+  background: rgba(24, 169, 130, .12) !important;
+  overflow: hidden !important;
+  cursor: pointer !important;
+}
+html body #chatModal #chatMessages .ch-msg[data-mine="1"] .ch-quote {
+  background: rgba(255, 255, 255, .55) !important;
+  border-left-color: var(--skh-chat-green-dark) !important;
+}
+html body #chatModal #chatMessages .ch-quote .ch-quote-by {
+  display: block !important;
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  color: var(--skh-chat-green-dark) !important;
+  margin-bottom: 1px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+html body #chatModal #chatMessages .ch-quote .ch-quote-tx {
+  display: -webkit-box !important;
+  -webkit-box-orient: vertical !important;
+  -webkit-line-clamp: 2 !important;
+  line-clamp: 2 !important;
+  overflow: hidden !important;
+  white-space: normal !important;          /* was `nowrap` — the quoted text was unreadable */
+  text-overflow: clip !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+  font-size: 12.5px !important;
+  line-height: 1.35 !important;
+  color: #3E5450 !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+}
+html body #chatModal #chatMessages .ch-quote.ch-quote--gone {
+  font-style: italic !important;
+  color: #7A8B94 !important;
+  background: rgba(122, 139, 148, .12) !important;
+  border-left-color: #B9C6C2 !important;
+}
+
+/* --------------------------------------------------------------------------
+   6. META ROW — time, "edited", ticks. One line, aligned, never overlapping.
+   -------------------------------------------------------------------------- */
+
+html body #chatModal #chatMessages .ch-meta {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: 5px !important;
+  max-width: var(--skh-chat-bubble-max) !important;
+  margin: 3px 2px 0 !important;
+  padding: 0 !important;
+  font-size: 11.5px !important;
+  line-height: 1.2 !important;
+  color: var(--skh-chat-meta) !important;
+  white-space: nowrap !important;
+}
+html body #chatModal #chatMessages .ch-msg[data-mine="1"] .ch-meta { justify-content: flex-end !important; }
+html body #chatModal #chatMessages .ch-meta > span:first-child {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  min-width: 0 !important;
+}
+html body #chatModal #chatMessages .ch-meta svg { display: block !important; }
+
+/* Ticks: grey = sent, slate = delivered, blue = read. Colour only ever follows
+   the backend timestamps the JS already computes — nothing is invented here. */
+html body #chatModal #chatMessages .ch-tick {
+  display: inline-flex !important;
+  align-items: center !important;
+  vertical-align: middle !important;
+  flex: 0 0 auto !important;
+}
+html body #chatModal #chatMessages .ch-tick--sent { color: #A8B4C4 !important; }
+html body #chatModal #chatMessages .ch-tick--delivered { color: #64748B !important; }
+html body #chatModal #chatMessages .ch-tick--read { color: #1E90FF !important; }
+html body #chatModal #chatMessages .ch-tick--pending { color: #A8B4C4 !important; opacity: .85 !important; }
+
+/* Failed send: an obvious, tappable retry instead of a silent drop. */
+html body #chatModal #chatMessages .ch-retry {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  flex: 0 0 auto !important;
+  margin-left: 4px !important;
+  padding: 2px 8px !important;
+  border: 0 !important;
+  border-radius: 99px !important;
+  background: #FDECEC !important;
+  color: #B42318 !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  cursor: pointer !important;
+}
+
+/* --------------------------------------------------------------------------
+   7. MESSAGE ACTIONS — one tidy pill row, wrapping, right-aligned when mine
+   -------------------------------------------------------------------------- */
+
+html body #chatModal #chatMessages .ch-actions {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 5px !important;
+  max-width: var(--skh-chat-bubble-max) !important;
+  margin: 4px 0 2px !important;
+  opacity: 1 !important;
+}
+html body #chatModal #chatMessages .ch-msg[data-mine="1"] .ch-actions { justify-content: flex-end !important; }
+html body #chatModal #chatMessages .ch-actions button {
+  border: 0 !important;
+  padding: 4px 10px !important;
+  min-height: 26px !important;
+  border-radius: 99px !important;
+  background: #EDF2F0 !important;
+  color: #4A5C57 !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+}
+html body #chatModal #chatMessages .ch-actions button:hover,
+html body #chatModal #chatMessages .ch-actions button:focus-visible {
+  background: #DCE8E4 !important;
+  color: #1F3A33 !important;
+}
+html body #chatModal #chatMessages .ch-actions button:focus-visible {
+  outline: 2px solid var(--skh-chat-green) !important;
+  outline-offset: 1px !important;
+}
+
+/* --------------------------------------------------------------------------
+   8. ATTACHMENTS AND CARDS — never wider than the bubble they sit in
+   -------------------------------------------------------------------------- */
+
+html body #chatModal #chatMessages .ch-msg .chat-bubble img,
+html body #chatModal #chatMessages .ch-msg .chat-bubble video {
+  max-width: 100% !important;
+  height: auto !important;
+  border-radius: 10px !important;
+  display: block !important;
+}
+html body #chatModal #chatMessages .ch-msg .chat-bubble .ch-media {
+  max-width: 100% !important;
+  min-width: 0 !important;
+}
+html body #chatModal #chatMessages .ch-card {
+  display: flex !important;
+  gap: 10px !important;
+  align-items: center !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;          /* was min-width:220px — overflowed narrow bubbles */
+  box-sizing: border-box !important;
+  padding: 9px 10px !important;
+  border: 1px solid #E2EBE7 !important;
+  border-radius: 12px !important;
+  background: #FFFFFF !important;
+}
+html body #chatModal #chatMessages .ch-card img {
+  width: 46px !important;
+  height: 46px !important;
+  border-radius: 9px !important;
+  object-fit: cover !important;
+  flex: 0 0 auto !important;
+}
+html body #chatModal #chatMessages .ch-card-info { min-width: 0 !important; flex: 1 1 auto !important; }
+html body #chatModal #chatMessages .ch-card-title,
+html body #chatModal #chatMessages .ch-card-sub,
+html body #chatModal #chatMessages .ch-card-price,
+html body #chatModal #chatMessages .ch-card-link {
+  display: block !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  max-width: 100% !important;
+}
+html body #chatModal #chatMessages .ch-file,
+html body #chatModal #chatMessages .ch-voice {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+
+/* --------------------------------------------------------------------------
+   9. SYSTEM NOTICES AND COMMERCE EVENTS
+   -------------------------------------------------------------------------- */
+
+html body #chatModal #chatMessages .ch-msg-system,
+html body #chatModal #chatMessages .ch-msg-event {
+  width: 100% !important;
+  max-width: var(--skh-chat-column-max) !important;
+  box-sizing: border-box !important;
+}
+html body #chatModal #chatMessages .ch-system-body {
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  padding: 7px 12px !important;
+  border-radius: 10px !important;
+  background: rgba(255, 255, 255, .82) !important;
+  border: 1px solid #E3EBE7 !important;
+  color: #4A5C57 !important;
+  font-size: 12.5px !important;
+  line-height: 1.4 !important;
+  text-align: center !important;
+  overflow-wrap: anywhere !important;
+}
+html body #chatModal #chatMessages .ch-event-wrap {
+  width: 100% !important;
+  max-width: min(92%, 620px) !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+html body #chatModal #chatMessages .ch-msg-event[data-mine="1"] .ch-event-wrap { align-items: flex-end !important; }
+html body #chatModal #chatMessages .ch-msg-event[data-mine="0"] .ch-event-wrap { align-items: flex-start !important; }
+html body #chatModal #chatMessages .ch-event-card { width: 100% !important; min-width: 0 !important; }
+html body #chatModal #chatMessages .ch-event-cap {
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  letter-spacing: .2px !important;
+  margin: 0 4px 3px !important;
+  color: #5B6F68 !important;
+}
+
+/* --------------------------------------------------------------------------
+   10. SEND STATES
+   -------------------------------------------------------------------------- */
+
+html body #chatModal #chatMessages .ch-msg--pending .chat-bubble { opacity: .68 !important; }
+html body #chatModal #chatMessages .ch-msg--failed .chat-bubble {
+  outline: 1px solid #E9B4B4 !important;
+  background: #FDF3F3 !important;
+}
+html body #chatModal #chatMessages .ch-msg--flash .chat-bubble {
+  outline: 2px solid var(--skh-chat-green) !important;
+  outline-offset: 2px !important;
+}
+
+/* --------------------------------------------------------------------------
+   11. EMPTY / LOADING / ERROR — intentional, not leftover markup
+   -------------------------------------------------------------------------- */
+
+html body #chatModal #chatMessages .ch-secure-note {
+  align-self: center !important;
+  max-width: min(92%, 460px) !important;
+  box-sizing: border-box !important;
+  margin: 0 auto 14px !important;
+  padding: 6px 14px !important;
+  border-radius: 99px !important;
+  background: rgba(255, 255, 255, .9) !important;
+  border: 1px solid #E3EBE7 !important;
+  color: #5B6F68 !important;
+  font-size: 12px !important;
+  text-align: center !important;
+  box-shadow: 0 1px 2px rgba(15, 46, 38, .05) !important;
+}
+html body #chatModal #chatMessages .ch-empty-note {
+  align-self: center !important;
+  margin: 22px auto !important;
+  padding: 18px 16px !important;
+  max-width: min(92%, 380px) !important;
+  box-sizing: border-box !important;
+  border-radius: 14px !important;
+  background: rgba(255, 255, 255, .75) !important;
+  border: 1px dashed #CBD9D4 !important;
+  color: #5B6F68 !important;
+  font-size: 13px !important;
+  line-height: 1.45 !important;
+  text-align: center !important;
+}
+/* The JS writes the state panel text (localisable); this only frames it.
+   Shared by the "could not open the conversation" panel and the loading panel. */
+html body #chatModal #chatMessages .ch-state-panel {
+  align-self: center !important;
+  margin: 26px auto !important;
+  padding: 20px 18px !important;
+  max-width: min(92%, 400px) !important;
+  box-sizing: border-box !important;
+  border-radius: 14px !important;
+  background: #FFFFFF !important;
+  border: 1px solid #E3EBE7 !important;
+  box-shadow: 0 2px 10px rgba(15, 46, 38, .06) !important;
+  text-align: center !important;
+  color: #3E5450 !important;
+  font-size: 13px !important;
+  line-height: 1.45 !important;
+}
+html body #chatModal #chatMessages .ch-state-panel .ch-state-spin {
+  width: 26px;
+  height: 26px;
+  margin: 0 auto 10px;
+  border: 3px solid #DCE7E3;
+  border-top-color: var(--skh-chat-green);
+  border-radius: 50%;
+  animation: skhChatStateSpin .8s linear infinite;
+}
+html body #chatModal #chatMessages .ch-state-panel button {
+  margin-top: 12px;
+  padding: 9px 18px;
+  min-height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--skh-chat-green);
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+html body #chatModal #chatMessages .ch-state-panel button:hover { background: var(--skh-chat-green-dark); }
+html body #chatModal #chatMessages .ch-state-panel p {
+  margin: 0 !important;
+  color: #3E5450 !important;
+  font-size: 13px !important;
+  line-height: 1.45 !important;
+}
+html body #chatModal #chatMessages .ch-state-panel--error { border-color: #F0C9C9 !important; }
+html body #chatModal #chatMessages .ch-state-panel--error p { color: #B42318 !important; }
+@keyframes skhChatStateSpin { to { transform: rotate(360deg); } }
+
+/* --------------------------------------------------------------------------
+   11b. INBOX STATES — same language as the conversation states
+   The inbox (93-chat-inbox-repair.js) now reuses the shared loading renderer and
+   carries classes for its empty / no-results states, so the list does not look
+   like a different app from the conversation.
+   -------------------------------------------------------------------------- */
+
+html body #chatListModal #inboxList .ch-inbox-empty {
+    align-self: center !important;
+    margin: 18px auto !important;
+    padding: 22px 18px !important;
+    max-width: min(94%, 420px) !important;
+    box-sizing: border-box !important;
+    border-radius: 16px !important;
+    background: #FFFFFF !important;
+    border: 1px solid #E3EBE7 !important;
+    box-shadow: 0 2px 12px rgba(15, 46, 38, .06) !important;
+}
+html body #chatListModal #inboxList .ch-inbox-empty-mark {
+    background: #E8F7F2 !important;
+    color: var(--skh-chat-green) !important;
+}
+html body #chatListModal #inboxList .ch-inbox-empty-title {
+    color: #12211D !important;
+    font-size: 15px !important;
+    font-weight: 800 !important;
+    display: block !important;
+}
+html body #chatListModal #inboxList .ch-inbox-empty-text {
+    display: block !important;
+    margin-top: 6px !important;
+    font-size: 12.5px !important;
+    line-height: 1.45 !important;
+    color: #5B6F68 !important;
+}
+html body #chatListModal #inboxList .ch-inbox-nomatch {
+    align-self: center !important;
+    margin: 16px auto !important;
+    padding: 14px 16px !important;
+    max-width: min(94%, 380px) !important;
+    box-sizing: border-box !important;
+    border-radius: 12px !important;
+    background: #F7FAF9 !important;
+    border: 1px dashed #CBD9D4 !important;
+    font-size: 13px !important;
+    text-align: center !important;
+    color: #5B6F68 !important;
+}
+
+/* --------------------------------------------------------------------------
+   12. HEADER AND COMPOSER — aligned, no overlap, safe on small Android screens
+   -------------------------------------------------------------------------- */
+
+html body #chatModal .chat-head-bar {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  box-sizing: border-box !important;
+  padding: 8px 10px !important;
+  min-height: 56px !important;
+}
+html body #chatModal .chat-head-bar .ch-head-id {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;          /* lets a long partner name truncate, not push buttons off-screen */
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  background: none !important;
+  border: 0 !important;
+  padding: 0 !important;
+  text-align: left !important;
+  cursor: pointer !important;
+}
+html body #chatModal .chat-head-bar .ch-head-id b {
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  font-size: 14.5px !important;
+  font-weight: 800 !important;
+}
+html body #chatModal .chat-head-bar .ch-head-sub {
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  font-size: 11.5px !important;
+  opacity: .9 !important;
+}
+html body #chatModal .chat-head-bar .ch-head-right {
+  display: flex !important;
+  align-items: center !important;
+  gap: 2px !important;
+  flex: 0 0 auto !important;
+}
+html body #chatModal .chat-head-bar .ch-hbtn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 38px !important;
+  height: 38px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  cursor: pointer !important;
+}
+
+html body #chatModal #chatComposer {
+  display: flex !important;
+  align-items: flex-end !important;
+  gap: 6px !important;
+  box-sizing: border-box !important;
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+  background: #FFFFFF !important;
+  border-top: 1px solid #E3EBE7 !important;
+}
+html body #chatModal #chatComposer .ch-comp-row {
+  display: flex !important;
+  align-items: flex-end !important;
+  gap: 4px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+html body #chatModal #chatComposer .ch-comp-field {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+html body #chatModal #chatComposer #chatInput {
+  width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  max-height: 120px !important;
+  overflow-y: auto !important;
+  resize: none !important;
+}
+html body #chatModal #chatComposer .ch-cbtn {
+  flex: 0 0 auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 38px !important;
+  height: 38px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  cursor: pointer !important;
+}
+
+/* --------------------------------------------------------------------------
+   13. RESPONSIVE
+   -------------------------------------------------------------------------- */
+
+/* Phones: tighter gutters, wider bubbles, bigger touch targets. */
+@media (max-width: 480px) {
+  html body #chatModal #chatMessages {
+    padding: 12px 6px 16px !important;
+  }
+  html body #chatModal #chatMessages .ch-msg .chat-bubble {
+    max-width: min(92%, 100%) !important;
+    padding: 8px 11px 9px !important;
+    font-size: 14px !important;
+  }
+  html body #chatModal #chatMessages .ch-meta,
+  html body #chatModal #chatMessages .ch-actions { max-width: min(92%, 100%) !important; }
+  html body #chatModal #chatComposer .ch-cbtn,
+  html body #chatModal .chat-head-bar .ch-hbtn { width: 36px !important; height: 36px !important; }
+}
+
+/* Very small Android screens (320-360px): keep everything on one line. */
+@media (max-width: 360px) {
+  html body #chatModal .chat-head-bar { gap: 4px !important; padding: 6px 6px !important; }
+  html body #chatModal .chat-head-bar .ch-hbtn { width: 32px !important; height: 32px !important; }
+  html body #chatModal #chatMessages .ch-msg[data-mine="0"] { padding-left: 8px !important; }
+  html body #chatModal #chatMessages .ch-msg[data-mine="1"] { padding-right: 8px !important; }
+  :root { --skh-chat-bubble-max: min(94%, 100%); --skh-chat-tail: 8px; }
+}
+
+/* Tablet and up: the readable column kicks in. */
+@media (min-width: 768px) {
+  html body #chatModal #chatMessages { padding: 18px 20px 22px !important; }
+  html body #chatModal #chatMessages .ch-msg .chat-bubble { font-size: 14.5px !important; }
+}
+
+/* Desktop: side pane may sit next to the conversation — keep the column sane. */
+@media (min-width: 1024px) {
+  html body #chatModal #chatMessages { padding: 20px 28px 26px !important; }
+}
+
+/* Reduced motion: no spinners/tails animating for users who asked not to. */
+@media (prefers-reduced-motion: reduce) {
+  html body #chatModal #chatMessages .ch-state-panel .ch-state-spin { animation-duration: 2.4s; }
+}

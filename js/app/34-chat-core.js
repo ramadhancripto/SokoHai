@@ -83,6 +83,55 @@ import { skh } from './00-bootstrap.js';
         if (state === CHAT_STATES.CONNECTING || state === CHAT_STATES.RETRYING) host.classList.add('ch-loading');
         else if (state === CHAT_STATES.EMPTY) host.classList.add('ch-empty');
         else if (state === CHAT_STATES.ERROR) host.classList.add('ch-error');
+        renderChatStatePanel(state);
+    }
+
+    // [CHAT UI 2026-12-24] Shared loading state for EVERY chat surface.
+    // The inbox loading spinner used to be duplicated as raw inline HTML in
+    // js/app/93-chat-inbox-repair.js with a hard-coded label, while the
+    // conversation had no loading state at all. One renderer, one place.
+    // It only ever writes a spinner and a localised label — no data, no state,
+    // no network claim.
+    window.skhChatRenderLoading = function (host, opts) {
+        if (!host) return null;
+        var o = opts || {};
+        var existing = host.querySelector('.ch-state-panel--loading');
+        if (existing) return existing;
+        var panel = document.createElement('div');
+        panel.className = 'ch-state-panel ch-state-panel--loading';
+        panel.setAttribute('role', 'status');
+        panel.setAttribute('aria-live', 'polite');
+        var spin = document.createElement('div');
+        spin.className = 'ch-state-spin';
+        spin.setAttribute('aria-hidden', 'true');
+        var txt = document.createElement('p');
+        txt.textContent = o.label || T('ch_state_loading', 'Inapakia mazungumzo...');
+        panel.appendChild(spin);
+        panel.appendChild(txt);
+        // Ongeza tu — usifute chochote kilichoandikwa. Wazungumzaji wanaangalia
+        // kabla (renderChatStatePanel) kabla ya kuita hii.
+        host.appendChild(panel);
+        return panel;
+    };
+
+    // [CHAT UI 2026-12-24] Loading-state panel.
+    // Kabla ya hii, hali ya "inapakia" ilionyesha background pekee (#chatMessages
+    // .ch-loading) bila ujumbe wowote kwa mtumiaji — mtumiaji aliona uso wazi.
+    // Sasa kuna panel yenye maandishi yanayotafsiriwa (T) na spinner.
+    // Haina data yoyote: haielezi sentasi, hali ya mtandao, wala ujumbe.
+    // Inaondoka mara tu hali inapoisha READY/EMPTY, na renderMessageList
+    // inaichanganya nje yake wakati mazungumzo yanapowasili.
+    function renderChatStatePanel(state) {
+        var host = document.getElementById('chatMessages');
+        if (!host) return;
+        var existing = host.querySelector('.ch-state-panel--loading');
+        var loading = state === CHAT_STATES.CONNECTING || state === CHAT_STATES.RETRYING;
+        if (!loading) { if (existing) existing.remove(); return; }
+        if (existing) return;
+        // Usifunike mazungumzo yaliyopo tayari kwenye skrini.
+        if (host.querySelector('.ch-msg')) return;
+        // The renderer lives in this same file, so it is always available here.
+        window.skhChatRenderLoading(host, { label: T('ch_state_loading', 'Inapakia mazungumzo...') });
     }
     window.skhChatState = CHAT_STATES;
     window.skhChatGetState = function () { return (skh.chatCore && skh.chatCore.state) || CHAT_STATES.IDLE; };
@@ -1480,10 +1529,13 @@ import { skh } from './00-bootstrap.js';
         }
 
         var partnerName = (skh.chatCore && skh.chatCore.partnerName) || '';
-        var html = '<div style="text-align:center;font-size:13px;color:#667781;margin-bottom:16px;background:#fff;padding:6px 14px;border-radius:8px;align-self:center;box-shadow:0 1px 1px rgba(0,0,0,0.08);">' + T('ch_secure', 'Mawasiliano yanalindwa') + '</div>'
+        // [CHAT UI 2026-12-24] Classes added so css/91-chat-conversation.css can frame
+        // these notes coherently. The inline styles stay as a no-CSS fallback; the
+        // stylesheet overrides them. No behaviour or data changed.
+        var html = '<div class="ch-secure-note" style="text-align:center;font-size:13px;color:#667781;margin-bottom:16px;background:#fff;padding:6px 14px;border-radius:8px;align-self:center;box-shadow:0 1px 1px rgba(0,0,0,0.08);">' + T('ch_secure', 'Mawasiliano yanalindwa') + '</div>'
             + '<div class="ch-swipe-hint">↔ ' + T('ch_swipe_hint', 'Telezesha ujumbe kando ili kujibu (reply)') + '</div>';
         if (!msgs.length) {
-            html += '<p style="text-align:center;color:#667781;font-size:13px;margin-top:16px;">' + T('ch_empty', 'Hamna meseji bado. Anza mazungumzo!') + '</p>';
+            html += '<p class="ch-empty-note" style="text-align:center;color:#667781;font-size:13px;margin-top:16px;">' + T('ch_empty', 'Hamna meseji bado. Anza mazungumzo!') + '</p>';
         }
         msgs.forEach(function (msg, idx) {
             msg._negoActive = (msg.type === 'negotiation' && lastNegoMsgId && msg.id === lastNegoMsgId) ? true : false;
@@ -2797,10 +2849,10 @@ import { skh } from './00-bootstrap.js';
         if (cwEarly) cwEarly.textContent = skh.chatPartner || '...';
         var chatDivEarly = document.getElementById('chatMessages');
         if (chatDivEarly) {
-            chatDivEarly.innerHTML = '<div style="text-align:center;padding:40px 16px;">'
-                + '<div style="display:inline-block;width:32px;height:32px;border:3px solid #e2e8f0;border-top-color:#0B4F7A;border-radius:50%;animation:skhSpin 0.8s linear infinite;"></div>'
-                + '<p style="color:#64748b;font-size:13px;margin-top:12px;">' + T('ch_connecting', 'Inaunganisha mazungumzo...') + '</p>'
-                + '</div>';
+            // [CHAT UI 2026-12-24] Same shared renderer as every other chat
+            // surface — no third copy of the spinner markup.
+            chatDivEarly.textContent = '';
+            window.skhChatRenderLoading(chatDivEarly, { label: T('ch_connecting', 'Inaunganisha mazungumzo...') });
             chatDivEarly.__skhHasRows = false;
         }
         if (!document.getElementById('skhSpinStyle')) {
@@ -2872,9 +2924,12 @@ import { skh } from './00-bootstrap.js';
             setChatState(CHAT_STATES.ERROR, { code: chatErrorCode(e, 'CHAT_OPEN') });
             var chatDiv = document.getElementById('chatMessages');
             if (chatDiv) {
-                chatDiv.innerHTML = '<div style="text-align:center;padding:30px 16px;">'
+                // [CHAT UI 2026-12-24] Class added so the failure state is framed by
+                // css/91-chat-conversation.css like every other state. The retry button
+                // calls skhChatRetryOpen(), which is the same real handler it always was.
+                chatDiv.innerHTML = '<div class="ch-state-panel ch-state-panel--error" role="alert" style="text-align:center;padding:30px 16px;">'
                     + '<p style="color:#b91c1c;font-size:13px;">' + T('ch_open_fail', 'Imeshindwa kufungua mazungumzo.') + '</p>'
-                    + '<button type="button" onclick="window.skhChatRetryOpen()" style="margin-top:10px;padding:9px 18px;background:#17604E;color:#fff;border:none;border-radius:10px;cursor:pointer;font-weight:700;">Jaribu Tena</button>'
+                    + '<button type="button" onclick="window.skhChatRetryOpen()" style="margin-top:10px;padding:9px 18px;background:#17604E;color:#fff;border:none;border-radius:10px;cursor:pointer;font-weight:700;">' + T('ch_retry', 'Jaribu Tena') + '</button>'
                     + '</div>';
             }
             return null;
@@ -3277,10 +3332,10 @@ import { skh } from './00-bootstrap.js';
         if (!list) return;
 
         // Onyesha loading mara moja
-        list.innerHTML = '<div style="text-align:center;padding:30px 16px;">'
-            + '<div style="display:inline-block;width:28px;height:28px;border:3px solid #e2e8f0;border-top-color:#0B4F7A;border-radius:50%;animation:skhSpin 0.8s linear infinite;"></div>'
-            + '<p style="color:#64748b;font-size:13px;margin-top:10px;">' + T('ch_loading_inbox', 'Inapakia mazungumzo...') + '</p>'
-            + '</div>';
+        // [CHAT UI 2026-12-24] One renderer for every chat surface — no more
+        // inline spinner HTML duplicated across files.
+        list.textContent = '';
+        window.skhChatRenderLoading(list, { label: T('ch_loading_inbox', 'Inapakia mazungumzo...') });
 
         // Pakia inbox na timeout (sekunde 15) — kama loadInbox inachukua muda mrefu sana
         var loadTimeout = null;
