@@ -23,6 +23,7 @@ export function serviceEditGuard(doc, uid) {
     const owner = String(doc.userId || '');
     if (!owner) return { ok: false, error: 'no_owner' };
     if (owner !== uid) return { ok: false, error: 'forbidden' };
+    if (String(doc.status || '').toLowerCase() === 'deleted' || String(doc.publicationStatus || '').toLowerCase() === 'deleted') return { ok: false, error: 'deleted' };
     return { ok: true, error: '' };
 }
 

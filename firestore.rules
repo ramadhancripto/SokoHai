@@ -419,6 +419,8 @@ service cloud.firestore {
           || (('managedByAgentUid' in request.resource.data) && request.resource.data.managedByAgentUid == request.auth.uid && isApprovedAgent())
           || isAdmin());
       allow update: if ownsService(resource.data) && validService(request.resource.data)
+        && resource.data.get('status', '') != 'deleted'
+        && resource.data.get('publicationStatus', '') != 'deleted'
         && noNewContactKeys()
         && request.resource.data.userId == resource.data.userId
         && searchTokensUntouched()
@@ -431,6 +433,8 @@ service cloud.firestore {
         && resource.data.get('moderationStatus', '') != 'removed'
         && resource.data.get('permanentlyDeleted', false) != true
         && resource.data.get('deletedAt', null) == null
+        && resource.data.get('status', '') != 'deleted'
+        && resource.data.get('publicationStatus', '') != 'deleted'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['publicationStatus','status','updatedAt'])
         && request.resource.data.get('publicationStatus', '') == 'draft'
         && request.resource.data.get('status', '') == 'draft'
