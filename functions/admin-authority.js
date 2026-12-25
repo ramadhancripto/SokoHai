@@ -569,9 +569,30 @@ async function feeRequiredFor(feature) {
     } catch (e) { return false; }
 }
 
+/* [ADMIN 2026-12-24] Read one account's EFFECTIVE admin role from its server-side
+ * custom claims (Super Admin + MFA only). Powers the Roles console so a Super Admin
+ * can see the current role before changing it. Returns claim booleans only —
+ * never tokens, passwords, or other secrets. Read-only: writes nothing. */
+const adminUserRole = onCall({ region: REGION }, async (req) => {
+    await requireSuperAdmin(req, 'ROLE_READ', req.data && req.data.uid);
+    await requireMfa(req, 'ROLE_READ', req.data && req.data.uid);
+    const uid = cleanId(req.data && req.data.uid, 'uid');
+    let target;
+    try { target = await admin.auth().getUser(uid); } catch (e) { throw new HttpsError('not-found', 'Akaunti ya Auth haipatikani.'); }
+    const c = target.customClaims || {};
+    return {
+        ok: true, uid,
+        emailVerified: target.emailVerified === true,
+        disabled: target.disabled === true,
+        role: c.role || null,
+        admin: c.admin === true || c.role === 'admin' || c.superAdmin === true || c.role === 'superAdmin',
+        superAdmin: c.superAdmin === true || c.role === 'superAdmin',
+    };
+});
+
 module.exports = {
     adminApproveAgent, adminRejectAgent, adminSetAgentStatus, adminSetEscrowPolicy,
     adminSetAccountStatus, adminSetRole, adminSetVerification, adminModerateListing,
-    adminAuditQuery, adminWhoAmI, adminSetTrustBadge, adminActivateMyClaims,
-    _internal: { trustTransition, TRUST_BADGES, isAdmin, isSuperAdmin, writeAudit, auditEntry, securityEvent, userDocFor, requireReason, feeRequiredFor }
+    adminAuditQuery, adminWhoAmI, adminSetTrustBadge, adminActivateMyClaims, adminUserRole,
+    _internal: { trustTransition, TRUST_BADGES, isAdmin, isSuperAdmin, writeAudit, auditEntry, securityEvent, userDocFor, requireReason, requireMfa, feeRequiredFor }
 };

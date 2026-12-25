@@ -32,7 +32,7 @@ const { modeUnitPrice } = require('./pricing-core');
 const REGION = 'europe-west1';
 const db = () => admin.firestore();
 const FV = () => admin.firestore.FieldValue;
-const { isAdmin, isSuperAdmin, writeAudit, requireReason } = authority._internal;
+const { isAdmin, isSuperAdmin, writeAudit, requireReason, requireMfa } = authority._internal; // [ADMIN MFA 2026-12-24]
 
 const DEFAULT_POLICY = { paymentMode: 'pay_after_target', realMoneyApproved: false, paymentWindowHours: 48, maxCampaignDays: 14, maxParticipants: 100, allowLeaveBeforeTarget: true };
 async function loadPolicy() {
@@ -264,6 +264,7 @@ exports.adminGroupBuyList = onCall({ region: REGION }, async (req) => {
 
 exports.adminSetGroupBuyPolicy = onCall({ region: REGION }, async (req) => {
     if (!req.auth || !isAdmin(req)) throw new HttpsError('permission-denied', 'Admin pekee.');
+    await requireMfa(req, 'GROUP_BUY_POLICY_SET', 'system/config'); // [ADMIN MFA 2026-12-24]
     const d = req.data || {};
     const reason = requireReason(d.reason, 10);
     const upd = {};

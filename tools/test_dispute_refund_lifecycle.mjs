@@ -25,7 +25,7 @@ async function call(name, uid, data, extra) {
   try { return { ok: true, data: await fns[name].run({ data: data || {}, auth: uid ? { uid, token: Object.assign({ uid, email: uid + '@u.test', email_verified: true }, extra || {}) } : undefined, rawRequest: { headers: {} }, acceptsStreaming: false }) }; }
   catch (e) { return { ok: false, code: e && e.code, message: e && e.message }; }
 }
-const ADM = { admin: true };
+const ADM = { admin: true, firebase: { sign_in_second_factor: 'totp' } }; // [ADMIN MFA 2026-12-24] admin dispute resolution now requires a 2nd factor
 const bal = async (u) => Number(((await db.doc('users/' + u).get()).data() || {}).walletBalance || 0);
 const O = 'drl1', B = 'drlBuyer', S = 'drlSeller', X = 'drlEve', AMT = 23500;
 

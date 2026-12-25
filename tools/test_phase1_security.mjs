@@ -84,7 +84,7 @@ function assert(c, msg) { if (!c) throw new Error('assert: ' + msg); }
 function eq(a, b, msg) { if (a !== b) throw new Error('assert: ' + msg + ' (got ' + JSON.stringify(a) + ', want ' + JSON.stringify(b) + ')'); }
 
 const tok = (uid, extra) => ({ uid, token: Object.assign({ uid, email: uid + '@u.test', email_verified: true }, extra || {}) });
-const ADMIN = { uid: 'admin1', token: { uid: 'admin1', email: 'admin@sokohai.test', email_verified: true } };
+const ADMIN = { uid: 'admin1', token: { uid: 'admin1', email: 'admin@sokohai.test', email_verified: true, firebase: { sign_in_second_factor: 'totp' } } }; // [ADMIN MFA 2026-12-24] admin money actions need a 2nd factor
 async function call(name, auth, data) {
   try {
     const r = await fns[name].run({ data: data || {}, auth: typeof auth === 'string' ? tok(auth) : auth, rawRequest: { headers: {} }, acceptsStreaming: false });
@@ -707,7 +707,7 @@ async function main() {
     await db.doc('users/fakeDoc').set({ uid: 'u2', walletBalance: 777 });
     denied(await call('walletAdjust', 'u1', { docId: 'fakeDoc', amountTSh: -700, type: 'purchase' }), ['permission-denied'], 'doc ya uid mwingine');
     denied(await call('walletAdjust', 'u1', { docId: 'u1', amountTSh: -60000000, type: 'purchase' }), ['out-of-range'], 'cap ya debit');
-    const claim = { uid: 'boss', token: { uid: 'boss', admin: true } };
+    const claim = { uid: 'boss', token: { uid: 'boss', admin: true, firebase: { sign_in_second_factor: 'totp' } } }; // [ADMIN MFA 2026-12-24]
     const r = await call('walletAdjust', claim, { note: 'Uamuzi wa admin (test)',  docId: 'u2', amountTSh: 1, type: 'adjustment', ledgerKey: 'claim_fix' });
     assert(r.ok, 'custom claim admin: ' + r.message);
     eq(await bal('u2'), 10001, 'u2');
