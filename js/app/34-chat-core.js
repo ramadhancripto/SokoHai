@@ -1532,8 +1532,14 @@ import { skh } from './00-bootstrap.js';
         // [CHAT UI 2026-12-24] Classes added so css/91-chat-conversation.css can frame
         // these notes coherently. The inline styles stay as a no-CSS fallback; the
         // stylesheet overrides them. No behaviour or data changed.
+        // [CHAT UI 2026-12-24] Dokezo la "telezesha" ni maelezo ya mgongono —
+        // linafaa kwa mazungumzo mapya, lakini kwa mazungumzo matamu ni kelele
+        // ya kila sekunde. Linaonekana tu kwa mazungumzo yenye ujumbe chache.
+        var swipeHint = (msgs.length <= 3)
+            ? '<div class="ch-swipe-hint">↔ ' + T('ch_swipe_hint', 'Telezesha ujumbe kando ili kujibu (reply)') + '</div>'
+            : '';
         var html = '<div class="ch-secure-note" style="text-align:center;font-size:13px;color:#667781;margin-bottom:16px;background:#fff;padding:6px 14px;border-radius:8px;align-self:center;box-shadow:0 1px 1px rgba(0,0,0,0.08);">' + T('ch_secure', 'Mawasiliano yanalindwa') + '</div>'
-            + '<div class="ch-swipe-hint">↔ ' + T('ch_swipe_hint', 'Telezesha ujumbe kando ili kujibu (reply)') + '</div>';
+            + swipeHint;
         if (!msgs.length) {
             html += '<p class="ch-empty-note" style="text-align:center;color:#667781;font-size:13px;margin-top:16px;">' + T('ch_empty', 'Hamna meseji bado. Anza mazungumzo!') + '</p>';
         }
@@ -1601,7 +1607,16 @@ import { skh } from './00-bootstrap.js';
             }
             // [CHAT FIX 2026-09] Jina la mtumaji kwenye ujumbe wa MWENZAKE (si wangu).
             var senderLabel = (!isMe && partnerName) ? '<span class="ch-sender">' + esc(partnerName) + '</span>' : '';
+            // [CHAT UI 2026-12-24] `ch-same` ilikuwa kwenye CSS tangu 24-chat-ui-v2.css
+            // lakini hakuna JS ilipoongeza — mkia mmoja kwa mfululizo na jina la mtumiaji
+            // lilirudi kila ujumbe. Sasa tunaitambua hapa: ujumbe unaofuata ule wa mtu
+            // mmoja hupata `ch-same`, hivyo CSS inaweza kuweka jina MOJA tu kwa mfululizo
+            // na mkia mmoja tu. Hii ni ya kuonekana tu — data, senderId na ticks havijagawa.
+            var prevMsg = idx > 0 ? msgs[idx - 1] : null;
+            var sameAsPrev = !!(prevMsg && !prevMsg.system && !msg.system
+                && prevMsg.senderId && prevMsg.senderId === msg.senderId);
             var __pendCls = msg._pending ? ' ch-msg--pending' : (msg._failed ? ' ch-msg--failed' : '');
+            if (sameAsPrev) __pendCls += ' ch-same';
             if (flashMsgId && Date.now() < flashUntil && String(msg.id) === flashMsgId) __pendCls += ' ch-msg--flash';
             html += '<div class="ch-msg' + __pendCls + '" data-msgid="' + esc(msg.id) + '" data-mine="' + (isMe ? '1' : '0') + '"'
                 + (msg._failed ? ' onclick="window.skhChatRetrySend(\'' + esc(msg.id) + '\')"' : '') + '>'

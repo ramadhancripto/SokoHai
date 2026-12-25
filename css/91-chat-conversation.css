@@ -91,7 +91,7 @@ html body #chatModal #chatMessages .ch-msg {
   position: relative !important;
   display: flex !important;
   flex-direction: column !important;
-  margin: 0 0 10px !important;
+  margin: 0 0 8px !important;          /* was 10px — 6 visible messages = 12px back */
   box-sizing: border-box !important;
   min-width: 0 !important;
 }
@@ -182,6 +182,17 @@ html body #chatModal #chatMessages .ch-msg[data-mine="0"] .chat-bubble:has(.ch-n
 html body #chatModal #chatMessages .ch-msg[data-mine="1"] .chat-bubble:has(.ch-nego-event) {
     max-width: var(--skh-chat-bubble-max) !important;
     box-sizing: border-box !important;
+}
+
+/* --------------------------------------------------------------------------
+   3c. ONE SENDER NAME AND ONE TAIL PER RUN
+   `ch-same` was declared in css/24-chat-ui-v2.css but no JS ever added it, so
+   the partner's name repeated on every incoming bubble and every bubble grew a
+   tail. js/app/34-chat-core.js now adds it; this hides the repeat.
+   -------------------------------------------------------------------------- */
+
+html body #chatModal #chatMessages .ch-msg.ch-same .ch-sender {
+  display: none !important;
 }
 
 /* --------------------------------------------------------------------------
@@ -284,10 +295,10 @@ html body #chatModal #chatMessages .ch-meta {
   flex-wrap: nowrap !important;
   gap: 5px !important;
   max-width: var(--skh-chat-bubble-max) !important;
-  margin: 3px 2px 0 !important;
+  margin: 1px 3px 0 !important;        /* was 3px top — the time row is not a message */
   padding: 0 !important;
-  font-size: 11.5px !important;
-  line-height: 1.2 !important;
+  font-size: 11px !important;
+  line-height: 1.1 !important;
   color: var(--skh-chat-meta) !important;
   white-space: nowrap !important;
 }
@@ -298,6 +309,9 @@ html body #chatModal #chatMessages .ch-meta > span:first-child {
   min-width: 0 !important;
 }
 html body #chatModal #chatMessages .ch-meta svg { display: block !important; }
+/* The tick SVG ships at 16px and was forcing the meta row to 16px on every
+   message. 13px keeps it legible and lets the row shrink to the text height. */
+html body #chatModal #chatMessages .ch-tick svg { width: 13px !important; height: 13px !important; }
 
 /* Ticks: grey = sent, slate = delivered, blue = read. Colour only ever follows
    the backend timestamps the JS already computes — nothing is invented here. */
@@ -482,19 +496,37 @@ html body #chatModal #chatMessages .ch-msg--flash .chat-bubble {
    11. EMPTY / LOADING / ERROR — intentional, not leftover markup
    -------------------------------------------------------------------------- */
 
+/* The encryption notice is a trust signal, not content. It used to be a 33px
+   pill with 14px of space under it, every render, at the top of the reading
+   area. It is now one quiet line: same claim, a third of the height. */
 html body #chatModal #chatMessages .ch-secure-note {
   align-self: center !important;
-  max-width: min(92%, 460px) !important;
+  max-width: min(94%, 460px) !important;
   box-sizing: border-box !important;
-  margin: 0 auto 14px !important;
-  padding: 6px 14px !important;
+  margin: 0 auto 8px !important;
+  padding: 3px 10px !important;
   border-radius: 99px !important;
-  background: rgba(255, 255, 255, .9) !important;
-  border: 1px solid #E3EBE7 !important;
-  color: #5B6F68 !important;
-  font-size: 12px !important;
+  background: rgba(255, 255, 255, .72) !important;
+  border: 1px solid #E7EFEA !important;
+  color: #6B7F78 !important;
+  font-size: 11px !important;
+  line-height: 1.3 !important;
   text-align: center !important;
-  box-shadow: 0 1px 2px rgba(15, 46, 38, .05) !important;
+  box-shadow: none !important;
+}
+html body #chatModal #chatMessages .ch-swipe-hint {
+  align-self: center !important;
+  max-width: min(94%, 420px) !important;
+  box-sizing: border-box !important;
+  margin: 0 auto 10px !important;
+  padding: 3px 10px !important;
+  border-radius: 99px !important;
+  background: rgba(255, 255, 255, .72) !important;
+  border: 1px dashed #D7E3DD !important;
+  color: #6B7F78 !important;
+  font-size: 11px !important;
+  line-height: 1.3 !important;
+  text-align: center !important;
 }
 html body #chatModal #chatMessages .ch-empty-note {
   align-self: center !important;
@@ -670,16 +702,18 @@ html body #chatModal .chat-head-bar .ch-hbtn {
 html body #chatModal #chatComposer {
   display: flex !important;
   align-items: flex-end !important;
-  gap: 6px !important;
+  gap: 4px !important;
   box-sizing: border-box !important;
-  padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+  min-height: 0 !important;              /* css/12-mobile-responsive.css pinned this at 62px */
   background: #FFFFFF !important;
   border-top: 1px solid #E3EBE7 !important;
 }
 html body #chatModal #chatComposer .ch-comp-row {
   display: flex !important;
+  flex-wrap: nowrap !important;          /* ONE row — was 2 rows on phones, 109px tall */
   align-items: flex-end !important;
-  gap: 4px !important;
+  gap: 3px !important;
   width: 100% !important;
   min-width: 0 !important;
   box-sizing: border-box !important;
@@ -688,26 +722,90 @@ html body #chatModal #chatComposer .ch-comp-field {
   flex: 1 1 auto !important;
   min-width: 0 !important;
 }
+/* css/88-chat-hub.css sets --ch-send: 48px !important at <=640px. That is what
+   made the field 48px tall and the composer 109px on phones. 40px keeps the
+   touch target while giving the messages the space back. */
+html body #chatModal #chatComposer {
+  --ch-send: 40px !important;
+}
 html body #chatModal #chatComposer #chatInput {
   width: 100% !important;
   min-width: 0 !important;
   box-sizing: border-box !important;
-  max-height: 120px !important;
+  max-height: 96px !important;
+  padding: 8px 12px !important;          /* was ~12px vertical — 8px is enough */
   overflow-y: auto !important;
   resize: none !important;
 }
-html body #chatModal #chatComposer .ch-cbtn {
+/* Buttons are addressed by ID because css/88-chat-hub.css gives them
+   `#chatPlusBtn`-style selectors inside a ≤480px media query. IDs outrank a
+   class-only selector no matter how many ids sit to its left, so the legacy
+   rules would otherwise win and force the two-row layout back. Same specificity
+   here, and this file is linked last, so source order settles it. */
+html body #chatModal #chatComposer .ch-comp-row > #chatPlusBtn,
+html body #chatModal #chatComposer .ch-comp-row > #chatEmojiBtn,
+html body #chatModal #chatComposer .ch-comp-row > #voiceBtn,
+html body #chatModal #chatComposer .ch-comp-row > #chatTradeBtn,
+html body #chatModal #chatComposer .ch-comp-row > #chatSendBtn {
+  order: 0 !important;                  /* the legacy rule set order:1/2/3 for two rows */
   flex: 0 0 auto !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  width: 38px !important;
-  height: 38px !important;
+  width: 36px !important;
+  min-width: 36px !important;
+  max-width: none !important;
+  height: 36px !important;
+  min-height: 0 !important;
+  margin-bottom: 0 !important;
   padding: 0 !important;
   border: 0 !important;
   border-radius: 50% !important;
   background: transparent !important;
   cursor: pointer !important;
+}
+html body #chatModal #chatComposer .ch-comp-row > #chatSendBtn {
+  width: auto !important;
+  min-width: 46px !important;
+  border-radius: 99px !important;
+}
+html body #chatModal #chatComposer .ch-comp-row > .ch-comp-field {
+  order: 0 !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+
+/* --------------------------------------------------------------------------
+   12b. VERY SMALL SCREENS — where a single row stops being usable
+   At 320px a single row leaves the text field 75px wide, which is not enough to
+   type in. Below 360px the bar goes back to two rows (input + send on row 1,
+   attach · emoji · mic · business on row 2). That costs height, but height is
+   the cheaper thing to spend on a screen that narrow.
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 359px) {
+  html body #chatModal #chatComposer .ch-comp-row {
+    flex-wrap: wrap !important;
+    row-gap: 4px !important;
+  }
+  html body #chatModal #chatComposer .ch-comp-row > .ch-comp-field {
+    order: 1 !important;
+    flex: 1 1 calc(100% - 50px - 4px) !important;
+  }
+  html body #chatModal #chatComposer .ch-comp-row > #chatSendBtn {
+    order: 2 !important;
+  }
+  /* flex-basis must be a real width, not 0: with `flex: 1 1 0` the browser
+     thought the first of these buttons fitted into the 4px left over on row 1
+     and rendered it 1px wide instead of wrapping it to row 2. */
+  html body #chatModal #chatComposer .ch-comp-row > #chatPlusBtn,
+  html body #chatModal #chatComposer .ch-comp-row > #chatEmojiBtn,
+  html body #chatModal #chatComposer .ch-comp-row > #voiceBtn,
+  html body #chatModal #chatComposer .ch-comp-row > #chatTradeBtn {
+    order: 3 !important;
+    flex: 1 1 22% !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    border-radius: 10px !important;
+  }
 }
 
 /* --------------------------------------------------------------------------
