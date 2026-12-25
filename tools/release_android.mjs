@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* [APK RELEASE 2026-12-24] tools/release_android.mjs — build, verify and manifest a SokoHai release APK.
+/* [APK RELEASE 2026-12-24] tools/release_android.mjs - build, verify and manifest a SokoHai release APK.
  *
  *   node tools/release_android.mjs --version-name 1.0.1 --version-code 2 [--dry-run]
  *
@@ -101,7 +101,7 @@ function resolveVersion() {
 function gradleBuild(name, code) {
   if (SKIP_GRADLE && APK_ARG) return path.resolve(APK_ARG);
   const gradlew = path.join(APP_DIR, process.platform === 'win32' ? 'gradlew.bat' : 'gradlew');
-  if (!fs.existsSync(gradlew)) fail('native-app/gradlew not found — is this the SokoHai repository root?');
+  if (!fs.existsSync(gradlew)) fail('native-app/gradlew not found - is this the SokoHai repository root?');
   if (process.platform !== 'win32') { try { fs.chmodSync(gradlew, 0o755); } catch (e) { /* best effort */ } }
 
   const signingPresent = !!(process.env.SKH_RELEASE_STORE_FILE && process.env.SKH_RELEASE_STORE_PASSWORD &&
@@ -126,20 +126,28 @@ function gradleBuild(name, code) {
     process.exit(3);
   }
 
-  say(`Building release APK (versionName ${name}, versionCode ${code})…`);
-  execFileSync(gradlew, [
-    ':app:assembleRelease',
+  say(`Building release APK (versionName ${name}, versionCode ${code})...`);
+  const gradleArgs = [
+    ':assembleRelease',
     `-PSKH_VERSION_NAME=${name}`, `-PSKH_VERSION_CODE=${code}`,
     '--no-daemon', '--console=plain'
-  ], { cwd: APP_DIR, stdio: 'inherit' });
+  ];
 
-  const outDir = path.join(APP_DIR, 'app', 'build', 'outputs', 'apk', 'release');
+  if (process.platform === 'win32') {
+    execFileSync(process.env.ComSpec || 'cmd.exe',
+      ['/d', '/c', 'call', gradlew, ...gradleArgs],
+      { cwd: APP_DIR, stdio: 'inherit' });
+  } else {
+    execFileSync(gradlew, gradleArgs, { cwd: APP_DIR, stdio: 'inherit' });
+  }
+
+  const outDir = path.join(APP_DIR, 'build', 'outputs', 'apk', 'release');
   if (!fs.existsSync(outDir)) fail('no release output directory after assembleRelease');
   const apks = fs.readdirSync(outDir).filter((f) => f.endsWith('.apk') && !f.includes('unsigned'));
   const unsigned = fs.readdirSync(outDir).filter((f) => f.endsWith('.apk') && f.includes('unsigned'));
   const chosen = apks[0] || unsigned[0];
   if (!chosen) fail('assembleRelease produced no APK');
-  if (apks.length === 0) fail(`only an UNSIGNED APK was produced (${unsigned[0]}) — the keystore was not applied`);
+  if (apks.length === 0) fail(`only an UNSIGNED APK was produced (${unsigned[0]}) - the keystore was not applied`);
   return path.join(outDir, chosen);
 }
 
@@ -184,16 +192,16 @@ function main() {
   if (info.packageName !== PACKAGE_ID) fail(`package is ${info.packageName}, expected ${PACKAGE_ID}`);
   if (info.versionName !== name) fail(`APK versionName is ${info.versionName}, requested ${name}`);
   if (Number(info.versionCode) !== code) fail(`APK versionCode is ${info.versionCode}, requested ${code}`);
-  if (info.debuggable !== false) fail('the APK is debuggable — a debug build is never published');
-  if (!info.signed) fail(`the APK has no APK Signature Scheme v2/v3 block (v1 jarSigned=${!!info.jarSigned}) — it is not signed with the release key`);
+  if (info.debuggable !== false) fail('the APK is debuggable - a debug build is never published');
+  if (!info.signed) fail(`the APK has no APK Signature Scheme v2/v3 block (v1 jarSigned=${!!info.jarSigned}) - it is not signed with the release key`);
   const debugKey = info.certificates.filter((c) => c.isAndroidDebugKey);
-  if (debugKey.length) fail('the APK is signed with the Android debug key (CN=Android Debug) — never publish this');
+  if (debugKey.length) fail('the APK is signed with the Android debug key (CN=Android Debug) - never publish this');
 
   const signer = info.certificates[0];
   // The whole point of a release pipeline: every release must carry the SAME
   // certificate, otherwise installed apps cannot update.
   if (prev && prev.signerSha256 && prev.signerSha256 !== signer.sha256) {
-    fail(`signer certificate changed: published ${prev.signerSha256.slice(0, 16)}…, this build ${signer.sha256.slice(0, 16)}…`);
+    fail(`signer certificate changed: published ${prev.signerSha256.slice(0, 16)}..., this build ${signer.sha256.slice(0, 16)}...`);
   }
 
   const fileName = `sokohai-${name.replace(/[^0-9A-Za-z._-]/g, '')}-${code}.apk`;
@@ -222,7 +230,7 @@ function main() {
   say('  versionName : ' + manifest.versionName + '   versionCode: ' + manifest.versionCode);
   say('  size        : ' + manifest.sizeBytes + ' bytes (' + (manifest.sizeBytes / 1048576).toFixed(2) + ' MB)');
   say('  sha256      : ' + manifest.sha256);
-  say('  signer      : ' + manifest.signerDn + '  [' + manifest.signerSha256.slice(0, 16) + '…]');
+  say('  signer      : ' + manifest.signerDn + '  [' + manifest.signerSha256.slice(0, 16) + '...]');
   say('  schemes     : ' + manifest.signingSchemes.join(', '));
 
   if (DRY) { say(''); say('--dry-run: nothing written.'); return; }
