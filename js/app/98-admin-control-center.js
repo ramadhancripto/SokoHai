@@ -67,7 +67,7 @@ import { skh } from './00-bootstrap.js';
     window.skhAdminCCClose = function () { var m = document.getElementById('skhAdminCC'); if (m) m.style.display = 'none'; };
 
     var TABS = [
-        ['overview', 'Muhtasari'], ['accounts', 'Akaunti'], ['agents', 'Mawakala'], ['prices', 'Ukaguzi wa Bei'],
+        ['overview', 'Muhtasari'], ['accounts', 'Akaunti'], ['roles', 'Majukumu'], ['agents', 'Mawakala'], ['prices', 'Ukaguzi wa Bei'],
         ['disputes', 'Migogoro'], ['withdrawals', 'Kutoa Pesa'], ['verify', 'Uthibitisho'], ['trust', 'Beji za uaminifu'], ['listings', 'Matangazo'], ['support', 'Msaada'], ['search', 'Utafutaji'], ['seo', 'SEO & Viungo'], ['auctions', 'Minada'], ['groupbuy', 'Group Buy'], ['policy', 'Sera ya Escrow'], ['audit', 'Kumbukumbu']
     ];
     function frame(inner) {
@@ -209,11 +209,52 @@ import { skh } from './00-bootstrap.js';
         catch (e) { toast(errText(e), 'error'); }
     };
     window.skhAdminCCRole = async function (uid, role) {
-        if (!(await confirmIt(role === 'none' ? 'Ondoa cheo cha admin kwa akaunti hii?' : 'Mpe akaunti hii cheo cha ADMIN? Ataweza kuona data nyeti na kufanya maamuzi.'))) return;
+        if (!(await confirmIt(role === 'none' ? 'Ondoa cheo cha admin kwa akaunti hii?' : 'Mpe akaunti hii cheo: ' + role + '? Ataweza kuona data nyeti na kufanya maamuzi.'))) return;
         var reason = await needReason(5); if (!reason) return;
         try { await run('adminSetRole', { uid: uid, role: role, reason: reason }); toast('Cheo kimebadilishwa. Kitaanza kufanya kazi atakapoingia tena.', 'success'); }
         catch (e) { toast(errText(e), 'error'); }
     };
+    /* [ADMIN 2026-12-24] Roles console: own effective role + (Super Admin only) account
+     * search -> current server claims via adminUserRole -> grant/remove via adminSetRole.
+     * Every decision is server-side; this view only displays and calls the callables. */
+    VIEWS.roles = async function () {
+        var mine = ME.superAdmin ? 'Super Admin' : (ME.admin ? 'Admin' : 'Hakuna ruhusa');
+        var html = box('Nafasi yako (kwa mujibu wa server)', empty('Cheo chako: <b>' + esc(mine) + '</b>. Majukumu huwekwa na Super Admin pekee kupitia claims za server (Admin SDK) — hakuna anayeweza kujipa cheo mwenyewe. Kila mabadiliko huandikwa kwenye kumbukumbu ya ukaguzi.'));
+        if (ME.superAdmin) {
+            html += box('Badili cheo cha mtumiaji (Super Admin pekee)',
+                input('ccRoleQ', 'UID au barua pepe kamili') + btn('Tafuta', 'window.skhAdminCCRoleFind()')
+                + '<div id="ccRoleOut"></div>'
+                + empty('Vyeo vinavyopatikana: Super Admin · Admin · Fedha (financeAdmin) · Soko (marketplaceAdmin) · Msaada (customerSupportAdmin) · Udhibiti (moderationAdmin) · Usalama (securityAdmin) · Ondoa cheo. Mtumiaji lazima awe na barua pepe iliyothibitishwa; cheo kipya kinaanza baada ya mtumiaji kuingia tena.'));
+        } else {
+            html += box('Badili cheo cha mtumiaji', empty('Kupanga majukumu ni kazi ya Super Admin pekee. Wasiliana na Super Admin.'));
+        }
+        return html;
+    };
+    window.skhAdminCCRoleFind = async function () {
+        var q = val('ccRoleQ'), out = document.getElementById('ccRoleOut');
+        if (!q || !out) return;
+        out.innerHTML = empty('Inatafuta…');
+        var uid = q.indexOf('@') !== -1 ? null : q;
+        try {
+            if (!uid) {
+                var s = await skh.getDocs(skh.query(skh.collection(skh.db, 'users'), skh.where('email', '==', q.toLowerCase()), skh.limit(5)));
+                var found = null;
+                s.forEach(function (d) { if (!found) found = d.id; });
+                if (!found) { var s2 = await skh.getDocs(skh.query(skh.collection(skh.db, 'users'), skh.where('email', '==', q), skh.limit(5))); s2.forEach(function (d) { if (!found) found = d.id; }); }
+                uid = found;
+            }
+            if (!uid) { out.innerHTML = empty('Hakuna akaunti iliyopatikana kwa taarifa hizo.'); return; }
+            var info = await run('adminUserRole', { uid: uid });
+            var label = info.superAdmin ? 'Super Admin' : (info.role || (info.admin ? 'Admin' : 'Hana cheo cha admin'));
+            var roles = ['superAdmin', 'admin', 'financeAdmin', 'marketplaceAdmin', 'customerSupportAdmin', 'moderationAdmin', 'securityAdmin'];
+            var names = { superAdmin: 'Super Admin', admin: 'Admin', financeAdmin: 'Fedha', marketplaceAdmin: 'Soko', customerSupportAdmin: 'Msaada', moderationAdmin: 'Udhibiti', securityAdmin: 'Usalama' };
+            out.innerHTML = box('Mtumiaji · cheo cha sasa: ' + esc(label),
+                '<div style="font-size:13px;color:#334155;line-height:1.7;">UID: <code>' + esc(uid) + '</code><br>Barua pepe iliyothibitishwa: <b>' + (info.emailVerified ? 'Ndiyo' : 'Hapana') + '</b>' + (info.disabled ? '<br><b>Akaunti imezimwa (Auth disabled).</b>' : '') + '</div>'
+                + '<div style="margin-top:8px;">' + roles.map(function (r) { return btn('Mpe ' + names[r], "window.skhAdminCCRole('" + esc(uid) + "','" + r + "')", 'plain'); }).join('')
+                + btn('Ondoa cheo', "window.skhAdminCCRole('" + esc(uid) + "','none')", 'danger') + '</div>');
+        } catch (e) { out.innerHTML = empty('Hitilafu: ' + esc(errText(e))); }
+    };
+
 
     VIEWS.agents = async function () {
         var rows = [];

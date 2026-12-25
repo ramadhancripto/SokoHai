@@ -912,9 +912,17 @@ internal fun isTrustedMarketplaceUrl(rawUrl: String, configuredUrl: String, debu
 
     val targetIsAllowed =
         (targetScheme == "https" && targetHost in setOf("sokohai.com", "www.sokohai.com") && targetPort == 443) ||
+            // [ADMIN PORTAL 2026-12-24] The separate admin app lives on admin.sokohai.com and the
+            // marketplace redirects there for admin mode. Navigation may enter it from the
+            // marketplace WebView, but the native bridge stays sokohai.com-only
+            // (SokoHaiWebBridge.ALLOWED_ORIGINS): the portal gets no native capabilities.
+            (targetScheme == "https" && targetHost == "admin.sokohai.com" && targetPort == 443) ||
             (debug && targetScheme == "http" && targetHost == "localhost" && target.port in 1..65535)
+    val sameHostOrAdminPortal = targetHost == configuredHost ||
+        (targetHost == "admin.sokohai.com" &&
+            (configuredHost == "sokohai.com" || configuredHost == "www.sokohai.com"))
     return targetIsAllowed && targetScheme == configuredScheme &&
-        targetHost == configuredHost && targetPort == configuredPort
+        sameHostOrAdminPortal && targetPort == configuredPort
 }
 
 private fun openSafeExternalUrl(context: Context, rawUrl: String, onOpen: (String) -> Unit) {

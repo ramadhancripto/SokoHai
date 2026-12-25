@@ -78,7 +78,9 @@ fun SokoHaiNavHost(
         if (notificationKey != null) processedNotificationKey = notificationKey
         val uri = initialDeepLink
         val trusted = uri != null && uri.scheme == "https" &&
-            uri.host?.lowercase() in setOf("sokohai.com", "www.sokohai.com") &&
+            // admin.sokohai.com included [ADMIN PORTAL 2026-12-24]: admin deep links enter the
+            // WebView; the native bridge stays locked to sokohai.com (see WebMarketplaceScreen).
+            uri.host?.lowercase() in setOf("sokohai.com", "www.sokohai.com", "admin.sokohai.com") &&
             (uri.port == -1 || uri.port == 443) && uri.userInfo == null
         if (trusted) {
             navController.navigate("webLink/${android.net.Uri.encode(uri.toString())}") {

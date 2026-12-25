@@ -55,6 +55,22 @@ const TX = {
   rec_failed: ['Could not load the records. Try again.', 'Imeshindikana kupakia rekodi. Jaribu tena.'], rec_none: ['No records yet.', 'Hakuna rekodi bado.'],
   tools_missing: ['The administration tools did not load.', 'Zana za utawala hazijapakia.'],
   module_unavailable: ['This section is not available yet. No live data or actions are shown here.', 'Sehemu hii bado haipatikani. Hakuna data au vitendo vya moja kwa moja vinavyoonyeshwa hapa.'],
+  fin_h: ['Finance console', 'Dashibodi ya fedha'], fin_pending_wd: ['Pending withdrawals', 'Maombi ya kutoa pesa yanayosubiri'],
+  fin_open_disputes: ['Open disputes', 'Migogoro iliyofunguliwa'], fin_recent_tx: ['Recent SokoPay transactions', 'Miamala ya SokoPay ya karibuni'],
+  fin_adj_h: ['Admin wallet adjustment (audited; MFA required server-side)', 'Marekebisho ya wallet ya admin (yanaandikwa; MFA inahitajika server)'],
+  fin_uid: ['Target user UID', 'UID ya mtumiaji lengwa'], fin_amount: ['Amount TSh (+ credit / - debit)', 'Kiasi TSh (+ ongeza / - punguza)'],
+  fin_note: ['Reason (min. 5 chars)', 'Sababu (angalau herufi 5)'], fin_adjust: ['Apply adjustment', 'Tekeleza marekebisho'],
+  fin_ok: ['Adjustment applied and audited.', 'Marekebisho yametekelezwa na kuandikwa.'], fin_failed: ['Adjustment failed.', 'Marekebisho yameshindikana.'],
+  notif_h: ['Notifications', 'Arifa'], notif_send_h: ['Send a notification (admin)', 'Tuma arifa (admin)'],
+  notif_uid: ['Recipient user UID', 'UID ya mpokeaji'], notif_title: ['Title', 'Kichwa'], notif_body: ['Message', 'Ujumbe'],
+  notif_send: ['Send notification', 'Tuma arifa'], notif_ok: ['Notification sent.', 'Arifa imetumwa.'], notif_failed: ['Sending failed.', 'Kutuma kumeshindikana.'],
+  set_h: ['Settings', 'Mipangilio'],
+  set_note: ['Core payment safeguards. Changes are Super-Admin-only, stamped with your UID, and copied to the audit log by a server trigger. Empty pilot limit = no cap.', 'Usalama muhimu wa malipo. Mabadiliko ni ya Super Admin pekee, yanapewa muhuri wa UID yako, na yanasalinishwa kwenye kumbukumbu ya ukaguzi na trigger ya server. Kikomo kitupu = hakuna kikomo.'],
+  set_dual: ['Dual approval threshold: withdrawals >= TSh need two admins (0 = off)', 'Kiwango cha idhini mbili: kutoa >= TSh kunahitaji admin wawili (0 = zima)'],
+  set_maxpay: ['Pilot max payment per transaction, TSh (empty = no cap)', 'Kikomo cha malipo kwa muamala, TSh (kitupu = hakuna kikomo)'],
+  set_maxwd: ['Pilot max withdrawal per transaction, TSh (empty = no cap)', 'Kikomo cha kutoa pesa kwa muamala, TSh (kitupu = hakuna kikomo)'],
+  set_save: ['Save settings', 'Hifadhi mipangilio'], set_ok: ['Settings saved and audited.', 'Mipangilio imehifadhiwa na kuandikwa.'],
+  set_failed: ['Saving failed.', 'Kuhifadhi kumeshindikana.'], set_super_only: ['Settings are managed by the Super Admin only.', 'Mipangilio inasimamiwa na Super Admin pekee.'],
   act_h: ['Activate administration access', 'Washa ruhusa za utawala'],
   act_note: ['The server has confirmed this account as an administrator. Activate the access on this account to continue. This step is recorded in the audit log.',
     'Server imeithibitisha akaunti hii kuwa msimamizi. Washa ruhusa kwenye akaunti hii ili uingie. Hatua hii inarekodiwa kwenye kumbukumbu za ukaguzi.'],
@@ -89,7 +105,7 @@ function setRoleLabel() {
 /* Sections. `cc` = a view of the existing Admin Control Center; `records` = read-only list of real documents. */
 const SECTIONS = [
   { group: ['Overview', 'Muhtasari'], items: [['overview', ['System overview', 'Muhtasari wa mfumo'], { cc: 'overview' }]] },
-  { group: ['People', 'Watu'], items: [['accounts', ['Accounts', 'Akaunti'], { cc: 'accounts' }], ['agents', ['Agents', 'Mawakala'], { cc: 'agents' }], ['verify', ['Verification', 'Uthibitisho'], { cc: 'verify' }], ['trust', ['Trust badges', 'Beji za uaminifu'], { cc: 'trust' }],
+  { group: ['People', 'Watu'], items: [['accounts', ['Accounts', 'Akaunti'], { cc: 'accounts' }], ['roles', ['Roles & permissions', 'Majukumu na ruhusa'], { cc: 'roles' }], ['agents', ['Agents', 'Mawakala'], { cc: 'agents' }], ['verify', ['Verification', 'Uthibitisho'], { cc: 'verify' }], ['trust', ['Trust badges', 'Beji za uaminifu'], { cc: 'trust' }],
     ['users', ['User profiles', 'Wasifu wa watumiaji'], { records: { col: 'userCards', fields: ['displayName', 'businessName', 'region', 'verified', 'updatedAt'] } }]] },
   { group: ['Marketplace', 'Soko'], items: [['listings', ['Listings (hide/restore)', 'Matangazo (ficha/rudisha)'], { cc: 'listings' }],
     ['products', ['Products', 'Bidhaa'], { records: { col: 'products', fields: ['title', 'price', 'publicationStatus', 'availabilityStatus', 'countryCode', 'updatedAt'] } }],
@@ -98,35 +114,37 @@ const SECTIONS = [
     ['prices', ['Price review', 'Ukaguzi wa bei'], { cc: 'prices' }], ['auctions', ['Auctions', 'Minada'], { cc: 'auctions' }], ['groupbuy', 'Group Buy', { cc: 'groupbuy' }],
     ['live', 'Live commerce', { records: { col: 'live_sessions', fields: ['title', 'status', 'hostUid', 'startedAt'] } }]] },
   { group: ['Orders & SokoPay', 'Oda & SokoPay'], items: [['orders', ['Orders', 'Oda'], { records: { col: 'orders', fields: ['itemTitle', 'amount', 'status', 'createdAt'] } }],
+    ['finance', ['Finance console', 'Dashibodi ya fedha'], { finance: true }],
     ['sokopay', ['SokoPay transactions', 'Miamala ya SokoPay'], { records: { col: 'sokopay_core_transactions', fields: ['orderId', 'amount', 'status', 'createdAt'] } }],
     ['disputes', ['Disputes', 'Migogoro'], { cc: 'disputes' }], ['withdrawals', ['Withdrawals', 'Kutoa pesa'], { cc: 'withdrawals' }], ['policy', ['Payment policy', 'Sera ya malipo'], { cc: 'policy', superOnly: true }]] },
   { group: ['Content moderation', 'Usimamizi wa maudhui'], items: [['reports', ['Listing reports', 'Ripoti za matangazo'], { records: { col: 'listing_reports', fields: ['reason', 'listingId', 'status', 'createdAt'] } }],
     ['chatreports', ['Chat reports', 'Ripoti za chat'], { records: { col: 'chatReports', fields: ['reason', 'status', 'createdAt'] } }]] },
-  { group: ['Support', 'Msaada'], items: [['support', ['Support requests', 'Maombi ya msaada'], { cc: 'support', support: true }]] },
+  { group: ['Support', 'Msaada'], items: [['support', ['Support requests', 'Maombi ya msaada'], { cc: 'support', support: true }], ['notifications', ['Notifications', 'Arifa'], { notifications: true }]] },
   { group: ['Growth', 'Ukuaji'], items: [['search', ['Search', 'Utafutaji'], { cc: 'search' }], ['seo', ['SEO & links', 'SEO & viungo'], { cc: 'seo' }]] },
   { group: ['Security', 'Usalama'], items: [['security', ['Security events', 'Matukio ya usalama'], { records: { col: 'security_events', fields: ['type', 'uid', 'by', 'at', 'createdAt'] } }],
-    ['audit', ['Audit log', 'Kumbukumbu za ukaguzi'], { cc: 'audit' }], ['errors', ['Application errors', 'Hitilafu za programu'], { records: { col: 'client_errors', fields: ['message', 'page', 'at', 'createdAt'] } }]] }
+    ['settings', ['Settings', 'Mipangilio'], { settings: true, superOnly: true }], ['audit', ['Audit log', 'Kumbukumbu za ukaguzi'], { cc: 'audit' }], ['errors', ['Application errors', 'Hitilafu za programu'], { records: { col: 'client_errors', fields: ['message', 'page', 'at', 'createdAt'] } }]] }
 ];
 const SECTION_PERMISSIONS = Object.freeze({
   accounts: 'users.read', agents: 'marketplace.read', verify: 'marketplace.read', trust: 'marketplace.read', users: 'users.read',
   listings: 'marketplace.read', products: 'marketplace.read', services: 'marketplace.read', drivers: 'marketplace.read', prices: 'marketplace.read',
   auctions: 'marketplace.read', groupbuy: 'marketplace.read', live: 'moderation.read', orders: 'orders.read', sokopay: 'finance.read',
-  disputes: 'finance.read', withdrawals: 'finance.read', policy: 'finance.read', reports: 'reports.read', chatreports: 'moderation.read',
-  support: 'support.read', search: 'marketplace.read', seo: 'marketplace.read', security: 'security.read', audit: 'audit.read', errors: 'security.read'
+  disputes: 'finance.read', withdrawals: 'finance.read', policy: 'finance.read', finance: 'finance.read', reports: 'reports.read', chatreports: 'moderation.read',
+  support: 'support.read', notifications: 'support.read', settings: 'finance.read', search: 'marketplace.read', seo: 'marketplace.read', security: 'security.read', audit: 'audit.read', errors: 'security.read'
 });
 const hasServerPermission = (permission) => ROLE.permissions.includes('*') || ROLE.permissions.includes(permission);
 const allowed = (o, key) => {
   if (ROLE.superAdmin) return true;
   if (o.superOnly) return false;
+  if (key === 'roles') return ROLE.admin === true; // [ADMIN 2026-12-24] any admin may open the Roles console; granting roles stays server-enforced Super-Admin-only
   if (ROLE.legacyAdmin) return true;
   const permission = SECTION_PERMISSIONS[key];
   return !!permission && hasServerPermission(permission);
 };
 const ROUTE_SECTIONS = Object.freeze({
   login: 'overview', dashboard: 'overview', users: 'users', sellers: 'accounts', products: 'products',
-  orders: 'orders', payments: 'sokopay', finance: null, escrow: null, services: 'services', transport: 'drivers',
-  live: 'live', auctions: 'auctions', notifications: null, reports: 'reports', security: 'security',
-  roles: null, 'audit-logs': 'audit', settings: null
+  orders: 'orders', payments: 'sokopay', finance: 'finance', escrow: 'policy', services: 'services', transport: 'drivers',
+  live: 'live', auctions: 'auctions', notifications: 'notifications', reports: 'reports', security: 'security',
+  roles: 'roles', 'audit-logs': 'audit', settings: 'settings'
 });
 const ROUTE_LABELS = {
   finance: ['Finance', 'Fedha'], escrow: ['Escrow', 'Escrow'], notifications: ['Notifications', 'Arifa'],
@@ -136,7 +154,8 @@ const ROUTE_PERMISSIONS = Object.freeze({
   users: 'users.read', sellers: 'marketplace.read', products: 'marketplace.read', orders: 'orders.read',
   payments: 'finance.read', finance: 'finance.read', escrow: 'finance.read', services: 'marketplace.read',
   transport: 'marketplace.read', live: 'moderation.read', auctions: 'marketplace.read', reports: 'reports.read',
-  security: 'security.read', support: 'support.read', 'audit-logs': 'audit.read'
+  security: 'security.read', support: 'support.read', 'audit-logs': 'audit.read',
+  notifications: 'support.read', roles: 'users.read', settings: 'finance.read'
 });
 function canOpenRoute(slug) {
   if (ROLE.superAdmin || ROLE.legacyAdmin) return true;
@@ -209,6 +228,134 @@ async function records(spec, title) {
         + '</tbody></table></div>');
 }
 
+
+/* [ADMIN 2026-12-24] Finance console: live counts, server-audited wallet adjustment
+ * (walletAdjust re-checks admin + MFA + reason server-side), recent SokoPay records. */
+async function financeConsole() {
+  const main = $('apMain');
+  main.innerHTML = '<h1 class="ap-h1">' + esc(tr('fin_h')) + '</h1>'
+    + '<section class="ap-card"><h3>' + esc(tr('fin_pending_wd')) + ': <span id="apFinWd">…</span></h3>'
+    + '<h3>' + esc(tr('fin_open_disputes')) + ': <span id="apFinDisputes">…</span></h3></section>'
+    + '<section class="ap-card"><h3>' + esc(tr('fin_adj_h')) + '</h3>'
+    + '<label>' + esc(tr('fin_uid')) + ' <input id="apFinUid" autocomplete="off"></label>'
+    + '<label>' + esc(tr('fin_amount')) + ' <input id="apFinAmount" inputmode="numeric"></label>'
+    + '<label>' + esc(tr('fin_note')) + ' <input id="apFinNote" autocomplete="off"></label>'
+    + '<button type="button" class="ap-btn" id="apFinBtn">' + esc(tr('fin_adjust')) + '</button>'
+    + '<p class="ap-msg" id="apFinMsg" role="alert"></p></section>'
+    + '<section class="ap-card"><h3>' + esc(tr('fin_recent_tx')) + '</h3><div id="apFinTx">' + esc(tr('loading')) + '</div></section>';
+  const count = async (col, field, value) => {
+    try { return String((await skh.getDocs(skh.query(skh.collection(skh.db, col), skh.where(field, '==', value), skh.limit(200)))).size); }
+    catch (e) { return '—'; }
+  };
+  $('apFinWd').textContent = await count('withdrawal_requests', 'status', 'pending');
+  $('apFinDisputes').textContent = await count('disputes', 'status', 'open');
+  try {
+    const snap = await skh.getDocs(skh.query(skh.collection(skh.db, 'sokopay_core_transactions'), skh.limit(20)));
+    const rows = [];
+    snap.forEach(d => rows.push(Object.assign({ __id: d.id }, d.data())));
+    $('apFinTx').innerHTML = rows.length ? '<div class="ap-table-wrap"><table class="ap-table"><thead><tr><th>ID</th><th>orderId</th><th>amount</th><th>status</th><th>createdAt</th></tr></thead><tbody>'
+      + rows.map(r => '<tr><td><code>' + esc(r.__id.slice(0, 14)) + '</code></td><td>' + esc(r.orderId || '') + '</td><td>' + esc(r.amount == null ? '' : r.amount) + '</td><td>' + esc(r.status || '') + '</td><td>' + esc(r.createdAt || '') + '</td></tr>').join('')
+      + '</tbody></table></div>' : '<div class="ap-empty">' + esc(tr('rec_none')) + '</div>';
+  } catch (e) { $('apFinTx').innerHTML = '<div class="ap-empty ap-empty--err">' + esc(/permission|insufficient/i.test(String(e && (e.code || e.message))) ? tr('rec_denied') : tr('rec_failed')) + '</div>'; }
+  $('apFinBtn').addEventListener('click', async () => {
+    const btn = $('apFinBtn'), msg = $('apFinMsg');
+    const uid = $('apFinUid').value.trim(), amount = Number($('apFinAmount').value), note = $('apFinNote').value.trim();
+    btn.disabled = true; msg.textContent = '';
+    try {
+      if (!uid) throw new Error('uid required');
+      if (!Number.isFinite(amount) || amount === 0) throw new Error('amount required');
+      if (note.length < 5) throw new Error('reason min. 5 chars');
+      await skh.callFunction('walletAdjust', { docId: uid, amountTSh: amount, type: 'adjustment', note, ledgerKey: 'admin_adj_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8) });
+      msg.textContent = tr('fin_ok');
+      $('apFinAmount').value = ''; $('apFinNote').value = '';
+    } catch (e) { msg.textContent = tr('fin_failed') + ' (' + ((e && (e.code || e.message)) || '') + ')'; }
+    finally { btn.disabled = false; }
+  });
+}
+
+/* [ADMIN 2026-12-24] Notifications: admins read recent notifications (rules: admins
+ * only) and may send one (rules reserve admin_-prefixed ids/types to admins). */
+async function notificationsConsole() {
+  const main = $('apMain');
+  const canSend = ROLE.admin === true || ROLE.superAdmin === true;
+  main.innerHTML = '<h1 class="ap-h1">' + esc(tr('notif_h')) + '</h1>'
+    + (canSend ? '<section class="ap-card"><h3>' + esc(tr('notif_send_h')) + '</h3>'
+      + '<label>' + esc(tr('notif_uid')) + ' <input id="apNotifUid" autocomplete="off"></label>'
+      + '<label>' + esc(tr('notif_title')) + ' <input id="apNotifTitle" autocomplete="off"></label>'
+      + '<label>' + esc(tr('notif_body')) + ' <input id="apNotifBody" autocomplete="off"></label>'
+      + '<button type="button" class="ap-btn" id="apNotifBtn">' + esc(tr('notif_send')) + '</button>'
+      + '<p class="ap-msg" id="apNotifMsg" role="alert"></p></section>' : '')
+    + '<section class="ap-card"><h3>' + esc(tr('notif_h')) + '</h3><div id="apNotifList">' + esc(tr('loading')) + '</div></section>';
+  const load = async () => {
+    try {
+      const snap = await skh.getDocs(skh.query(skh.collection(skh.db, 'notifications'), skh.limit(50)));
+      const rows = [];
+      snap.forEach(d => rows.push(Object.assign({ __id: d.id }, d.data())));
+      rows.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      $('apNotifList').innerHTML = rows.length ? '<div class="ap-table-wrap"><table class="ap-table"><thead><tr><th>userId</th><th>type</th><th>title</th><th>createdAt</th><th>read</th></tr></thead><tbody>'
+        + rows.map(r => '<tr><td><code>' + esc(String(r.userId || '').slice(0, 18)) + '</code></td><td>' + esc(r.type || '') + '</td><td>' + esc(String(r.title || '').slice(0, 60)) + '</td><td>' + esc(r.createdAt || '') + '</td><td>' + (r.read ? '✓' : '—') + '</td></tr>').join('')
+        + '</tbody></table></div>' : '<div class="ap-empty">' + esc(tr('rec_none')) + '</div>';
+    } catch (e) { $('apNotifList').innerHTML = '<div class="ap-empty ap-empty--err">' + esc(/permission|insufficient/i.test(String(e && (e.code || e.message))) ? tr('rec_denied') : tr('rec_failed')) + '</div>'; }
+  };
+  await load();
+  if (canSend) $('apNotifBtn').addEventListener('click', async () => {
+    const btn = $('apNotifBtn'), msg = $('apNotifMsg');
+    const uid = $('apNotifUid').value.trim(), title = $('apNotifTitle').value.trim(), body = $('apNotifBody').value.trim();
+    btn.disabled = true; msg.textContent = '';
+    try {
+      if (!uid || !title || body.length < 3) throw new Error('fields required');
+      await skh.addDoc(skh.collection(skh.db, 'notifications'), { userId: uid, title: title.slice(0, 120), body: body.slice(0, 500), type: 'admin', createdAt: new Date().toISOString(), read: false, fromUid: skh.auth.currentUser.uid });
+      msg.textContent = tr('notif_ok');
+      $('apNotifTitle').value = ''; $('apNotifBody').value = '';
+      await load();
+    } catch (e) { msg.textContent = tr('notif_failed') + ' (' + ((e && (e.code || e.message)) || '') + ')'; }
+    finally { btn.disabled = false; }
+  });
+}
+
+/* [ADMIN 2026-12-24] Settings: Super-Admin-only editor for the core payment
+ * safeguards in system/config. Rules require lastChangedBy/lastChangedVia/
+ * lastChangedAt stamps on browser writes; the systemConfigAudit trigger copies
+ * every change into admin_audit_log. Server rules remain the enforcement. */
+async function settingsConsole() {
+  const main = $('apMain');
+  main.innerHTML = '<h1 class="ap-h1">' + esc(tr('set_h')) + '</h1><div class="ap-loading">' + esc(tr('loading')) + '</div>';
+  if (!ROLE.superAdmin) { main.innerHTML = '<h1 class="ap-h1">' + esc(tr('set_h')) + '</h1><div class="ap-empty">' + esc(tr('set_super_only')) + '</div>'; return; }
+  let cfg = {};
+  try { const snap = await skh.getDoc(skh.doc(skh.db, 'system', 'config')); cfg = (snap.exists() ? snap.data() : {}) || {}; }
+  catch (e) { main.innerHTML = '<h1 class="ap-h1">' + esc(tr('set_h')) + '</h1><div class="ap-empty ap-empty--err">' + esc(tr('rec_denied')) + '</div>'; return; }
+  const num = (v) => (v == null || v === '') ? '' : String(v);
+  main.innerHTML = '<h1 class="ap-h1">' + esc(tr('set_h')) + '</h1><p class="ap-muted">' + esc(tr('set_note')) + '</p>'
+    + '<section class="ap-card">'
+    + '<label>' + esc(tr('set_dual')) + ' <input id="apSetDual" inputmode="numeric" value="' + esc(num(cfg.withdrawals && cfg.withdrawals.dualApprovalMin)) + '"></label>'
+    + '<label>' + esc(tr('set_maxpay')) + ' <input id="apSetMaxPay" inputmode="numeric" value="' + esc(num(cfg.pilotLimits && cfg.pilotLimits.maxPaymentTSh)) + '"></label>'
+    + '<label>' + esc(tr('set_maxwd')) + ' <input id="apSetMaxWd" inputmode="numeric" value="' + esc(num(cfg.pilotLimits && cfg.pilotLimits.maxWithdrawalTSh)) + '"></label>'
+    + '<button type="button" class="ap-btn" id="apSetBtn">' + esc(tr('set_save')) + '</button>'
+    + '<p class="ap-msg" id="apSetMsg" role="alert"></p></section>';
+  $('apSetBtn').addEventListener('click', async () => {
+    const btn = $('apSetBtn'), msg = $('apSetMsg');
+    const dual = Number($('apSetDual').value || 0);
+    const maxPayRaw = $('apSetMaxPay').value.trim(), maxWdRaw = $('apSetMaxWd').value.trim();
+    btn.disabled = true; msg.textContent = '';
+    try {
+      if (!Number.isFinite(dual) || dual < 0) throw new Error('dual approval threshold invalid');
+      const merged = Object.assign({}, cfg, {
+        withdrawals: Object.assign({}, cfg.withdrawals || {}, { dualApprovalMin: Math.round(dual) }),
+        pilotLimits: Object.assign({}, cfg.pilotLimits || {}),
+        lastChangedBy: skh.auth.currentUser.uid, lastChangedVia: 'browser', lastChangedAt: new Date().toISOString(),
+      });
+      if (maxPayRaw === '') delete merged.pilotLimits.maxPaymentTSh;
+      else { const n = Number(maxPayRaw); if (!Number.isFinite(n) || n <= 0) throw new Error('max payment invalid'); merged.pilotLimits.maxPaymentTSh = Math.round(n); }
+      if (maxWdRaw === '') delete merged.pilotLimits.maxWithdrawalTSh;
+      else { const n2 = Number(maxWdRaw); if (!Number.isFinite(n2) || n2 <= 0) throw new Error('max withdrawal invalid'); merged.pilotLimits.maxWithdrawalTSh = Math.round(n2); }
+      await skh.setDoc(skh.doc(skh.db, 'system', 'config'), merged);
+      cfg = merged;
+      msg.textContent = tr('set_ok');
+    } catch (e) { msg.textContent = tr('set_failed') + ' (' + ((e && (e.code || e.message)) || '') + ')'; }
+    finally { btn.disabled = false; }
+  });
+}
+
 async function open(key) {
   if (typeof key === 'string' && key.startsWith('unavailable:')) {
     if (!ROLE.admin && !ROLE.superAdmin) return;
@@ -227,6 +374,9 @@ async function open(key) {
   try { history.replaceState(null, '', '#' + key); } catch (e) {}
   document.body.classList.remove('ap-nav-open'); $('apMenuBtn').setAttribute('aria-expanded', 'false');
   if (o.records) return records(o.records, L2(it[1]));
+  if (o.finance) return financeConsole();
+  if (o.notifications) return notificationsConsole();
+  if (o.settings) return settingsConsole();
   // existing Admin Control Center view, rendered inside the portal (its own modal is re-parented and shown inline)
   main.innerHTML = '';
   if (typeof window.skhOpenAdminControlCenter !== 'function') { main.innerHTML = '<div class="ap-empty ap-empty--err">' + esc(tr('tools_missing')) + '</div>'; return; }
