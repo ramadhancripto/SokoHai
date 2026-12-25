@@ -144,13 +144,21 @@ async function main() {
   // 3) Write claims (server-side, Admin SDK), revoke sessions, audit append-only.
   await auth.setCustomUserClaims(user.uid, claims);
   await auth.revokeRefreshTokens(user.uid);
-  await db.collection('admin_audit_log').doc('bootstrap_superadmin_' + user.uid).set({
+  // Append-only: a fresh document per bootstrap (never overwrite an earlier record).
+  await db.collection('admin_audit_log').doc('bootstrap_superadmin_' + user.uid + '_' + Date.now().toString(36)).set({
     action: 'SUPER_ADMIN_BOOTSTRAPPED',
     actorUid: 'operator-script', actorRole: 'bootstrap', via: 'tools/provision-super-admin.mjs',
     target: { kind: 'user', uid: user.uid },
     reason: 'One-time owner Super Admin bootstrap (operator credentials; verified e-mail).',
     createdAt: new Date().toISOString(),
   });
+  const after = await auth.getUser(user.uid);
+  const ac = after.customClaims || {};
+  console.log('Uhakiki baada ya kuandika: superAdmin=' + (ac.superAdmin === true) + ' admin=' + (ac.admin === true) + ' role=' + (ac.role || '—'));
+  if (ac.superAdmin !== true || ac.role !== 'superAdmin') {
+    console.error('IMESIMAMA: claims hazikuthibitika baada ya kuandika — angalia na usirudie bila sababu.');
+    process.exit(2);
+  }
   console.log('SUPER_ADMIN_BOOTSTRAPPED: uid=' + user.uid + ' sasa ana claims superAdmin+admin (role=superAdmin).');
   console.log('Hatua zinazofuata: 1) Ingia https://admin.sokohai.com na usajili TOTP MFA (portal italazimisha).');
   console.log('2) Thibitisha dashboard inaonyesha "Super Admin". 3) Baada ya claims kuthibitika kwenye sign-in mpya, unaweza kuondoa barua pepe hii kwenye SUPER_ADMIN_EMAILS (env) — claims tayari zinatosha, na bootstrap itabaki imefungwa.');

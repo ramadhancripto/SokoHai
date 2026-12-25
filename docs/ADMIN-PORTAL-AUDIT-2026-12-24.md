@@ -131,3 +131,73 @@ public `dist`) is the alternate host; confirm which one actually serves the doma
 7. Optional hardening follow-ups: wire portal placeholder routes (`finance`, `roles`,
    `settings`, `notifications`) to existing views/callables; consider shorter server
    refresh-token lifetime policy.
+
+---
+
+## Completion pass (2026-12-24, follow-up) — gaps closed on this branch
+
+Same branch (`feature/admin-superadmin-provisioning`, from `main @ f758934`). No
+production writes, deploys, or identity-branch changes (`89d0022` stays separate).
+
+**Code completed**
+- **MFA hardening (server):** `requireMfa` now enforced on `walletAdjust` (admin acting
+  on a wallet), `withdrawalResolve`, `escrowRelease` admin override, `adminResolveDispute`,
+  `adminApproveOrderPrice`, `adminSetGroupBuyPolicy`, `adminSearchBackfill`,
+  `locationAdminUpsert` — joining the existing MFA gates in `admin-authority.js`
+  (roles, agents, suspend, verification, trust badges, listing moderation, escrow policy).
+  Denials are audit-logged by `requireMfa` itself.
+- **New callable `adminUserRole`** (superAdmin + MFA, read-only): returns an account's
+  effective claims (role/admin/superAdmin/verified) for the Roles console. Exported from
+  `functions/index.js`; covered by `tools/test_admin_user_role_emulator.mjs` (9/9).
+- **Portal routes wired to real views** (no mocks): `finance` → finance console (live
+  pending-withdrawal/open-dispute counts, audited `walletAdjust` form, recent SokoPay
+  records); `escrow` → existing escrow-policy view (`cc:'policy'`, superAdmin-only server
+  side); `roles` → new Roles console in `98-admin-control-center.js` (own role shown;
+  superAdmin searches an account, reads current claims via `adminUserRole`, grants any
+  scoped role or removes it via `adminSetRole`); `notifications` → admin list + send
+  (rules reserve `admin` type/ids to admins); `settings` → superAdmin-only editor for
+  `system/config` safeguards (`dualApprovalMin`, pilot caps) with the stamped browser
+  write the rules require; the `systemConfigAudit` trigger copies changes to the audit log.
+- **Android WebView:** navigation allowlist (`isTrustedMarketplaceUrl` +
+  `SokoHaiNavHost` deep links) now admits `admin.sokohai.com` (https/443 from a
+  sokohai.com-configured WebView). The native bridge is **unchanged** —
+  `SokoHaiWebBridge.ALLOWED_ORIGINS` remains sokohai.com/www only, so the portal gets
+  no native capabilities. Unit test added; **NOT_VERIFIED here — no Android SDK in this
+  workspace** (`./gradlew` cannot run); run on an SDK machine/device.
+- **Provisioning script hardened:** audit record id is now unique per run (append-only,
+  never overwritten) and claims are re-read and verified after writing.
+
+**Security review (this pass)**
+- No frontend-only authorization: every new UI surface calls guarded callables or
+  rules-enforced writes; role changes require server-verified superAdmin + MFA.
+- No self-promotion/removal path added; `adminSetRole` unchanged (verified-e-mail only,
+  self-removal denied, audited).
+- Secrets scan over tracked files: no private keys/service accounts/tokens; no hard-coded
+  admin e-mail in portal/98 code; `.env` remains gitignored.
+
+**Tests (actual results, this workspace)**
+- New/updated: provisioning logic 12/12 · provisioning emulator 6/6 · adminUserRole+MFA
+  gates 9/9 · portal separation contract 0 failures.
+- Admin battery: role permissions 0 failures · control center 24/24 · activate-claims 7/7 ·
+  authz matrix 14/14 · agent authority 9/9 · trust badges 36/36 · dispute lifecycle 7/7 ·
+  wallet-escrow verification 44/44 · order wallet pay 9/9 · commerce modes 13/13 ·
+  group-buy lifecycle 12/12 · auction admin 11/11 · callables G-1 28/28 · G-1b 11/11 ·
+  R16 fixes 9/9 · triggers/schedules 22/22 · payment fail-closed 5/5 · phase1 security 57/57.
+- Full non-emulator regression (`test:inventory`, 143 segments run individually):
+  **140 passed, 3 failed** — the 3 failures are Playwright browser binary missing in this
+  sandbox (expects chromium 1248, installed 1243): `test_android_download_banner`,
+  `test_chat_hub_scroll`, `test_android_webview_push_route` (all crash at
+  `chromium.launch()`, before app code). `test_admin_portal_browser` has the same
+  environment block. Re-run those four where Playwright browsers are installed.
+- Pre-existing `main` test drift aligned (test-only, production behavior verified
+  unchanged): chat-contract regex window (500→900), client-security admin-gate
+  expectation (portal redirect is main's design), services "all feed" regex (equivalent
+  guard already on main). Verified via stash comparison: group-buy/G-1 suites were
+  re-checked against a clean `main` tree before aligning their admin test tokens to the
+  MFA policy.
+
+**Still BLOCKED on operator (unchanged from D8):** TOTP MFA enablement and
+`admin.sokohai.com` domain/DNS/Auth-authorized-domain in the consoles; `functions/.env`
+admin lists + deploy; running the bootstrap with the owner's real verified e-mail
+(placeholder in the original request was never treated as an account); Android SDK
+build/device test for the WebView change.

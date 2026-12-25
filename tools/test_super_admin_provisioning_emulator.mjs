@@ -41,7 +41,7 @@ const owner = await auth.createUser({ email: OWNER, emailVerified: true, passwor
 await auth.setCustomUserClaims(owner.uid, { tier: 'gold' }); // unrelated claim must survive
 const unverified = await auth.createUser({ email: UNVERIFIED, emailVerified: false, password: 'Siri-' + T + '-9' });
 const claimsOf = async (uid) => (await auth.getUser(uid)).customClaims || {};
-const auditDoc = async (uid) => (await db.doc('admin_audit_log/bootstrap_superadmin_' + uid).get());
+const auditDocs = async (uid) => (await db.collection('admin_audit_log').where('action', '==', 'SUPER_ADMIN_BOOTSTRAPPED').get()).docs.filter(d => (d.data().target || {}).uid === uid);
 
 await test('missing Auth user -> exit 2, nothing implied', async () => {
   const r = await runScript(['--email', 'missing-' + T + '@example.test']);
@@ -55,16 +55,16 @@ await test('dry-run writes nothing', async () => {
   const r = await runScript(['--email', OWNER, '--dry-run']);
   eq(r.code, 0, 'code'); ok(/DRY RUN/.test(r.out), 'dry-run stated');
   eq(await claimsOf(owner.uid), { tier: 'gold' }, 'claims unchanged');
-  eq((await auditDoc(owner.uid)).exists, false, 'no audit doc yet');
+  eq((await auditDocs(owner.uid)).length, 0, 'no audit doc yet');
 });
 await test('verified owner -> bootstrap writes superAdmin claims, preserves tier, audits', async () => {
   const r = await runScript(['--email', OWNER]);
   eq(r.code, 0, 'code ' + r.out);
   eq(await claimsOf(owner.uid), { tier: 'gold', admin: true, superAdmin: true, role: 'superAdmin' }, 'claims merged');
-  const snap = await auditDoc(owner.uid);
-  ok(snap.exists, 'audit doc exists');
-  eq(snap.data().action, 'SUPER_ADMIN_BOOTSTRAPPED', 'audit action');
-  eq(snap.data().actorUid, 'operator-script', 'audit actor');
+  const docs = await auditDocs(owner.uid);
+  eq(docs.length, 1, 'exactly one audit doc');
+  eq(docs[0].data().actorUid, 'operator-script', 'audit actor');
+  ok(/^bootstrap_superadmin_/.test(docs[0].id), 'audit doc id is append-only unique');
 });
 await test('second bootstrap for a DIFFERENT account -> refused (closed), exit 3', async () => {
   const other = await auth.createUser({ email: 'other-' + T + '@example.test', emailVerified: true, password: 'Siri-' + T + '-9' });
@@ -76,6 +76,7 @@ await test('re-run for the same owner is idempotent', async () => {
   const r = await runScript(['--email', OWNER]);
   eq(r.code, 0, 'code ' + r.out);
   eq((await claimsOf(owner.uid)).superAdmin, true, 'still superAdmin');
+  eq((await auditDocs(owner.uid)).length, 2, 're-run appended a second audit record (append-only, nothing overwritten)');
 });
 
 console.log('\nSUPER ADMIN PROVISIONING (emulator): ' + pass + ' passed, ' + fail + ' failed');
