@@ -226,14 +226,12 @@
     align-items: stretch;
 }
 
-#categoryModal .cat-grid > .cat-box {
-    flex: 0 0 calc((100% - 24px) / 3);
-    max-width: calc((100% - 24px) / 3);
-}
-
-@media (max-width: 860px) {
-    #categoryModal .cat-grid > .cat-box { flex-basis: calc((100% - 12px) / 2); max-width: calc((100% - 12px) / 2); }
-}
+/* [CLOUD REDESIGN 2026-12-24] Ukubwa wa kadi za explorer HUWAUWI hapa tena.
+   Rules za zamani za flex (flex-basis/max-width: calc((100% - Npx)/k)) zimeondolewa:
+   kwenye CSS Grid asilimia % inatatuliwa dhidi ya TRACK, si container — hivyo
+   "max-width: calc((100% - 12px)/2)" ilibanwa kila kadi hadi nusu ya track yake
+   (81px badala ya 175px kwenye simu). Explorer sasa ni grid safi yenye chanzo
+   kimoja: css/69-category-tiles.css (columns 2/3/4/5). */
 
 #categoryModal .cat-box {
     display: flex;
