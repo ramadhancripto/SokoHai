@@ -125,10 +125,13 @@ import { channelsOf, resolveUnit } from '../../shared/product-listing-core.mjs';
         /* [COMPARE 2026-11-03] `raw` = nyongeza pekee (haibadilishi `rows`) — inatoa
            description/attributes/features/images/bidhaa mbichi kwa jedwali la kulinganisha. */
         META = { rows: rows, byProduct: byProduct, orders: orders, raw: rawMap,
-            ordersUnavailable: ordersUnavailable, ordersTruncated: orders.length >= 300 };
-        if (ordersUnavailable || META.ordersTruncated) {
+            ordersUnavailable: ordersUnavailable, ordersTruncated: orders.length >= 300,
+            /* [IDENTITY-RECOVERY] Legacy lookup ilishindwa -> orodha inaweza kukosa bidhaa za zamani (onyesha ukweli). */
+            legacyProductsFailed: !!ownedProducts.legacyFailed };
+        if (ordersUnavailable || META.ordersTruncated || META.legacyProductsFailed) {
             var why = [];
             if (ordersUnavailable) why.push('oda hazikupatikana sasa (mauzo yanaonyeshwa 0 si ya mwisho)');
+            if (META.legacyProductsFailed) why.push('baadhi ya bidhaa za zamani hazikupakiwa (orodha si kamili)');
             if (META.ordersTruncated) why.push('oda 300 za kwanza tu ndizo zimehesabiwa');
             try { (window.sokohaiToast || window.skhToast || function () {})('Takwimu za Bidhaa Zangu: ' + why.join('; ') + '.', 'warn', 7000); } catch (e) {}
         }

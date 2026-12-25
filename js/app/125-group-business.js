@@ -40,10 +40,25 @@ function bust(gid) { Object.keys(cache).forEach(k => { if (k.indexOf(gid) >= 0) 
 function memberIds(ctx) { return Object.keys(ctx.roles || {}); }
 async function byOwners(col, ids, extra) {
     const out = [];
+    /* [IDENTITY-RECOVERY] Canonical + legacy owner fields (sellerId/ownerId):
+       bidhaa/huduma/drivers za zamani za wanachama zinaonekana kwenye kikundi pia.
+       Merge hufuta duplicate kwa id na hutenga rekodi zenye umiliki unaopingana. */
+    const CO = (typeof globalThis !== 'undefined' && globalThis.SKHCanonicalOwnership) || null;
+    const spec = (CO && CO.OWNER_SPECS && CO.OWNER_SPECS[col]) || { canonical: 'userId', aliases: ['sellerId', 'ownerId'] };
+    const legacyFields = CO ? CO.legacyReadFieldsFor(spec) : ['sellerId', 'ownerId'];
+    const rows = [];
     for (let i = 0; i < ids.length; i += 10) {
-        const s = await skh.getDocs(skh.query(C(col), skh.where('userId', 'in', ids.slice(i, i + 10)), skh.limit(120)));
-        s.forEach(d => { const x = Object.assign({ __id: d.id, __col: col }, d.data()); if (!extra || extra(x)) out.push(x); });
+        const s = await skh.getDocs(skh.query(C(col), skh.where(spec.canonical, 'in', ids.slice(i, i + 10)), skh.limit(120)));
+        s.forEach(d => rows.push({ id: d.id, data: d.data() || {} }));
+        for (const lf of legacyFields) {
+            try {
+                const ls = await skh.getDocs(skh.query(C(col), skh.where(lf, 'in', ids.slice(i, i + 10)), skh.limit(120)));
+                ls.forEach(d => rows.push({ id: d.id, data: d.data() || {} }));
+            } catch (e) { /* legacy ni nyongeza tu */ }
+        }
     }
+    const merged = CO ? CO.mergeListingsForOwners(rows, ids, spec) : rows;
+    merged.forEach(data => { const x = Object.assign({ __id: data.id, __col: col }, data); if (!extra || extra(x)) out.push(x); });
     return out;
 }
 const published = (x) => !x.publicationStatus || x.publicationStatus === 'published';

@@ -154,6 +154,18 @@ function applyModeUI() {
         const f = MODE_FLAG[b.getAttribute('data-type')]; if (!f) continue;
         const off = !enabled(f); b.hidden = off; b.disabled = off; b.setAttribute('aria-hidden', off ? 'true' : 'false');
     }
+    /* [IDENTITY-RECOVERY] Chips za mode kwenye home (Mnada/Bei Kushuka/Group Buy):
+       mode ikiwa imezimwa kwenye SokoHuru, chip yake haionyeshwi kabisa — UI isitangaze
+       kinachokataliwa na server. (Emulator: enabled()=true, chips hubaki.) */
+    for (const chip of document.querySelectorAll('.mode-tab-btn[data-skh-mode]')) {
+        const f = MODE_FLAG[chip.getAttribute('data-skh-mode')]; if (!f) continue;
+        const off = !enabled(f);
+        chip.hidden = off; chip.disabled = off; chip.setAttribute('aria-hidden', off ? 'true' : 'false');
+        if (off && chip.classList.contains('active')) {
+            const allChip = document.querySelector('.mode-tab-btn[data-skh-mode="all_modes"]');
+            if (allChip) { try { allChip.click(); } catch (e) {} }
+        }
+    }
     // Home promo cards must not advertise switched-off services (escrow payments, delivery tracking)
     for (const [sel, f] of [['#skhHomePromos .shm-g', 'escrow'], ['#skhHomePromos .shm-b', 'delivery']]) {
         for (const el of document.querySelectorAll(sel)) el.style.display = enabled(f) ? '' : 'none';

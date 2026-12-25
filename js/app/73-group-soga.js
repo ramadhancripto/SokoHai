@@ -1115,8 +1115,17 @@ import { skh } from './00-bootstrap.js';
         var ids = Object.keys(CUR.__roles || {}).slice(0, 10);
         if (!ids.length) return '';
         var list = [];
+        /* [IDENTITY-RECOVERY] Group buys za wanachama: canonical + legacy (sellerId/ownerId). */
+        var gbRows = [];
         var snap = await skh.getDocs(skh.query(skh.collection(skh.db, 'products'), skh.where('userId', 'in', ids), skh.limit(80)));
-        snap.forEach(function (d) { var p = d.data() || {}; if (p.saleMode !== 'group_buy' || (p.publicationStatus && p.publicationStatus !== 'published')) return; p.__id = d.id; list.push(p); });
+        snap.forEach(function (d) { gbRows.push({ id: d.id, data: d.data() || {} }); });
+        try {
+            var snapL = await skh.getDocs(skh.query(skh.collection(skh.db, 'products'), skh.where('sellerId', 'in', ids), skh.limit(80)));
+            snapL.forEach(function (d) { gbRows.push({ id: d.id, data: d.data() || {} }); });
+        } catch (e) { /* legacy ni nyongeza tu */ }
+        var COgb = (typeof globalThis !== 'undefined' && globalThis.SKHCanonicalOwnership) || null;
+        var gbMerged = COgb ? COgb.mergeListingsForOwners(gbRows, ids, COgb.OWNER_SPECS.products) : gbRows.map(function (r) { return Object.assign({ id: r.id }, r.data); });
+        gbMerged.forEach(function (p) { if (p.saleMode !== 'group_buy' || (p.publicationStatus && p.publicationStatus !== 'published')) return; p.__id = p.id; list.push(p); });
         if (!list.length) return '';
         return '<div class="gsg-gb"><b class="gsg-msec-t">Group Buy za wanachama</b>' + list.map(function (p) {
             var md = p.modeData || {}, tgt = +md.targetUsers || +md.targetQty || 0, jn = +md.joinedUsers || 0;
@@ -2284,9 +2293,10 @@ import { skh } from './00-bootstrap.js';
         var hostEl = document.querySelector('#skhGroupSogaModal .gsg-fs') || document.body; hostEl.appendChild(pop);
         var list = [];
         try {
-            var snap = await skh.getDocs(skh.query(skh.collection(skh.db, 'products'), skh.where('userId', '==', uid()), skh.limit(40)));
-            snap.forEach(function (d) { var p = d.data() || {}; if (p.publicationStatus && p.publicationStatus !== 'published') return;
-                list.push({ id: d.id, title: p.title || p.name || 'Bidhaa', price: p.price || '', unit: p.unit || p.priceUnit || '', stock: p.stock != null ? String(p.stock) : '',
+            /* [IDENTITY-RECOVERY] Bidhaa za kushiriki: za sasa na za zamani (legacy owner fields). */
+            var ownedPick = await skh.getOwnedDocs('products', uid(), { legacyFields: ['sellerId', 'ownerId'], pageSize: 40, maxPages: 1, legacyLimit: 40 });
+            if (!ownedPick.failed) ownedPick.items.forEach(function (p) { if (p.publicationStatus && p.publicationStatus !== 'published') return;
+                list.push({ id: p.id, title: p.title || p.name || 'Bidhaa', price: p.price || '', unit: p.unit || p.priceUnit || '', stock: p.stock != null ? String(p.stock) : '',
                     seller: p.sellerName || p.ownerName || myName(), image: p.image || (Array.isArray(p.imagesArray) ? p.imagesArray[0] : '') || '', location: p.location || p.region || '' }); });
         } catch (eP) {}
         CUR.__pick = list;

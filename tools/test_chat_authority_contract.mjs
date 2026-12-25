@@ -50,7 +50,7 @@ ok('Firebase haitunzi HTML na app modules za zamani', firebaseConfig.includes('n
 
 ok('message create rule inahitaji sender awe participant', /allow create: if signedIn\(\)[\s\S]{0,700}participants\.hasAny\(\[request\.auth\.uid\]\)/.test(rules.slice(rules.indexOf('match /conversations/{convId}/messages'))));
 ok('legacy chats read imefungwa kwa sender/receiver', /match \/chats\/\{id\}[\s\S]{0,300}senderUid == request\.auth\.uid[\s\S]{0,120}receiverUid == request\.auth\.uid/.test(rules));
-ok('legacy chats haina update/delete ya client', /match \/chats\/\{id\}[\s\S]{0,500}allow update, delete: if false/.test(rules));
+ok('legacy chats haina update/delete ya client', /match \/chats\/\{id\}[\s\S]{0,700}allow update, delete: if false/.test(rules)); // window 700: block halisi ~620 chars (rules formatting), nia ile ile
 ok('script 93 inabaki baada ya core na ni inbox authority', scripts.indexOf('34-chat-core.js') < scripts.indexOf('93-chat-inbox-repair.js'));
 
 console.log(`ALL ${checks.length} CHAT CONTRACT CHECKS PASSED`);

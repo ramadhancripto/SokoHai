@@ -233,4 +233,21 @@ console.log('#12 Rules still protect data (static contract)');
   ok(rules.includes('allow delete: if false') || (rules.match(/allow delete: if false/g) || []).length >= 2, '#12 physical deletes remain refused (legacy records are never deleted by clients)');
 }
 
+/* --- #3b: multi-owner reads (kikundi / followed sellers) --- */
+console.log('#3b Multi-owner legacy merge (mergeListingsForOwners)');
+{
+  const rows = [
+    { id: 'm1', data: { userId: 'A' } },
+    { id: 'm2', data: { sellerId: 'B' } },
+    { id: 'm3', data: { userId: 'A', sellerId: 'B' } },
+    { id: 'm4', data: { userId: 'C' } },
+    { id: 'm5', data: { ownerId: 'A', userId: 'C' } },
+    { id: 'm1', data: { userId: 'A', title: 'dup canonical row' } }
+  ];
+  const spec = CO.OWNER_SPECS.products;
+  ok(ids(CO.mergeListingsForOwners(rows, ['A', 'B'], spec)) === 'm1,m2,m3', '#3b owners A+B: legacy rows of both included once, outsider C and conflict-with-outsider m5 excluded');
+  ok(ids(CO.mergeListingsForOwners(rows, new Set(['A']), spec)) === 'm1', '#3b owner A alone: only own rows (B-owned/conflicting excluded)');
+  ok(CO.mergeListingsForOwners(rows, [], spec).length === 0, '#3b empty owner set merges to nothing (never guesses)');
+}
+
 console.log(`\nIDENTITY LEGACY RECOVERY: ${passed} assertions passed`);

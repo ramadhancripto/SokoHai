@@ -201,6 +201,35 @@
     return Object.keys(byId).map(function (k) { return byId[k]; });
   }
 
+  /* mergeListingsForOwners(rows, ownerUids, spec)
+     Rows kutoka maswali ya 'in' ya wamiliki WENGI (kikundi, followed sellers):
+     dedupe kwa id, na rekodi hukubaliwa TU kama watambulishi wake wote wa umiliki
+     wako ndani ya seti ya wamiliki wanaotarajiwa — rekodi yenye umiliki unaopingana
+     au wa mtu nje ya seti hutengwa. ownerUids: array au Set. */
+  function mergeListingsForOwners(rows, ownerUids, spec) {
+    if (!spec || !Array.isArray(rows)) return [];
+    var owners = {};
+    (ownerUids && typeof ownerUids.forEach === 'function' ? ownerUids : []).forEach(function (u) {
+      var t = txt(u); if (t) owners[t] = true;
+    });
+    if (!Object.keys(owners).length) return [];
+    var byId = {};
+    rows.forEach(function (row) {
+      if (!row || !row.id) return;
+      var data = row.data && typeof row.data === 'object' ? row.data : {};
+      var cands = ownerCandidates(data, spec);
+      if (!cands.length) return;
+      for (var i = 0; i < cands.length; i++) { if (!owners[cands[i].uid]) return; }
+      var clean = Object.assign({}, data, { id: row.id });
+      var existing = byId[row.id];
+      if (!existing) { byId[row.id] = clean; return; }
+      if (txt(data[spec.canonical]) && txt(existing[spec.canonical]) !== txt(data[spec.canonical])) {
+        byId[row.id] = clean;
+      }
+    });
+    return Object.keys(byId).map(function (k) { return byId[k]; });
+  }
+
   /* legacyReadFieldsFor(spec, requested): fields za legacy zinazofaa kuulizwa kwenye
      reads za "bidhaa/huduma zangu". Chaguo-msingi: sellerId + ownerId (zilizopo kwenye spec). */
   function legacyReadFieldsFor(spec, requested) {
@@ -221,6 +250,7 @@
     classifyRecordOwnership: classifyRecordOwnership,
     buildReconcilePatch: buildReconcilePatch,
     mergeOwnedListings: mergeOwnedListings,
+    mergeListingsForOwners: mergeListingsForOwners,
     legacyReadFieldsFor: legacyReadFieldsFor
   };
 });

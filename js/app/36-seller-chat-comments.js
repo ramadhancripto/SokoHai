@@ -37,9 +37,9 @@ import { skh } from './00-bootstrap.js';
         if (!me) return stats;
         var products = [];
         try {
-            var q = skh.query(skh.collection(skh.db, 'products'), skh.where('userId', '==', me), skh.limit(100));
-            var snap = await skh.getDocs(q);
-            if (snap && snap.forEach) snap.forEach(function (d) { products.push(Object.assign({ id: d.id }, d.data())); });
+            /* [IDENTITY-RECOVERY] Takwimu za muuzaji: bidhaa za sasa na za zamani (legacy). */
+            var ownedStats = await skh.getOwnedDocs('products', me, { legacyFields: ['sellerId', 'ownerId'], pageSize: 100, maxPages: 1, legacyLimit: 100 });
+            if (!ownedStats.failed) products = ownedStats.items;
         } catch (e) { /* ignore */ }
 
         var ratings = [];
@@ -137,9 +137,9 @@ import { skh } from './00-bootstrap.js';
         var me = myUid();
         var products = [];
         try {
-            var q = skh.query(skh.collection(skh.db, 'products'), skh.where('userId', '==', me), skh.limit(100));
-            var snap = await skh.getDocs(q);
-            if (snap && snap.forEach) snap.forEach(function (d) { products.push(Object.assign({ id: d.id }, d.data())); });
+            /* [IDENTITY-RECOVERY] Maswali ya wateja: bidhaa za sasa na za zamani (legacy). */
+            var ownedQa = await skh.getOwnedDocs('products', me, { legacyFields: ['sellerId', 'ownerId'], pageSize: 100, maxPages: 1, legacyLimit: 100 });
+            if (!ownedQa.failed) products = ownedQa.items;
         } catch (e) {}
         var ids = {}; products.forEach(function (p) { ids[p.id] = true; });
         var tops = [], replies = {};

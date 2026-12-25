@@ -1037,10 +1037,20 @@ import './128-personal-recycle.js';
             if (sellerIds.length) {
                 try {
                     // [FIX 2026-09] Hakuna orderBy — inaepuka hitaji la composite index.
-                    var qp = skh.query(skh.collection(skh.db, "products"), skh.where("userId", "in", sellerIds.slice(0, 4)), skh.limit(4));
+                    /* [IDENTITY-RECOVERY] Bidhaa za wauzaji ninawafuatilia: canonical + legacy (sellerId). */
+                    var followIds = sellerIds.slice(0, 4);
+                    var qp = skh.query(skh.collection(skh.db, "products"), skh.where("userId", "in", followIds), skh.limit(4));
                     var sp = await skh.getDocs(qp);
+                    var followRows = [];
+                    sp.forEach(function (d) { followRows.push({ id: d.id, data: d.data() || {} }); });
+                    try {
+                        var spL = await skh.getDocs(skh.query(skh.collection(skh.db, "products"), skh.where("sellerId", "in", followIds), skh.limit(4)));
+                        spL.forEach(function (d) { followRows.push({ id: d.id, data: d.data() || {} }); });
+                    } catch (e) { /* legacy ni nyongeza tu */ }
+                    var COf = (typeof globalThis !== 'undefined' && globalThis.SKHCanonicalOwnership) || null;
+                    var followMerged = COf ? COf.mergeListingsForOwners(followRows, followIds, COf.OWNER_SPECS.products) : followRows.map(function (r) { return Object.assign({ id: r.id }, r.data); });
                     var tmp = [];
-                    sp.forEach(function (d) { tmp.push({ collectionName: 'products', id: d.id, createdAt: (d.data() || {}).createdAt }); });
+                    followMerged.forEach(function (d) { tmp.push({ collectionName: 'products', id: d.id, createdAt: d.createdAt }); });
                     tmp.sort(function (a, b) { return (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0); });
                     tmp.forEach(function (t) { refs['products__' + t.id] = { collectionName: 'products', id: t.id }; });
                 } catch (e) {}
