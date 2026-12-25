@@ -670,6 +670,17 @@
   .feed-card-box.skh-card .feed-info-box.skh-body { height: 50cqw !important; }
 }
 
+/* [SKELETON 2026-12-24] Kadi za kupakia (skeleton) ZIACHWE kwenye urefu wa cqw:
+   skeleton haina picha halisi wala maudhui ya kadi, na mwili wa 50cqw pamoja na
+   height:100% ya kadi ya msingi vilizalisha ukurasa wa ~piksel milioni 33
+   (white space kubwa Bidhaa/Huduma/Usafiri wakati data inasubiriwa). Skeleton
+   ibaki na urefu wa asili wa maudhui yake. */
+.feed-card-box.skh-card.skh-skeleton-card { height: auto !important; }
+.feed-card-box.skh-card.skh-skeleton-card .feed-info-box.skh-body {
+  height: auto !important;
+  min-height: 96px !important;
+}
+
 /* ---- 99.2 MISTARI: jina | bei  ·  muuzaji | hali  ·  eneo | chevron ---- */
 @container postcard (min-width: 120px) {
   .feed-card-box.skh-card .skh-body > .skh-title {
