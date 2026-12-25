@@ -279,9 +279,10 @@ window.savePrintingJob = async function(){
 
 window.reducePrintingPaperStock = async function(ownerUid, sheetsUsed){
     try{
-        const qInv=skh.query(skh.collection(skh.db,'products'), skh.where('userId','==',ownerUid));
-        const snap=await skh.getDocs(qInv);
-        for(const d of snap.docs){ const p=d.data(); const name=String(p.name||p.title||'').toLowerCase(); if(name.includes('karatasi')||name.includes('ream')||name.includes('paper')){ await skh.wrapCallable('inventoryAdjust')({
+        /* [IDENTITY-RECOVERY] Bidhaa ya karatasi ya zamani (legacy owner fields) pia hugundulika. */
+        const ownedPaper=await skh.getOwnedDocs('products', ownerUid, { legacyFields: ['sellerId','ownerId'], pageSize: 300, maxPages: 1, legacyLimit: 300 });
+        if(ownedPaper.failed) throw new Error('products-unavailable');
+        for(const p of ownedPaper.items){ const d=p; const name=String(p.name||p.title||'').toLowerCase(); if(name.includes('karatasi')||name.includes('ream')||name.includes('paper')){ await skh.wrapCallable('inventoryAdjust')({
                     productId: d.id,
                     delta: -Math.max(1, Math.round(Number(sheetsUsed) || 0)),
                     movementType: 'CONSUMPTION',

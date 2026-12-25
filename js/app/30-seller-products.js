@@ -56,21 +56,13 @@ import { channelsOf, resolveUnit } from '../../shared/product-listing-core.mjs';
         var products = [];
         var orders = [];
         var ordersUnavailable = false;
-        try {
-            var productCursor = null;
-            var productPageSize = 300;
-            var productPage;
-            do {
-                var productClauses = [skh.where('userId', '==', uid)];
-                if (productCursor) productClauses.push(skh.startAfter(productCursor));
-                productClauses.push(skh.limit(productPageSize));
-                var productQuery = skh.query.apply(null, [skh.collection(skh.db, 'products')].concat(productClauses));
-                productPage = await skh.getDocs(productQuery);
-                productPage.forEach(function (d) { products.push(Object.assign({ id: d.id }, d.data())); });
-                var productDocs = productPage.docs || [];
-                productCursor = productDocs.length ? productDocs[productDocs.length - 1] : null;
-            } while (productPage.size === productPageSize && productCursor);
-        } catch (e) { console.warn('[seller-products] bidhaa hazikupakiwa', e); META = null; return null; }
+        /* [IDENTITY-RECOVERY 2026-12-25] Bidhaa za zamani zenye umiliki kwenye
+           sellerId/ownerId tu (bila canonical userId) zinaonekana hapa pia —
+           merge ya kusoma-tu (skh.getOwnedDocs), hakuna migration wala nakala. */
+        var ownedProducts = await skh.getOwnedDocs('products', uid, { legacyFields: ['sellerId', 'ownerId'], pageSize: 300, maxPages: 10, legacyLimit: 300 });
+        if (ownedProducts.failed) { console.warn('[seller-products] bidhaa hazikupakiwa'); META = null; return null; }
+        products = ownedProducts.items;
+        if (ownedProducts.legacyFailed) console.warn('[seller-products] bidhaa za zamani (legacy owner fields) hazikupakiwa — orodha si kamili');
         try {
             var oq = skh.query(skh.collection(skh.db, 'orders'), skh.where('sellerId', '==', uid), skh.limit(300));
             var os = await skh.getDocs(oq);

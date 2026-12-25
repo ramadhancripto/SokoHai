@@ -225,9 +225,17 @@ service cloud.firestore {
     // ---------------------------------------------------------------
     // PRODUCTS / SERVICES (public browsing)
     // ---------------------------------------------------------------
+    // [IDENTITY-RECOVERY 2026-12-25] Legacy listings may carry ownership only in
+    // `sellerId` (canonical `userId` absent/empty — kabla ya reconciliation).
+    // The caller must still be that exact UID; an e-mail address NEVER grants
+    // ownership here, and a conflicting canonical userId always wins (deny).
+    function legacySellerOwner(data) {
+      return data.get('userId', '') == '' && data.get('sellerId', '') == request.auth.uid;
+    }
     function ownsProduct(data) {
       return signedIn() && (
-        data.userId == request.auth.uid ||
+        data.get('userId', '') == request.auth.uid ||
+        legacySellerOwner(data) ||
         (('managedByAgentUid' in data) && data.managedByAgentUid == request.auth.uid && isApprovedAgent()) ||
         isAdmin()
       );
@@ -321,6 +329,7 @@ service cloud.firestore {
       // no re-publish of invalid data, and no change to inventory/ownership.
       allow update: if signedIn()
         && (resource.data.get('userId', '') == request.auth.uid
+          || legacySellerOwner(resource.data)
           || (resource.data.get('managedByAgentUid', '') == request.auth.uid && isApprovedAgent()))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['publicationStatus','status','archivedAt','updatedAt'])
         && request.resource.data.get('publicationStatus', '') == 'archived'
@@ -331,6 +340,7 @@ service cloud.firestore {
       // stock or other commerce data. Publishing still requires full validation.
       allow update: if signedIn()
         && (resource.data.get('userId', '') == request.auth.uid
+          || legacySellerOwner(resource.data)
           || (resource.data.get('managedByAgentUid', '') == request.auth.uid && isApprovedAgent()))
         && (resource.data.get('archivedAt', null) != null
           || resource.data.get('publicationStatus', '') == 'archived'
@@ -348,6 +358,7 @@ service cloud.firestore {
       // history, the listing stays archived, and the two update paths above refuse it from now on.
       allow update: if signedIn()
         && (resource.data.get('userId', '') == request.auth.uid
+          || legacySellerOwner(resource.data)
           || (resource.data.get('managedByAgentUid', '') == request.auth.uid && isApprovedAgent()))
         && (resource.data.get('archivedAt', null) != null
           || resource.data.get('publicationStatus', '') == 'archived'
@@ -387,7 +398,8 @@ service cloud.firestore {
 
     function ownsService(data) {
       return signedIn() && (
-        data.userId == request.auth.uid ||
+        data.get('userId', '') == request.auth.uid ||
+        legacySellerOwner(data) ||
         (('managedByAgentUid' in data) && data.managedByAgentUid == request.auth.uid && isApprovedAgent()) ||
         isAdmin()
       );
@@ -428,7 +440,7 @@ service cloud.firestore {
         && (isAdmin() || unchanged(listingTrustKeys()))
         && unchanged(['trust']);
       allow update: if signedIn()
-        && resource.data.get('userId', '') == request.auth.uid
+        && (resource.data.get('userId', '') == request.auth.uid || legacySellerOwner(resource.data))
         && resource.data.get('adminHidden', false) != true
         && resource.data.get('moderationStatus', '') != 'removed'
         && resource.data.get('permanentlyDeleted', false) != true

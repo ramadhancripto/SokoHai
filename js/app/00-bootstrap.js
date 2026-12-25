@@ -15,6 +15,7 @@ import '../../shared/location-core.js'; // [LOCATION 2026-11-21] globalThis.SKHL
 import '../../shared/delivery-destination-core.js'; // [PART 5B-3 2026-11-25] globalThis.SKHDestinationCore (one destination check for every ride writer)
 
 import '../../shared/search-engine.js'; // [SEARCH-INTEL 2026-11-21] globalThis.SKHSearchEngine (understanding + ranking)
+import '../../shared/canonical-ownership-core.js'; // [IDENTITY-RECOVERY 2026-12-25] globalThis.SKHCanonicalOwnership (canonical UID ownership + legacy merge)
 import '../../shared/seo-paths.js'; // [SEO 2026-11-21] globalThis.SKHSeoPaths (crawlable listing URLs)
 import { categoryFilterValues, categoryMatches, canonicalCategoryId, categoryInfo, buyerSubcategories, buyerProductCategories, legacySubcategoriesFor, categoryLabel } from '../../shared/category-filter-core.mjs';
 import { buildMarketplaceSections, boostEligibility, MARKET_RANKING_VERSION } from './39-market-ranking.js';
@@ -2233,6 +2234,77 @@ skh.saveData = async function saveData(col, data, opts) {
         return null; 
     }
 }
+
+/* SKH-OWNED-HELPER-BEGIN */
+/* [IDENTITY-RECOVERY 2026-12-25] skh.getOwnedDocs(col, uid, opts)
+   "Bidhaa/huduma ZANGU" kwa mtumiaji mmoja wa sasa: canonical owner field kwanza
+   (imepaginwa), kisha legacy owner fields (sellerId/ownerId...) kama best-effort,
+   yote yakichanganywa na kuondolewa duplicate kwa doc id (canonical row inashinda).
+   Rekodi za mtu mwingine au zenye umiliki unaopingana HAZIONYESHWI kamwe kama za
+   sasa (mergeOwnedListings). READ-ONLY: hakuna migration wala uandikaji hapa —
+   marekebisho ya kudumu hufanywa na tools/legacy-ownership-reconcile.mjs baada ya
+   kuidhinishwa. Kurudisha: { items, failed, legacyFailed, capped }.
+   failed=true kunamaanisha canonical query imeshindwa (orodha si ya kweli);
+   legacyFailed=true kunamaanisha lookup ya legacy imeshindwa (orodha inaweza
+   kukosa rekodi za zamani) — mwonyeshe mtumiaji ukweli, usifiche. */
+skh.getOwnedDocs = async function getOwnedDocs(col, uid, opts) {
+    opts = opts || {};
+    var CO = (typeof globalThis !== 'undefined' && globalThis.SKHCanonicalOwnership) || null;
+    var spec = (CO && CO.OWNER_SPECS && CO.OWNER_SPECS[String(col || '')])
+        ? CO.OWNER_SPECS[String(col)]
+        : { canonical: 'userId', aliases: ['sellerId', 'ownerId'] };
+    var legacyFields = CO ? CO.legacyReadFieldsFor(spec, opts.legacyFields) : ['sellerId', 'ownerId'];
+    var pageSize = Math.max(1, Math.min(500, Number(opts.pageSize) || 100));
+    var maxPages = Math.max(1, Number(opts.maxPages) || 10);
+    var legacyLimit = Math.max(1, Math.min(500, Number(opts.legacyLimit) || 300));
+    if (!uid) return { items: [], failed: false, legacyFailed: false, capped: false };
+    var rows = [], failed = false, legacyFailed = false, capped = false;
+    try {
+        var cursor = null, pages = 0;
+        while (pages < maxPages) {
+            var clauses = [skh.where(spec.canonical, '==', uid)];
+            if (cursor) clauses.push(skh.startAfter(cursor));
+            clauses.push(skh.limit(pageSize));
+            var q = skh.query.apply(null, [skh.collection(skh.db, col)].concat(clauses));
+            var snap = await skh.getDocs(q);
+            snap.forEach(function (d) { rows.push({ id: d.id, data: d.data() || {} }); });
+            var docs = (snap && snap.docs) || [];
+            cursor = docs.length ? docs[docs.length - 1] : null;
+            pages++;
+            if (!snap || !(snap.size >= pageSize) || !cursor) break;
+            if (pages >= maxPages) capped = true;
+        }
+    } catch (e) {
+        failed = true;
+        console.warn('[owned-docs] canonical query imeshindwa:', col, e && (e.code || e.message) ? (e.code || e.message) : 'unknown');
+    }
+    if (!failed) {
+        for (var li = 0; li < legacyFields.length; li++) {
+            try {
+                var lq = skh.query(skh.collection(skh.db, col), skh.where(legacyFields[li], '==', uid), skh.limit(legacyLimit));
+                var ls = await skh.getDocs(lq);
+                ls.forEach(function (d) { rows.push({ id: d.id, data: d.data() || {} }); });
+            } catch (e) { legacyFailed = true; }
+        }
+    }
+    var items;
+    if (CO && typeof CO.mergeOwnedListings === 'function') {
+        items = CO.mergeOwnedListings(rows, uid, spec);
+    } else {
+        // Fallback (core haikupakiwa): dedupe kwa id, tenga rekodi zenye canonical field ya mtu mwingine
+        var seenIds = {};
+        items = [];
+        rows.forEach(function (r) {
+            if (!r || !r.id || seenIds[r.id]) return;
+            var d = r.data || {};
+            if (d[spec.canonical] && d[spec.canonical] !== uid) return;
+            seenIds[r.id] = true;
+            items.push(Object.assign({}, d, { id: r.id }));
+        });
+    }
+    return { items: items, failed: failed, legacyFailed: legacyFailed, capped: capped };
+};
+/* SKH-OWNED-HELPER-END */
 
 skh.activeSubCategory = "Zote";
 

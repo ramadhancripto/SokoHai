@@ -57,6 +57,11 @@
             openingStock: opts.openingStock === undefined ? null : Math.max(0, Number(opts.openingStock) || 0),
             businessId: opts.businessId || null,
             storeId: opts.storeId || null,
+            /* [IDENTITY-RECOVERY 2026-12-25] Kazi ya offline ni ya mtumiaji
+               aliyeiandaa TU. ownerUid hufungwa hapa na flush hukataa kuichapisha
+               chini ya akaunti nyingine (saveData ingeipa umiliki wa akaunti
+               iliyopo sasa — kuvuja kwa akaunti nyingine baada ya logout/login). */
+            ownerUid: String((payload && payload.userId) || (window.skh && window.skh.currentUser && window.skh.currentUser.uid) || ''),
             payload: payload,
             createdAtMs: Date.now(),
             createdAt: new Date().toISOString(),
@@ -142,6 +147,14 @@
         /* ya zamani kwanza: mtumiaji aliyesubiri kwa muda mrefu achapishwe kwanza */
         for (var i = list.length - 1; i >= 0; i--) {
             var item = list[i];
+            /* [IDENTITY-RECOVERY] Akaunti nyingine haiwezi kuchapisha kazi ya
+               mtumiaji mwingine kutoka kifaa hiki. Item za zamani (kabla ya
+               ownerUid kuongezwa) hufungwa kupitia payload.userId; zikipungukiwa
+               zote mbili hubaki kwenye kifaa bila kuchapishwa (salama kuliko
+               kukisia mmiliki). */
+            var currentUid = (window.skh && window.skh.currentUser && window.skh.currentUser.uid) || '';
+            var itemOwner = String(item.ownerUid || (item.payload && item.payload.userId) || '');
+            if (!itemOwner || itemOwner !== currentUid) continue;
             if (item.status === 'blocked' && !opts.forceBlocked) continue;
             /* bidhaa inasubiri opening stock iambatanishwe kabla ya kusambazwa */
             if (item.ready === null && Date.now() - item.createdAtMs < 4000) continue;
@@ -204,7 +217,13 @@
     }
 
     function blockHtml() {
-        var items = read();
+        /* [IDENTITY-RECOVERY] Onyesha mtumiaji wa sasa kazi ZAKE tu kutoka
+           foleni hii — kichwa cha tangazo la mtumiaji mwingine hakivujui. */
+        var currentUidShow = (window.skh && window.skh.currentUser && window.skh.currentUser.uid) || '';
+        var items = read().filter(function (i) {
+            var o = String(i.ownerUid || (i.payload && i.payload.userId) || '');
+            return !!currentUidShow && (!o || o === currentUidShow);
+        });
         if (!items.length) return '';
         var when = function (iso) {
             try { return new Date(iso).toLocaleDateString('sw-TZ', { day: '2-digit', month: '2-digit', year: 'numeric' }); }

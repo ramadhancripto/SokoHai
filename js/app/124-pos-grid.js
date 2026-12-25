@@ -13,8 +13,14 @@ async function load() {
     if (!owner || loadedFor === owner) return;
     loadedFor = owner;
     let list = [];
-    try { list = (await skh.getDocs(skh.query(skh.collection(skh.db, 'products'), skh.where('userId', '==', owner), skh.limit(80)))).docs.map(d => Object.assign({ id: d.id }, d.data())); }
-    catch (e) { try { list = (skh.cachedItems || []).filter(d => d && d.userId === owner); } catch (x) {} }
+    /* [IDENTITY-RECOVERY] Grid ya POS: canonical + legacy owner fields; fallback ya
+       cache pia inachuja legacy (sellerId/ownerId) ya mmiliki huyu — kamwe ya mwingine. */
+    try {
+        const ownedGrid = await skh.getOwnedDocs('products', owner, { legacyFields: ['sellerId', 'ownerId'], pageSize: 80, maxPages: 1, legacyLimit: 80 });
+        if (ownedGrid.failed) throw new Error('products-unavailable');
+        list = ownedGrid.items;
+    }
+    catch (e) { try { list = (skh.cachedItems || []).filter(d => d && (d.userId === owner || (!d.userId && (d.sellerId === owner || d.ownerId === owner)))); } catch (x) {} }
     items = list.filter(d => d.publicationStatus !== 'draft' && !d.adminHidden && (!d.saleMode || d.saleMode === 'free_market' || d.saleMode === 'wholesale'));
     paint();
 }

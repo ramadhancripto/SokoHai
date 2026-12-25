@@ -143,15 +143,14 @@ window.searchExistingStockForUpdate = async function() {
     if (queryStr.length < 2) { resultsDiv.innerHTML = ''; return; }
 
     const ownerUid = skh.currentUserData?.shopOwnerUid || skh.currentUser.uid;
-    const q = skh.query(skh.collection(skh.db, "products"), skh.where("userId", "==", ownerUid));
-    const snap = await skh.getDocs(q);
-    
+    /* [IDENTITY-RECOVERY 2026-12-25] Bidhaa za zamani (sellerId/ownerId) pia hupatikana hapa. */
+    const ownedStock = await skh.getOwnedDocs('products', ownerUid, { legacyFields: ['sellerId', 'ownerId'], pageSize: 300, maxPages: 2, legacyLimit: 300 });
+
     let html = '';
-    snap.forEach(docSnap => {
-        const d = docSnap.data();
-        if (d.title.toLowerCase().includes(queryStr)) {
+    ownedStock.items.forEach(d => {
+        if (d && d.title && d.title.toLowerCase().includes(queryStr)) {
             html += `
-                <div onclick="window.selectStockForUpdate('${docSnap.id}', '${d.title}', ${d.stock || 0})" style="padding:10px; border-bottom:1px solid #eee; cursor:pointer; background:white;"> <b> ${d.title}</b> (Stock ya sasa: ${d.stock || 0} Pcs)
+                <div onclick="window.selectStockForUpdate('${d.id}', '${d.title}', ${d.stock || 0})" style="padding:10px; border-bottom:1px solid #eee; cursor:pointer; background:white;"> <b> ${d.title}</b> (Stock ya sasa: ${d.stock || 0} Pcs)
                 </div>`;
         }
     });
@@ -519,15 +518,14 @@ window.simulateBarcodeScan = function() {
             }
         } catch(e) {}
 
-        // 2) Mtandaoni: vuta kwa userId kisha chuja barcode (epuka composite index)
+        // 2) Mtandaoni: vuta bidhaa za muuzaji (canonical + legacy, epuka composite index) kisha chuja barcode
         try {
-            const q = skh.query(skh.collection(skh.db, "products"), skh.where("userId", "==", shopOwnerId));
-            const snap = await skh.getDocs(q);
+            const ownedBarcode = await skh.getOwnedDocs('products', shopOwnerId, { legacyFields: ['sellerId', 'ownerId'], pageSize: 300, maxPages: 2, legacyLimit: 300 });
+            if (ownedBarcode.failed) throw new Error('products-unavailable');
             let found = null;
-            snap.forEach(docSnap => {
-                const d = docSnap.data();
+            ownedBarcode.items.forEach(d => {
                 if (!found && d && (String(d.barcode || '').trim() === code || String(d.sku || '').trim() === code)) {
-                    found = Object.assign({}, d, { id: docSnap.id });
+                    found = d;
                 }
             });
             if (found) { tryAdd(found); }

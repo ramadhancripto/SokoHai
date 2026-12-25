@@ -2,7 +2,13 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const admin = require('../functions/node_modules/firebase-admin');
+/* [IDENTITY-RECOVERY] Admin hupakiwa kwa ulegevu: --self-test na types safi
+   hazipaswi kuvunjika wakati functions/node_modules bado haijawekwa. */
+let admin = null;
+function loadAdmin() {
+  if (!admin) admin = require('../functions/node_modules/firebase-admin');
+  return admin;
+}
 const argv = process.argv.slice(2);
 const value = flag => {
   const index = argv.indexOf(flag);
@@ -57,6 +63,7 @@ function summarizeOwnedRecords(docs, authUids, spec) {
     total: docs.length,
     recordsWithValidOwnerUid: 0,
     recordsWithLegacyOwnerIdentifiers: 0,
+    recordsWithEmailIdentifier: 0,
     recordsMissingCanonicalOwner: 0,
     conflictingOwnership: 0,
     unresolvedOwnership: 0,
@@ -71,6 +78,9 @@ function summarizeOwnedRecords(docs, authUids, spec) {
     if (validSingleOwner) summary.recordsWithValidOwnerUid++;
     else summary.unresolvedOwnership++;
     if (candidates.some(candidate => candidate.field !== spec.canonical)) summary.recordsWithLegacyOwnerIdentifiers++;
+    /* [IDENTITY-RECOVERY] Email kwenye rekodi SI ushahidi wa umiliki — tunahesabu
+       tu ili ziende review/reconciliation ya makini (verified-email tu). */
+    if (['userEmail', 'sellerEmail', 'ownerEmail'].some(field => typeof data[field] === 'string' && data[field].trim())) summary.recordsWithEmailIdentifier++;
     if (!canonical) summary.recordsMissingCanonicalOwner++;
     if (distinctUids.size > 1) summary.conflictingOwnership++;
     const flags = visibilityFlags(data);
@@ -117,13 +127,14 @@ if (argv.includes('--self-test')) {
   const result = summarizeOwnedRecords([
     { data: { userId: 'uid-a', sellerId: 'uid-a', status: 'published' } },
     { data: { userId: 'uid-a', sellerId: 'uid-b', adminHidden: true } },
-    { data: { sellerId: 'uid-b', status: 'archived' } },
+    { data: { sellerId: 'uid-b', status: 'archived', ownerEmail: ' LEGACY@Example.com ' } },
     { data: { userId: 'unknown-uid', permanentlyDeleted: true } },
     { data: {} }
   ], authUids, ownerSpecs.products);
   assert(result.total === 5, 'counts all records');
   assert(result.recordsWithValidOwnerUid === 2, 'accepts one verified UID and identical aliases');
   assert(result.recordsWithLegacyOwnerIdentifiers === 3, 'counts noncanonical owner identifiers');
+  assert(result.recordsWithEmailIdentifier === 1, 'counts legacy e-mail identifiers without treating them as ownership');
   assert(result.recordsMissingCanonicalOwner === 2, 'counts missing canonical owner fields');
   assert(result.conflictingOwnership === 1, 'detects conflicting owner fields');
   assert(result.unresolvedOwnership === 3, 'does not infer unresolved ownership');
@@ -150,6 +161,7 @@ if (!projectId) {
   process.exit(2);
 }
 
+loadAdmin();
 const firestore = admin.firestore;
 const denyWrite = method => function () { throw new Error(`READ-ONLY AUDIT: Firestore write refused (${method})`); };
 for (const [type, methods] of [
