@@ -226,11 +226,41 @@ const posOfflineRandomId = function(prefix) {
     return prefix + '-' + Date.now() + '-' + Math.random().toString(36).slice(2);
 };
 
+// [AGENT/OFFLINE-SELLER COMPLETION 2026-12-24] Foleni ni ya KILA MUUZAJI.
+// Kichwa cha zamani 'sokohai_offline_sales' kilitumika kwa wauzaji wote, hivyo
+// muuzaji B aliona mauzo ya A na kitendo cha sync kiliyafanya hayawezekane.
+const posOfflineQueueKey = function() {
+    try {
+        const uid = skh.currentUser && skh.currentUser.uid;
+        if (window.skhOfflineScope && typeof window.skhOfflineScope.key === 'function') {
+            const scoped = window.skhOfflineScope.key(uid);
+            if (scoped) return scoped;
+        }
+    } catch (e) { /* tumia kichwa cha zamani */ }
+    return POS_OFFLINE_QUEUE_KEY;
+};
+
+// Vitu vilivyopo kwenye foleni ya zamani ambavyo si vya mtu huyu:
+// huvionyeshi, huvipitishi, na HAVIONDOSHESHI kuwa FAILED.
+const posOfflineQueueMine = function(item) {
+    try {
+        if (window.skhOfflineScope && typeof window.skhOfflineScope.mine === 'function') {
+            const uid = skh.currentUser && skh.currentUser.uid;
+            return window.skhOfflineScope.mine(item, uid);
+        }
+    } catch (e) { /* chini: kichwa cha pamoja, kila kitu ni chetu */ }
+    return true;
+};
+
 const posOfflineReadQueue = function() {
     try {
-        const raw = skh.localStorage.getItem(POS_OFFLINE_QUEUE_KEY);
+        const key = posOfflineQueueKey();
+        const raw = skh.localStorage.getItem(key);
         const parsed = raw ? JSON.parse(raw) : [];
-        return Array.isArray(parsed) ? parsed : [];
+        if (!Array.isArray(parsed)) return [];
+        // Kwenye kichwa cha pamoja, chagua vitu vya mtu huyu tu.
+        if (key === POS_OFFLINE_QUEUE_KEY) return parsed.filter(posOfflineQueueMine);
+        return parsed;
     } catch (e) {
         return [];
     }
@@ -238,7 +268,24 @@ const posOfflineReadQueue = function() {
 
 const posOfflineWriteQueue = function(queue) {
     try {
-        skh.localStorage.setItem(POS_OFFLINE_QUEUE_KEY, JSON.stringify(queue));
+        const key = posOfflineQueueKey();
+        // Kwenye foleni ya pamoja, weka vitu vya wengine pale walivyo.
+        // [2026-12-24] Vitu hivi ni vya mtu huyu tu — `posOfflineQueueMine` ndiyo
+        // inayoirambisha. Vinginevyo muuzaji mwingine angepata vitu hivi.
+        if (key === POS_OFFLINE_QUEUE_KEY) {
+            const all = (function() {
+                try {
+                    const raw = skh.localStorage.getItem(POS_OFFLINE_QUEUE_KEY);
+                    const parsed = raw ? JSON.parse(raw) : [];
+                    return Array.isArray(parsed) ? parsed : [];
+                } catch (e) { return []; }
+            })();
+            const others = all.filter(function(i) { return !posOfflineQueueMine(i); });
+            skh.localStorage.setItem(POS_OFFLINE_QUEUE_KEY, JSON.stringify(others.concat(queue)));
+            return true;
+        }
+        // Kichwa cha kipekee: kila kitu ni cha mtu huyu, hakuna haja ya kuchuja.
+        skh.localStorage.setItem(key, JSON.stringify(queue));
         return true;
     } catch (e) {
         console.error('POS offline queue write failed:', e);

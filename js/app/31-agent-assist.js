@@ -430,10 +430,29 @@ import { skh } from './00-bootstrap.js';
     })();
 
     // ---------- USAFISHAJI WA DATA BAADA YA KUTOKA ----------
+    // [2026-12-24] Kichwa vipya vya kila-muuzaji (shift, foleni ya mauzo, outbox
+    // ya bidhaa) vinaonekana pamoja na vya zamani. Vya zamani vinasalia kwa
+    // sababu vinaweza bado kuwa na data ya zamani; vya kipya ni vitu halisi.
     var SENSITIVE_KEYS = ['sokohai_cart', 'sokohai_pending_checkout', 'sokohai_saved_later',
         'sokohai_wishlist', 'sokohai_saved_cart', 'sokohai_offline_sales',
         'sokohai_active_shift', 'haipay_saved_v1', 'currently_managed_offline_uid',
-        'currently_managed_offline_name', 'currently_managed_offline_shop'];
+        'currently_managed_offline_name', 'currently_managed_offline_shop',
+        'skh_publish_outbox_v1'];
+    // Kichwa vilivyo na kizizi cha kila-muuzaji (mf. sokohai_offline_sales__v1__<uid>).
+    var SENSITIVE_PREFIXES = ['sokohai_offline_sales__', 'sokohai_active_shift__',
+        'skh_publish_outbox_v1__', 'skh_seller_draft_v1_'];
+
+    function eachSensitiveKey(fn) {
+        SENSITIVE_KEYS.forEach(function (k) { fn(k); });
+        try {
+            var i = 0;
+            while (i < window.localStorage.length) {
+                var k = window.localStorage.key(i);
+                if (k && SENSITIVE_PREFIXES.some(function (p) { return k.indexOf(p) === 0; })) fn(k);
+                i += 1;
+            }
+        } catch (e) { /* storage isiyopatikana */ }
+    }
     var STASH_KEY = 'skh_assist_stash';
 
     // [IDENTITY-FIX BUG-06 2026-09-16] Kabla ya kuingia kwa niaba ya mwanachama,
@@ -442,7 +461,7 @@ import { skh } from './00-bootstrap.js';
     function stashAgentLocalState() {
         try {
             var stash = {};
-            SENSITIVE_KEYS.forEach(function (k) {
+            eachSensitiveKey(function (k) {
                 var v = window.localStorage.getItem(k);
                 if (v !== null) stash[k] = v;
             });
@@ -462,7 +481,7 @@ import { skh } from './00-bootstrap.js';
         } catch (e) { /* storage isiyopatikana */ }
     }
     function clearSensitiveLocalState() {
-        SENSITIVE_KEYS.forEach(function (k) {
+        eachSensitiveKey(function (k) {
             try { window.localStorage.removeItem(k); } catch (e) {}
             try { window.sessionStorage.removeItem(k); } catch (e) {}
         });

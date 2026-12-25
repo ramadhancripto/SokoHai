@@ -45,6 +45,9 @@ const fakeDb = {
 const fakeAdmin = { firestore: Object.assign(() => fakeDb, { FieldValue: {} }) };
 Module._load = function(request, parent, isMain) {
   if (request === 'firebase-functions/v2/https') return { onCall: (_opts, handler) => handler, HttpsError: class HttpsError extends Error { constructor(code, message) { super(message); this.code = code; } } };
+  if (request === 'firebase-functions/logger') return {info:()=>{},warn:()=>{},error:()=>{},debug:()=>{}};
+  if (request === 'firebase-functions/params') return {defineString:()=>({default:()=>''}),defineBoolean:()=>({default:()=>false})};
+  if (request === 'firebase-functions/v2') return {setGlobalOptions:()=>{},logger:{info:()=>{},warn:()=>{},error:()=>{}}};
   if (request === 'firebase-admin') return fakeAdmin;
   if (request === './business-store-authority') return { resolveBusinessStoreContext: async ({ auth, product, requestedBusinessId, requestedStoreId }) => {
     // [SRV-10 2026-11-20] The real business-store-authority refuses with HttpsError('permission-denied', ...); the double
