@@ -1,0 +1,20 @@
+{
+  "packageName": "com.sokohai.app",
+  "versionName": "1.0.1",
+  "versionCode": 2,
+  "buildType": "release",
+  "debuggable": false,
+  "minSdk": null,
+  "targetSdk": null,
+  "file": "downloads/sokohai-1.0.1-2.apk",
+  "url": "https://github.com/ramadhancripto/SokoHai/releases/download/v1.0.1/sokohai-1.0.1-2.apk",
+  "sizeBytes": 5362849,
+  "sha256": "d57f11e908d248a3342145e296d10baa49f3b7b809d67362e793ef845a1b794c",
+  "signerSha256": "656d4fb2ae71672ebb9d965d72ba7277328bf59293aac74fb7a2f9c846d9658b",
+  "signerDn": "unknown",
+  "signingSchemes": [
+    "v2"
+  ],
+  "preparedAt": "2026-12-25T16:39:55.935Z",
+  "releaseDate": "2026-12-25"
+}
