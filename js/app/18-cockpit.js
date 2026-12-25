@@ -328,8 +328,35 @@ function posSyncPayload(item) {
     };
 }
 
+// [AGENT/OFFLINE-SELLER COMPLETION 2026-12-24] Kinga ya kutofautisha kwa muuzaji.
+// Kitendo cha sync kiliendesha PIA vitu vya muuzaji mwingine; server ilikataa
+// (cashierId si mtu huyu) na kipengele kiligeuza kuwa FAILED -> mauzo ya mtu
+// mwingine yaliharibika. Sasa kipengele cha mtu mwingine hakitumwi kabisa.
+function posSyncItemOwner(item) {
+    if (!item || typeof item !== 'object') return '';
+    try {
+        if (window.skhOfflineScope && typeof window.skhOfflineScope.ownerOf === 'function') {
+            return window.skhOfflineScope.ownerOf(item) || '';
+        }
+    } catch (e) { /* chini */ }
+    return String(item.cashierId || item.sellerId || item.ownerUid || '');
+}
+
+function posSyncItemIsMine(item) {
+    const uid = skh.currentUser && skh.currentUser.uid;
+    if (!uid) return false;
+    const owner = posSyncItemOwner(item);
+    // Kipengele kisichobadilishwa na hakina mmiliki: hakipitiwi kwa usalama.
+    if (!owner) return false;
+    return owner === uid;
+}
+
 async function syncOnePosQueueItem(item) {
     try {
+        if (!posSyncItemIsMine(item)) {
+            // Kipengele cha muuzaji mwingine: hakitumwi, hakibadilishwi.
+            return 'foreign';
+        }
         if (window.posOfflineQueue && window.posOfflineQueue.fingerprint && window.posOfflineQueue.fingerprintInput) {
             const currentFingerprint = await window.posOfflineQueue.fingerprint(window.posOfflineQueue.fingerprintInput(item));
             if (currentFingerprint !== item.requestFingerprint) {
@@ -396,6 +423,8 @@ async function syncPosOfflineQueue(reason = 'manual') {
             if (isLegacyPosQueueItem(current)) continue;
             if (!current || current.status === 'SYNCED' || current.status === 'FAILED' || current.status === 'CONFLICT') continue;
             if (!['QUEUED', 'RETRY_WAIT'].includes(current.status)) continue;
+            // [2026-12-24] Vitu vya muuzaji mwingine havipitishwi hapa kabisa.
+            if (!posSyncItemIsMine(current)) continue;
             if (current.nextAttemptAt && new Date(current.nextAttemptAt).getTime() > Date.now()) continue;
             if (!navigator.onLine) break;
 
@@ -658,17 +687,54 @@ window.openStartShiftPrompt = function() {
             startCash: cash,
             expectedCash: cash, // Expected inaanza na mtaji wa drooni
             cashierName: skh.currentUser?.displayName || "Mhudumu",
+            // [2026-12-24] mmiliki wa shift — hutumiika kutofautisha kwa kifaa.
+            cashierId: skh.currentUser?.uid || '',
             openedAt: new Date().toISOString()
         };
 
-        skh.localStorage.setItem('sokohai_active_shift', JSON.stringify(shiftObj));
+        // [AGENT/OFFLINE-SELLER COMPLETION 2026-12-24] Shift ni ya KILA MUZAJI.
+        // Kichwa cha zamani 'sokohai_active_shift' kilitumika kwa wote, hivyo
+        // mhudumu B aliona "shift" ya A (mtaji wa drooni wa A).
+        skh.localStorage.setItem(posShiftKey(), JSON.stringify(shiftObj));
         alert(T('ck_shift_open', 'Shift opened!\nYou entered starting capital of TSh {c}. You can now sell!', { c: cash.toLocaleString() }));
         window.loadAndRenderDashboard();
     });
 };
 
+// [2026-12-24] Kichwa cha shift kwa kila muuzaji; kichwa cha zamani kinasomwa
+// tu kama hakuna cha sasa (hali ya nyuma).
+function posShiftKey() {
+    try {
+        const uid = skh.currentUser && skh.currentUser.uid;
+        if (window.skhOfflineScope && typeof window.skhOfflineScope.safeUid === 'function') {
+            const u = window.skhOfflineScope.safeUid(uid);
+            if (u) return 'sokohai_active_shift__' + u;
+        }
+    } catch (e) { /* chini */ }
+    return 'sokohai_active_shift';
+}
+
+function posReadShift() {
+    try {
+        const scoped = posShiftKey();
+        const raw = skh.localStorage.getItem(scoped);
+        if (raw) return raw;
+        // Hali ya nyuma: kichwa cha zamani, lakini tu kama kinaonekana kuwa cha
+        // mtu huyu.
+        const legacy = skh.localStorage.getItem('sokohai_active_shift');
+        if (!legacy) return null;
+        try {
+            const parsed = JSON.parse(legacy);
+            const owner = parsed && (parsed.cashierId || parsed.sellerId);
+            const uid = skh.currentUser && skh.currentUser.uid;
+            if (owner && uid && owner !== uid) return null;
+        } catch (e) { /* chini */ }
+        return legacy;
+    } catch (e) { return null; }
+}
+
 window.closeCashierShiftPrompt = function() {
-    const activeShift = skh.localStorage.getItem('sokohai_active_shift');
+    const activeShift = posReadShift();
     if (!activeShift) return;
 
     const shiftData = JSON.parse(activeShift);
@@ -697,7 +763,8 @@ window.closeCashierShiftPrompt = function() {
             // Rekodi activity log
             await window.addActivityLog("SHIFT_CLOSED", `Mhudumu amefunga shift. Expected: ${expected}, Actual: ${actual}. Tofauti (Diff): ${difference}`);
 
-            skh.localStorage.removeItem('sokohai_active_shift');
+            // [2026-12-24] Futa shift ya MTU HUYU tu (sio ya wengine).
+            skh.localStorage.removeItem(posShiftKey());
             alert(T('ck_shift_closed', 'SHIFT CLOSED SAFELY!\n\n• Expected: TSh {e}\n• Actual: TSh {a}\n• Difference: TSh {d}', { e: expected.toLocaleString(), a: actual.toLocaleString(), d: difference.toLocaleString() }));
             window.loadAndRenderDashboard();
         } catch (e) {

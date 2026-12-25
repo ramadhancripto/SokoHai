@@ -6,6 +6,8 @@ const Module=require('module'); const original=Module._load;
 function firestore(){return {collection:()=>({where(){return this;},get:async()=>({docs:[]})})}}; firestore.FieldValue={};
 Module._load=function(request,parent,isMain){
  if(request==='firebase-functions/v2/https') return {onCall:(_o,h)=>h,HttpsError:class HttpsError extends Error{constructor(c,m){super(m);this.code=c;}}};
+ if(request==='firebase-functions/logger') return {info:()=>{},warn:()=>{},error:()=>{},debug:()=>{}};
+ if(request==='firebase-functions/params') return {defineString:()=>({default:()=>''}),defineBoolean:()=>({default:()=>false})};
  if(request==='firebase-admin') return {firestore};
  if(request==='./business-store-authority') return {resolveBusinessStoreContext:async({requestedBusinessId,requestedStoreId})=>({businessId:requestedBusinessId,storeId:requestedStoreId,ownerUid:'owner'})};
  return original.call(this,request,parent,isMain);

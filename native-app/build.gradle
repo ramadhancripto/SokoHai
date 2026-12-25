@@ -57,12 +57,24 @@ android {
     namespace 'com.sokohai.app'
     compileSdk 36
 
+    // Release pipeline version overrides
+    def releaseVersionName = (project.findProperty('SKH_VERSION_NAME')
+        ?: System.getenv('SKH_VERSION_NAME') ?: '1.0.0').toString()
+    def releaseVersionCodeRaw = (project.findProperty('SKH_VERSION_CODE')
+        ?: System.getenv('SKH_VERSION_CODE') ?: '1').toString()
+    if (!releaseVersionName.matches(/\d+\.\d+\.\d+.*/)) {
+        throw new GradleException("SKH_VERSION_NAME must look like X.Y.Z")
+    }
+    if (!releaseVersionCodeRaw.matches(/\d+/) || releaseVersionCodeRaw.toInteger() < 1) {
+        throw new GradleException("SKH_VERSION_CODE must be a positive integer")
+    }
+
     defaultConfig {
         applicationId "com.sokohai.app"
         minSdk 24
         targetSdk 36
-        versionCode 1
-        versionName "1.0.0"
+        versionCode releaseVersionCodeRaw.toInteger()
+        versionName releaseVersionName
         buildConfigField 'String', 'MARKETPLACE_URL', buildConfigString(releaseMarketplaceUrl)
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

@@ -13,7 +13,15 @@
 // ============================================================
 (function () { 'use strict';
 
-    var KEYS = ['sokohai_cart', 'sokohai_offline_sales', 'sokohai_saved_cart', 'sokohai_saved_later', 'sokohai_wishlist'];
+    // [AGENT/OFFLINE-SELLER COMPLETION 2026-12-24] `sokohai_offline_sales` ni
+    // kichwa cha PAMOJA — kila muuzaji ana chake (sokohai_offline_sales__v1__<uid>).
+    // Kuisambaa kama sehemu ya hali ya mtumiaji kunaleta vitu vya mtu mwingine
+    // kwenye kifaa hiki (LWW), hivyo sasa kinaachwa nje na kuhamishwa na
+    // skhOfflineScope kwenye kichwa chake kilicho na uid.
+    var KEYS = ['sokohai_cart', 'sokohai_saved_cart', 'sokohai_saved_later', 'sokohai_wishlist'];
+    // Kichwa vya PAMOJA ambavyo havipaswi kusambaa kama sehemu ya hali ya mtumiaji
+    // (vina data ya wauzaji wengine kwenye kifaa kimoja).
+    var SHARED_ONLY = ['sokohai_offline_sales', 'skh_publish_outbox_v1'];
     var META = 'sokohai_sync_meta';
     var uid = null;
     var fb = null;             // {db, doc, setDoc, getDoc}
@@ -106,11 +114,24 @@
     window.skhSyncOnLogin = function (u) {
         uid = u;
         pulledOnce = {};
+        // [2026-12-24] Gawanya foleni ya zamani kwa UID kabla ya kuendelea.
+        try {
+            if (window.skhOfflineScope && typeof window.skhOfflineScope.adopt === 'function') {
+                window.skhOfflineScope.adopt(u);
+            }
+        } catch (e) { /* mchakato mkuu hauwezi kushindwa kwa sababu hii */ }
         if (fb) doPull();
     };
     window.skhSyncOnLogout = function () {
         if (pushTimer) { clearTimeout(pushTimer); }
         pushTimer = null;
+        // [2026-12-24] Sambaa foleni yake kwenye kichwa chake, na acha vitu
+        // vya wengine visivutwe kwa mtu mwingine.
+        try {
+            if (window.skhOfflineScope && typeof window.skhOfflineScope.release === 'function') {
+                window.skhOfflineScope.release(uid);
+            }
+        } catch (e) { /* hivyo hivyo */ }
         uid = null;
     };
     window.skhSyncPushNow = function () { if (pushTimer) clearTimeout(pushTimer); return doPush(); };

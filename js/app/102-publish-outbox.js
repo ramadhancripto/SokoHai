@@ -21,11 +21,68 @@
     var LABEL = { products: 'Bidhaa', services: 'Huduma', drivers: 'Usafiri' };
     var flushing = false;
 
+    /* [AGENT/OFFLINE-SELLER COMPLETION 2026-12-24] KOSA LA KUDUMU LILILORekEBIWA:
+       `skh_publish_outbox_v1` lilikuwa KICHWA KIMOJA kwa wauzaji wote. Tatizo:
+         - Muuzaji A anaandika bidhaa bila mtandao -> inabaki kwenye foleni.
+         - Muuzaji B anaingia kwenye KIFAA KILEKILE -> `flush()` hupiga
+           `saveData(item.collection, item.payload)` ambayo hurekebisha
+           `userId: skh.currentUser.uid` (00-bootstrap.js:2145) — hivyo
+           **B anakuwa MMILIKI wa bidhaa za A**, na `openingStock` inaongezwa
+           kwa hesabu ya B.
+       Suluhisho: kila muuzaji ana foleni yake, kama ilivyo kwa mauzo:
+         skh_publish_outbox_v1__<uid>
+       Na `flush()` inakabiliwa na kipengele cha mtu mwingine. */
+    function currentUid() {
+        try {
+            if (window.skhOfflineScope && typeof window.skhOfflineScope.currentUid === 'function') {
+                var u = window.skhOfflineScope.currentUid();
+                if (u) return u;
+            }
+        } catch (e) { /* chini */ }
+        try {
+            var cu = window.skh && window.skh.currentUser && window.skh.currentUser.uid;
+            return typeof cu === 'string' ? cu : '';
+        } catch (e) { return ''; }
+    }
+
+    function scopedKey() {
+        var uid = currentUid();
+        try {
+            if (window.skhOfflineScope && typeof window.skhOfflineScope.safeUid === 'function') {
+                uid = window.skhOfflineScope.safeUid(uid);
+            }
+        } catch (e) { /* chini */ }
+        return uid ? KEY + '__' + uid : KEY;
+    }
+
+    // Kipengele ni cha nani? '' = hakijulikani.
+    function itemOwner(item) {
+        if (!item || typeof item !== 'object') return '';
+        try {
+            if (window.skhOfflineScope && typeof window.skhOfflineScope.ownerOf === 'function') {
+                return window.skhOfflineScope.ownerOf(item) || '';
+            }
+        } catch (e) { /* chini */ }
+        return String(item.userId || item.cashierId || item.sellerId || item.ownerUid || '');
+    }
+
+    function isMine(item) {
+        var uid = currentUid();
+        if (!uid) return false;
+        var owner = itemOwner(item);
+        if (!owner) return false;
+        return owner === uid;
+    }
+
     function read() {
         try {
-            var raw = window.localStorage.getItem(KEY);
+            var key = scopedKey();
+            var raw = window.localStorage.getItem(key);
             var list = raw ? JSON.parse(raw) : [];
-            return Array.isArray(list) ? list : [];
+            if (!Array.isArray(list)) return [];
+            // Kwenye kichwa cha zamani (bila uid), chagua vitu vya mtu huyu tu.
+            if (key === KEY) return list.filter(isMine);
+            return list;
         } catch (e) { return []; }
     }
 
@@ -33,7 +90,23 @@
        a full/blocked storage error, so enqueue() still told the seller "imehifadhiwa kwenye kifaa". */
     function write(list) {
         var ok = true;
-        try { window.localStorage.setItem(KEY, JSON.stringify(list.slice(0, MAX))); }
+        try {
+            var key = scopedKey();
+            // Kwenye foleni ya zamani, weka vitu vya wengine pale walivyo.
+            if (key === KEY) {
+                var all = (function () {
+                    try {
+                        var raw = window.localStorage.getItem(KEY);
+                        var parsed = raw ? JSON.parse(raw) : [];
+                        return Array.isArray(parsed) ? parsed : [];
+                    } catch (e) { return []; }
+                })();
+                var others = all.filter(function (i) { return !isMine(i); });
+                window.localStorage.setItem(KEY, JSON.stringify(others.concat(list).slice(0, MAX)));
+            } else {
+                window.localStorage.setItem(key, JSON.stringify(list.slice(0, MAX)));
+            }
+        }
         catch (e) { ok = false; console.warn('[publish-outbox] kumbukumbu imejaa:', e && e.message); }
         paint();
         return ok;
@@ -52,6 +125,10 @@
             label: String(payload.title || payload.headline || LABEL[col] || col).slice(0, 120),
             image: String(payload.image || (payload.imagesArray && payload.imagesArray[0]) || ''),
             price: Number(payload.price) || 0,
+            // [2026-12-24] mmiliki halisi: server itaweka userId = uid ya mtu
+            // anayesambaza, hivyo tunatambua kipengele hiki kwa UID huyu hapa.
+            userId: currentUid() || String(payload.userId || ''),
+            cashierId: currentUid() || String(payload.userId || ''),
             /* opening stock inafuatwa tofauti: bidhaa inaandikwa kwa stock 0 halali,
                kisha `inventoryAdjust` (OPENING_BALANCE) inakamilisha — kama kawaida. */
             openingStock: opts.openingStock === undefined ? null : Math.max(0, Number(opts.openingStock) || 0),
@@ -156,6 +233,8 @@
             var itemOwner = String(item.ownerUid || (item.payload && item.payload.userId) || '');
             if (!itemOwner || itemOwner !== currentUid) continue;
             if (item.status === 'blocked' && !opts.forceBlocked) continue;
+            // [2026-12-24] Kinga: kipengele cha muuzaji mwingine HAKIPITISHIWI.
+            if (!isMine(item)) continue;
             /* bidhaa inasubiri opening stock iambatanishwe kabla ya kusambazwa */
             if (item.ready === null && Date.now() - item.createdAtMs < 4000) continue;
             var localId = localIdFor(item.clientId);

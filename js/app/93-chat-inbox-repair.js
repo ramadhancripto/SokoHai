@@ -312,10 +312,13 @@
         if (!list) return;
 
         if (!items93.length) {
-            list.innerHTML = '<div style="text-align:center;padding:44px 20px;color:#64748b;">'
-                + '<div style="width:74px;height:74px;margin:0 auto 14px;border-radius:22px;background:#EAF3FA;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:34px;">S</div>'
-                + '<b style="color:#0f172a;font-size:15px;display:block;">Hakuna mazungumzo bado</b>'
-                + '<span style="font-size:12.5px;display:block;margin-top:6px;">Ukibofya "Chat" kwenye bidhaa au mtumiaji, mazungumzo yataonekana hapa.</span>'
+            // [CHAT UI 2026-12-24] Class added so css/91-chat-conversation.css frames
+            // the empty inbox like every other empty state. The button keeps the same
+            // real handler (skhChatStartEmpty). No data is invented.
+            list.innerHTML = '<div class="ch-empty-note ch-inbox-empty" style="text-align:center;padding:44px 20px;color:#64748b;">'
+                + '<div class="ch-inbox-empty-mark" aria-hidden="true" style="width:74px;height:74px;margin:0 auto 14px;border-radius:22px;background:#EAF3FA;display:flex;align-items:center;justify-content:center;color:#18A982;font-weight:900;font-size:34px;">S</div>'
+                + '<b class="ch-inbox-empty-title" style="color:#0f172a;font-size:15px;display:block;">Hakuna mazungumzo bado</b>'
+                + '<span class="ch-inbox-empty-text" style="font-size:12.5px;display:block;margin-top:6px;">Ukibofya "Chat" kwenye bidhaa au mtumiaji, mazungumzo yataonekana hapa.</span>'
                 + '<button type="button" class="skh-chat-btn" style="margin-top:14px;" onclick="window.skhChatStartEmpty && window.skhChatStartEmpty()">Nenda Sokoni</button>'
                 + '</div>';
             return;
@@ -329,7 +332,10 @@
             });
         }
         if (!rows.length) {
-            list.innerHTML = '<div style="text-align:center;padding:34px 16px;color:#64748b;font-size:13px;">Hakuna matokeo</div>';
+            // [CHAT UI 2026-12-24] "No results" was a bare, unstyled line. It is a
+            // normal state (a filter or search returned nothing), so it gets the
+            // same quiet framing as the other empty states.
+            list.innerHTML = '<div class="ch-empty-note ch-inbox-nomatch" role="status" style="text-align:center;padding:34px 16px;color:#64748b;font-size:13px;">Hakuna matokeo</div>';
             return;
         }
         var pinned = rows.filter(function (r) { return r.pinned; });
@@ -382,10 +388,23 @@
         if (loading93) return;
         loading93 = true;
         var myLoadSeq = ++loadSeq93;
-        list.innerHTML = '<div style="text-align:center;padding:30px 16px;">'
-            + '<div style="display:inline-block;width:28px;height:28px;border:3px solid #e2e8f0;border-top-color:#0B4F7A;border-radius:50%;animation:skhSpin 0.8s linear infinite;"></div>'
-            + '<p style="color:#64748b;font-size:13px;margin-top:10px;">Inapakia mazungumzo...</p>'
-            + '</div>';
+        // [CHAT UI 2026-12-24] Hii ilikuwa nakala ya HTML ya maono (spinner +
+        // maandishi yaliyopigwa marufuku) pamoja na label "Inapakia mazungumzo..."
+        // iliyojirudia kutoka js/app/34-chat-core.js. Sasa inatumia renderer
+        // MOJA kwa kila uso wa chat, na maandishi yanayotafsiriwa kupitia T().
+        list.textContent = '';
+        var label93 = (typeof T === 'function' ? T('ch_loading_inbox', 'Inapakia mazungumzo...') : 'Inapakia mazungumzo...');
+        if (typeof window.skhChatRenderLoading === 'function') {
+            window.skhChatRenderLoading(list, { label: label93 });
+        } else {
+            // Dharura pekee: helper haipo (34-chat-core.js haikutumika).
+            // Maandishi pekee — sio HTML ya data, sio ujumbe uliobuniwa.
+            var spin = document.createElement('div');
+            spin.className = 'ch-state-panel ch-state-panel--loading';
+            spin.setAttribute('role', 'status');
+            spin.textContent = label93;
+            list.appendChild(spin);
+        }
         if (!document.getElementById('skhSpinStyle')) {
             var st = document.createElement('style');
             st.id = 'skhSpinStyle';
