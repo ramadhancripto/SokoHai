@@ -279,8 +279,11 @@
         var meta = el('skhApkCardMeta');
         if (title) title.textContent = 'Programu ya Android — toleo halijatolewa';
         if (text) {
-            text.textContent = 'APK ya SokoHai haipo bado kwenye tovuti. ' +
-                'Toleo linaonekana hapa mara tu linaposasishwa kama release iliyosainiwa. ' + (reason || '');
+            // [TOP CARD 2026-12-25] Ilijazindushwa: ujumbe mrefu ulifanya kadi
+            // ifanye mistari 4 kwenye simu (231px kwa 320px). Ujumbe huu ni
+            // mfupi zaidi lakini bado unaeleza ukweli kamili: hakuna APK,
+            // litaonekana linaposasishwa, na sababu kama ipo.
+            text.textContent = 'APK haipo bado kwenye tovuti. Litaonekana hapa mara tu linaposasishwa. ' + (reason || '');
         }
         if (meta) { meta.textContent = ''; meta.hidden = true; }
         var cta = el('skhApkCardCta');

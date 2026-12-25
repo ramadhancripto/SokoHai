@@ -143,20 +143,30 @@ check('css: frames the loading/error/empty states', /\.ch-state-panel/.test(css)
 check('css: tick colours follow the backend states the JS computes',
   /ch-tick--sent/.test(css) && /ch-tick--delivered/.test(css) && /ch-tick--read/.test(css));
 
-// The cascade only works if this file is linked LAST.
+// The cascade only works if nothing chat-related is linked AFTER the
+// conversation stylesheet. Other authoritative files (the bottom nav, for
+// instance) may sit after it as long as they do not touch the conversation, so
+// this asserts the property that actually matters rather than the position.
+const CHAT_SELECTOR = /#chatMessages|\.chat-bubble|\.ch-msg|\.ch-quote|\.ch-meta|\.ch-comp|\.ch-head/;
+const laterChatFiles = (links) => links
+  .slice(links.indexOf('css/91-chat-conversation.css') + 1)
+  .filter((f) => {
+    try { return CHAT_SELECTOR.test(fs.readFileSync(path.join(ROOT, f), 'utf8')); }
+    catch (e) { return false; }
+  });
 {
   const links = [...head.matchAll(/<link rel="stylesheet" href="(css\/[^"?]+)/g)].map((m) => m[1]);
   const i = links.indexOf('css/91-chat-conversation.css');
-  check('head: the conversation stylesheet is linked last', i === links.length - 1,
-    `index ${i} of ${links.length}; last is ${links[links.length - 1]}`);
+  check('head: the conversation stylesheet is linked', i !== -1, `found at index ${i}`);
+  check('head: nothing chat-related is linked after the conversation stylesheet',
+    laterChatFiles(links).length === 0, `overridden by: ${laterChatFiles(links).join(', ')}`);
   check('head: it comes after 77-chat-conversations.css (the legacy cap it replaces)',
     links.indexOf('css/77-chat-conversations.css') < i);
 }
 {
   const idxLinks = [...index.matchAll(/<link rel="stylesheet" href="(css\/[^"?]+)/g)].map((m) => m[1]);
-  const j = idxLinks.indexOf('css/91-chat-conversation.css');
-  check('index.html: the conversation stylesheet is linked last (fragments in sync)',
-    j === idxLinks.length - 1, `index ${j} of ${idxLinks.length}`);
+  check('index.html: nothing chat-related is linked after the conversation stylesheet',
+    laterChatFiles(idxLinks).length === 0, `overridden by: ${laterChatFiles(idxLinks).join(', ')}`);
 }
 
 /* ================================================================== *

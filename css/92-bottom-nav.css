@@ -1,0 +1,84 @@
+/* ==========================================================================
+   css/92-bottom-nav.css  —  [BOTTOM NAV BALANCE 2026-12-25]
+
+   ONE authoritative set of values for the bottom navigation bar, so it stops
+   being re-decided by six files at once.
+
+   Why this file exists
+   --------------------
+   Measured on the real page, the bar was:
+
+     01-core.css            .main-nav-icons { height: 62px }  and again { height: 70px }
+     12-mobile-responsive   .main-nav-icons { padding: 4px 6px 8px }   (<=480px)
+     26-design-system       .main-nav-icons { min-height: 58px }
+     59-nav-balance         .main-nav-icons { height: 66px; min-height: 0 !important }
+     83-home-sky-theme      .bottom-nav-main { padding: 0 16px 8px !important }
+                            .main-nav-icons { max-width: 340px !important; margin: 0 auto !important }
+
+   Net result: 74px tall (66 + 8), and on a 768px tablet the icon row was a
+   340px pill floating in the middle of a 768px bar — 214px of empty space on
+   each side. That is the "not balanced" part. On a phone the same pill is fine
+   (340 of 390), so the fix has to be width-aware, not one number.
+
+   Selectors below deliberately mirror the legacy ones
+   (`html body .bottom-nav-main .main-nav-icons`) so they win on source order
+   rather than on specificity alone — this file is linked last.
+   ========================================================================== */
+
+/* ---------------------------------------------------------------- bar -- */
+
+@media (max-width: 899px) {
+  html body .bottom-nav-main {
+    padding: 0 12px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  /* The icon row: shorter, and wide enough to look like it belongs on the
+     screen it is on. 520px is the cap so a tablet does not get a 700px pill
+     with five tiny targets spread across it. */
+  html body .bottom-nav-main .main-nav-icons {
+    max-width: min(520px, calc(100vw - 24px)) !important;
+    height: 56px !important;
+    min-height: 0 !important;
+    padding: 0 6px !important;
+    margin: 0 auto !important;
+  }
+
+  html body .bottom-nav-main .nav-tab {
+    height: 50px !important;
+    min-height: 0 !important;
+    padding: 4px 6px !important;
+  }
+}
+
+/* Phones: the pill takes the width it actually has, with a 12px gutter each
+   side. Before this it was pinned at 340px, which is narrower than a 390px
+   phone and made the bar look like it was floating rather than sitting there. */
+@media (max-width: 480px) {
+  html body .bottom-nav-main .main-nav-icons {
+    max-width: calc(100vw - 24px) !important;
+    height: 54px !important;
+  }
+  html body .bottom-nav-main .nav-tab {
+    height: 48px !important;
+  }
+}
+
+/* Very small phones: keep the five labels on one line. */
+@media (max-width: 359px) {
+  html body .bottom-nav-main .main-nav-icons {
+    padding: 0 4px !important;
+  }
+  html body .bottom-nav-main .nav-tab {
+    padding: 3px 2px !important;
+  }
+}
+
+/* ------------------------------------------------- desktop (>=900px) -- */
+/* The desktop dock keeps its own width; only the vertical rhythm is aligned
+   with the rest of the shell. Nothing here touches the >=1100px side rail. */
+@media (min-width: 900px) and (max-width: 1099px) {
+  html body .bottom-nav-main .main-nav-icons {
+    height: 56px !important;
+    min-height: 0 !important;
+  }
+}
