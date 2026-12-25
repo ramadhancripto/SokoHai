@@ -83,6 +83,21 @@ class MarketplaceOfflineStateTest {
     }
 
     @Test
+    fun adminPortalHostMayBeEnteredFromMarketplaceWebViewButBridgeOriginsStayLocked() {
+        // [ADMIN PORTAL 2026-12-24] Navigation may enter admin.sokohai.com from a
+        // sokohai.com-configured WebView; SokoHaiWebBridge.ALLOWED_ORIGINS is unchanged
+        // (bridge asserted separately in SokoHaiWebBridgeOriginTest).
+        val configured = "https://sokohai.com/index.html?source=android-hybrid"
+
+        assertTrue(isTrustedMarketplaceUrl("https://admin.sokohai.com/login", configured, false))
+        assertTrue(isTrustedMarketplaceUrl("https://admin.sokohai.com/finance", configured, false))
+        assertFalse(isTrustedMarketplaceUrl("http://admin.sokohai.com/login", configured, false))
+        assertFalse(isTrustedMarketplaceUrl("https://admin.sokohai.com.evil.example/login", configured, false))
+        assertFalse(isTrustedMarketplaceUrl("https://evil.admin.sokohai.com/login", configured, false))
+        assertFalse(isTrustedMarketplaceUrl("https://admin.sokohai.com/login", "https://example.test/index.html", false))
+    }
+
+    @Test
     fun debugMarketplaceTrustAllowsOnlyConfiguredOfficialHttpsOrigins() {
         val configured = "https://www.sokohai.com/index.html"
 

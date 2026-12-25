@@ -268,7 +268,7 @@ globalThis.fetch = realFetch;
 
 // ---------------- backfills (production drift repair) ----------------
 const call = async (n, uid, data, token) => { try { return { ok: true, data: await fns[n].run({ data: data || {}, auth: uid ? { uid, token: Object.assign({ uid }, token || {}) } : null, rawRequest: { headers: {} } }) }; } catch (e) { return { ok: false, code: e.code }; } };
-const BOSS = { email: 'g2boss@sokohai.test', email_verified: true };
+const BOSS = { email: 'g2boss@sokohai.test', email_verified: true, firebase: { sign_in_second_factor: 'totp' } }; // [ADMIN MFA 2026-12-24] search backfill requires a 2nd factor
 await test('adminBackfillUserCards: super admin only; creates missing cards; idempotent; never copies private fields', async () => {
   const A = 'g2bf' + T; await db.doc('users/' + A).set({ uid: A, fullName: 'Juma Backfill', email: 'juma@private.test', walletBalance: 900 });
   eq((await call('adminBackfillUserCards', 'nobody' + T, {})).code, 'permission-denied', 'normal user');

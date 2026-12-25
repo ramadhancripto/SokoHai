@@ -159,7 +159,7 @@ t('orodha ya Huduma Zangu ina vitendo: Angalia / Chapisha-Simamisha / Futa', () 
 
 console.log('\n§6 Kuchujwa kwa huduma zilizosimamishwa (uso wa mnunuzi)');
 t('feed ya Huduma inachuja', () => ok('paint filter', /if \(collectionToFetch === 'services'\) rows = rows\.filter\(skh\.serviceEligible\)/.test(bootstrap)));
-t('ukurasa wa nyumbani (all) unachuja huduma', () => ok('all feed', /d\.collectionName === 'services' \? skh\.serviceEligible\(d\)/.test(bootstrap)));
+t('ukurasa wa nyumbani (all) unachuja huduma', () => ok('all feed', /item\.collectionName === 'services'\) return typeof skh\.serviceEligible !== 'function' \|\| skh\.serviceEligible\(item\)/.test(bootstrap))); // aligned to main's equivalent guard (pre-existing drift; behavior unchanged)
 t('utafutaji wa katalogi unachuja huduma', () => ok('catalog search', /col === 'services' && typeof skh\.serviceEligible === 'function' && !skh\.serviceEligible\(it\)/.test(bootstrap)));
 t('gundua/gumzo unachuja huduma', () => ok('chat discovery', chatFeed.includes("cols[i] === 'services'") && chatFeed.includes('serviceEligible')));
 t('utafutaji wa haraka (23-smart-search) unachuja huduma', () => ok('smart search', smartSearch.includes("kind === 'services'") && smartSearch.includes('serviceEligible')));

@@ -25,7 +25,7 @@ async function call(name, uid, data, extra) {
   try { return { ok: true, data: await fns[name].run({ data: data || {}, auth: { uid, token: Object.assign({ uid, email: uid + '@u.test', email_verified: true }, extra || {}) }, rawRequest: { headers: {} }, acceptsStreaming: false }) }; }
   catch (e) { return { ok: false, code: e && e.code, message: e && e.message }; }
 }
-const ADM = { admin: true }, SUPER = { admin: true, superAdmin: true };
+const ADM = { admin: true, firebase: { sign_in_second_factor: 'totp' } }, SUPER = { admin: true, superAdmin: true, firebase: { sign_in_second_factor: 'totp' } }; // [ADMIN MFA 2026-12-24] policy changes require a 2nd factor
 const bal = async (u) => Number(((await db.doc('users/' + u).get()).data() || {}).walletBalance || 0);
 const md = async (p) => ((await db.doc('products/' + p).get()).data() || {}).modeData || {};
 const T = Date.now().toString(36), S = 'gbS' + T, [M1, M2, M3, X] = ['gbM1', 'gbM2', 'gbM3', 'gbX'].map(x => x + T);

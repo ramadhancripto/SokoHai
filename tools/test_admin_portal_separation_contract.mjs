@@ -43,10 +43,13 @@ assert.ok(routeBlock, 'admin route map exists');
 for (const route of ['login', 'dashboard', 'users', 'sellers', 'products', 'orders', 'payments', 'finance', 'escrow', 'services', 'transport', 'live', 'auctions', 'notifications', 'reports', 'security', 'roles', 'audit-logs', 'settings']) {
   assert.ok(routeBlock[1].includes(`${route}:`) || routeBlock[1].includes(`'${route}':`), `missing admin route: ${route}`);
 }
-for (const route of ['finance', 'escrow', 'notifications', 'roles', 'settings']) {
-  assert.match(routeBlock[1], new RegExp(`(?:^|[,\\s])${route}: null`), `${route} stays visibly unavailable instead of showing fabricated data`);
+for (const [route, section] of [['finance', 'finance'], ['escrow', 'policy'], ['notifications', 'notifications'], ['roles', 'roles'], ['settings', 'settings']]) {
+  assert.match(routeBlock[1], new RegExp(`${route}: '${section}'`), `${route} route is wired to the real ${section} section`);
 }
-assert.match(portal, /module_unavailable/);
+assert.match(portal, /async function financeConsole\(\)/, 'finance console renderer exists (real queries/callable only)');
+assert.match(portal, /async function notificationsConsole\(\)/, 'notifications renderer exists');
+assert.match(portal, /async function settingsConsole\(\)/, 'settings renderer exists');
+assert.match(portal, /module_unavailable/); // still used for genuinely denied routes (e.g. /settings for non-super)
 assert.match(portalHtml, /href="https:\/\/sokohai\.com\/"/);
 assert.match(portal, /browserSessionPersistence[\s\S]*setPersistence\(skh\.auth, browserSessionPersistence\)/);
 assert.match(portal, /getMultiFactorResolver\(skh\.auth, error\)/);

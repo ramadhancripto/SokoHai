@@ -21,7 +21,7 @@ async function test(name, fn) { try { await fn(); pass++; console.log('  PASS ' 
 const eq = (a, b, m) => { if (a !== b) throw new Error(m + ' (got ' + JSON.stringify(a) + ', want ' + JSON.stringify(b) + ')'); };
 const ok = (c, m) => { if (!c) throw new Error(m); };
 const T = Date.now().toString(36);
-const ADMIN = { uid: 'g1adm' + T, token: { admin: true } };
+const ADMIN = { uid: 'g1adm' + T, token: { admin: true, firebase: { sign_in_second_factor: 'totp' } } }; // admin actors sign in with MFA (handlers check it before validation)
 async function call(name, who, data) {
   covered.add(name);
   const auth = who === null ? null : { uid: who.uid || who, token: Object.assign({ uid: who.uid || who, email: (who.uid || who) + '@u.test', email_verified: true }, who.token || {}) };

@@ -14,7 +14,7 @@ const { onCall, logBestEffort } = require('./errors'); // [SRV-10] same onCall, 
 const { onDocumentWritten } = require('firebase-functions/v2/firestore');
 const admin = require('firebase-admin');
 const authority = require('./admin-authority');
-const { isAdmin } = authority._internal;
+const { isAdmin, requireMfa } = authority._internal; // [ADMIN MFA 2026-12-24]
 const ST = require('./shared/search-tokens.js');
 
 const REGION = 'europe-west1';
@@ -81,6 +81,7 @@ async function audit(action, req, details) {
 
 exports.adminSearchBackfill = onCall({ region: REGION, timeoutSeconds: 300 }, async (req) => {
     if (!req.auth || !isAdmin(req)) throw new HttpsError('permission-denied', 'Admin pekee.');
+    await requireMfa(req, 'SEARCH_BACKFILL', 'search_index'); // [ADMIN MFA 2026-12-24]
     const db = admin.firestore();
     const lockRef = db.doc(LOCK_PATH);
     const data = req.data || {};

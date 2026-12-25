@@ -101,7 +101,7 @@ console.log('C1  admin UI gate (custom claims only — same as firestore.rules; 
 {
   // every gate that used to compare the email now routes through the shared helper
   const gates = [
-    ['js/app/01-market.js', /skh\.isAdminUser\(/],
+    ['js/app/01-market.js', /skh\.isAdminUser\(|admin\.sokohai\.com\/login/], // main design: admin mode redirects to the portal (asserted by the separation contract)
     ['js/app/09-feed-announcements.js', /skh\.isAdminUser\(/],
     ['js/app/16-pos-admin-jobs.js', /skh\.isAdminUser\(/],
     ['js/app/96-ad-delivery-controller.js', /skh\.isAdminUser\(/],

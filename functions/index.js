@@ -873,6 +873,7 @@ exports.walletAdjust = onCall({ region: REGION }, async (req) => {
     // [REPAIR 2026-10 §4] An admin cannot change a balance silently: a written
     // reason is required and an audit record is written in the same transaction.
     const adminActing = admin_ && !(ownsWallet && amountTSh < 0);
+    if (adminActing) await adminAuth.requireMfa(req, 'WALLET_ADJUST', docId); // [ADMIN MFA 2026-12-24] admin wallet changes need a 2nd factor
     if (adminActing && note.trim().length < 5) {
         throw new HttpsError('invalid-argument', 'Admin: andika sababu (note) ya mabadiliko haya ya wallet (angalau herufi 5).');
     }
@@ -1110,6 +1111,7 @@ exports.withdrawalResolve = onCall({ region: REGION }, async (req) => {
     const requestId = String(data.requestId || '');
     const decision = String(data.decision || '');
     const note = String(data.note || '').slice(0, 300);
+    await adminAuth.requireMfa(req, 'WITHDRAWAL_RESOLVE', requestId); // [ADMIN MFA 2026-12-24]
     if (!requestId || requestId.indexOf('/') !== -1) throw new HttpsError('invalid-argument', 'requestId inahitajika.');
     if (decision !== 'paid' && decision !== 'rejected') {
         throw new HttpsError('invalid-argument', 'decision lazima iwe paid au rejected.');
@@ -1209,6 +1211,7 @@ exports.escrowRelease = onCall({ region: REGION }, async (req) => {
     if (admin_ && !isBuyer) {
         const reason = String((req.data || {}).reason || '').trim();
         if (reason.length < 10) throw new HttpsError('invalid-argument', 'Admin: andika sababu ya kutoa escrow kwa niaba ya mnunuzi (angalau herufi 10).');
+        await adminAuth.requireMfa(req, 'ESCROW_RELEASE_OVERRIDE', orderId); // [ADMIN MFA 2026-12-24]
         const r = await releaseOrderEscrow(orderId, { callerUid: auth.uid, trigger: 'admin' });
         await adminAuth.writeAudit(req, 'ESCROW_RELEASE_OVERRIDE', { kind: 'order', id: orderId }, { reason, already: !!(r && r.already) });
         return r;
@@ -3857,6 +3860,7 @@ function locationId(value) {
 exports.locationAdminUpsert = onCall({ region: REGION }, async (req) => {
     const auth = requireAuth(req);
     if (!isAdmin(req)) throw new HttpsError('permission-denied', 'Msimamizi pekee anaweza kuthibitisha eneo.');
+    await adminAuth.requireMfa(req, 'LOCATION_UPSERT', String((req.data || {}).id || '')); // [ADMIN MFA 2026-12-24]
     const data = req.data || {}, id = locationId(data.id), type = String(data.type || ''), name = String(data.name || '').trim();
     const parentId = type === 'country' ? null : locationId(data.parentId);
     const sourceUrl = String(data.sourceUrl || '').trim(), sourceDate = String(data.sourceDate || '').trim(), reason = String(data.reason || '').trim();
@@ -4485,6 +4489,7 @@ exports.adminAuditQuery = adminAuthority.adminAuditQuery;
 exports.adminWhoAmI = adminAuthority.adminWhoAmI;
 exports.adminActivateMyClaims = adminAuthority.adminActivateMyClaims; // [ADMIN 2026-12-11] env-granted role -> claims (audited)
 exports.adminSetEscrowPolicy = adminAuthority.adminSetEscrowPolicy;
+exports.adminUserRole = adminAuthority.adminUserRole; // [ADMIN 2026-12-24] roles console read (superAdmin+MFA)
 // [REPAIR 2026-10 C4] Public user cards: other people are read from userCards,
 // never from users/{id} (which now holds private data only for its owner).
 const userCards = require('./user-cards');
@@ -4720,6 +4725,7 @@ exports.disputeOpen = onCall({ region: REGION }, async (req) => {
 exports.adminResolveDispute = onCall({ region: REGION }, async (req) => {
     const auth = requireAuth(req);
     if (!isAdmin(req)) throw new HttpsError('permission-denied', 'Admin pekee.');
+    await adminAuth.requireMfa(req, 'DISPUTE_RESOLVE', String((req.data || {}).linkId || (req.data || {}).orderId || '')); // [ADMIN MFA 2026-12-24]
     const d = req.data || {};
     const kind = d.linkId ? 'link' : 'order';
     const id = String(d.linkId || d.orderId || '');
@@ -4876,6 +4882,7 @@ exports.adminPaymentReviewResolve = onCall({ region: REGION }, async (req) => {
 exports.adminApproveOrderPrice = onCall({ region: REGION }, async (req) => {
     const auth = requireAuth(req);
     if (!isAdmin(req)) throw new HttpsError('permission-denied', 'Admin pekee.');
+    await adminAuth.requireMfa(req, 'ORDER_PRICE_APPROVE', String((req.data || {}).orderId || '')); // [ADMIN MFA 2026-12-24]
     const d = req.data || {};
     const orderId = String(d.orderId || '');
     const reason = String(d.reason || '').trim();
