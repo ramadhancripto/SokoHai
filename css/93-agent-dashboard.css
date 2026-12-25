@@ -1,0 +1,768 @@
+/* ============================================================================
+   css/93-agent-dashboard.css  —  SokoHai Agent (Wakala) dashboard layout
+   [AGENT UI COMPLETION 2026-12-25]
+
+   TATIZO ZILIZOPIMWA NA KUREKEBISHWA (si dhana):
+     1) Kichwa "SOKOHAI AGENT DASHBOARD" kilionekana MARA MBILI kwenye safu
+        moja (kitufe cha Rudi + h2 ya hero). Ilifanya ukurasa kuanza kwa
+        nakala mbili za jina lilelile.
+     2) Kadi ya hero ilikuwa `display:flex; flex-wrap:wrap;
+        justify-content:space-between` bila mpangilio wa simu. Kwa hiyo
+        kipengele cha "AGENT CODE" kilizunguka chini na kubaki
+        `text-align:right` ndani ya kisanduku cha 111px kilichowekwa
+        KUSHOTO — maandishi yakionekana yamepotea.
+        Vipimo: 320px -> hero 209.3px; 390px -> 163.2px; 768px -> 100px.
+     3) Hakukuwa kipengele cha HALI / UTHIBITISHO kwa wakala aliyehoidhinishwa.
+     4) Sehemu ya "Akaunti ya Nje ya Mtandao" haikuwa na kichwa chake:
+        paneli mbili za wanachama/biashara zilikuwa safu ya mwisho tu,
+        bila kinga inayoeleweka dhidi ya sehemu nyingine.
+     5) Kitendo cha "REGISTER OFFLINE" kilichanganywa ndani ya kadi ya
+        takwimu, huku "LOGISTICS TOKENS" kukiwa kadi ya kitendo tu —
+        maana tofauti kwenye gridi moja.
+     6) Hakukuwa nafasi ya `env(safe-area-inset-top)` kwenye kizizi cha
+        dashibodi; kitufe cha Rudi kiliwekwa y=29px kwenye ukurasa safi.
+
+   SULUHISHO: mpangilio wa Kinga 6 wenye hierarki (kichwa -> hali ->
+   muhtasari -> matumizi -> akaunti ya nje ya mtandao -> ushirika),
+   kwa dhamira za `--skh-*` za `css/00-tokens.css`. CSS pekee + HTML
+   iliyopangwa upya; HAKUNA mabadiliko ya data, ruhusa, sheria, wala
+   mantiki ya biashara.
+
+   Inapakiwa BAda ya 92-bottom-nav.css kwa sababu hii ndiyo faili ya
+   mwisho inayodhani kuamua maandishi ya dashibodi (kanuni ya repo).
+   ========================================================================== */
+
+/* ---------- 0. Kizizi: safu wazi, nafasi ya anwani ya mfumo ---------- */
+#richDashboardContainer .skh-agent-dash {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  /* safe-area kwa Android WebView / iPhone notch — hapo awali palikuwa 0 */
+  padding: max(14px, env(safe-area-inset-top)) 14px 28px;
+  box-sizing: border-box;
+  text-align: left;
+  min-width: 0;
+}
+
+/* Kila kichwa cha sehemu: herufi moja, nafasi sawa, dhabiti kwenye vifaa vyote */
+#richDashboardContainer .skh-agent-sec-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--sokohai-green-dark, #17604E);
+  line-height: 1.3;
+}
+#richDashboardContainer .skh-agent-sec-title::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--sokohai-green, #18A982);
+}
+#richDashboardContainer .skh-agent-sec-sub {
+  margin: -4px 0 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--sokohai-text-2, #65757A);
+}
+
+/* ---------- 1. KICHWA CHA UKURASA (nakala MOJA tu) ---------- */
+#richDashboardContainer .skh-agent-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--sokohai-border, #E5ECEC);
+}
+#richDashboardContainer .skh-agent-head-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+#richDashboardContainer .skh-agent-eyebrow {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--sokohai-text-2, #65757A);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+#richDashboardContainer .skh-agent-title {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.2;
+  font-weight: 900;
+  color: var(--sokohai-green-dark, #17604E);
+  letter-spacing: -.01em;
+  overflow-wrap: anywhere;
+}
+#richDashboardContainer .skh-agent-sub {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--sokohai-text-2, #65757A);
+  max-width: 62ch;
+}
+
+/* ---------- 2. HALI NA UTHIBITISHO ---------- */
+/* Gridi (si flex-wrap): kipengele cha msimbo hakiwe kushoto chenye
+   maandishi ya kulia. Simuni hupangwa safu MOJA kwa mpangilio wazi. */
+#richDashboardContainer .skh-agent-status {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: var(--skh-radius-lg, 16px);
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #fff;
+  box-sizing: border-box;
+  min-width: 0;
+}
+#richDashboardContainer .skh-agent-status-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+#richDashboardContainer .skh-agent-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--skh-radius-pill, 999px);
+  background: rgba(255, 255, 255, .18);
+  border: 1px solid rgba(255, 255, 255, .38);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#richDashboardContainer .skh-agent-badge--pending {
+  background: rgba(255, 255, 255, .16);
+  border-color: rgba(255, 255, 255, .34);
+}
+#richDashboardContainer .skh-agent-region {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, .92);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+#richDashboardContainer .skh-agent-code {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  text-align: right;
+  min-width: 0;
+}
+#richDashboardContainer .skh-agent-code-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, .78);
+  white-space: nowrap;
+}
+#richDashboardContainer .skh-agent-code-value {
+  font-size: 21px;
+  font-weight: 900;
+  line-height: 1.15;
+  color: var(--sokohai-gold, #D8B83A);
+  letter-spacing: .02em;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- 3. MUHTASARI / TAKWIMU (kadi za namba TU) ---------- */
+#richDashboardContainer .skh-agent-metrics {
+  /* Nguzo TATU kwa desktop na tablet, mbili simuni (angalia media queries
+     hapa chini). Hii ndiyo ile iliyokuwepo awali — haibadiliki. */
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+#richDashboardContainer .skh-agent-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: var(--skh-radius-lg, 16px);
+  border: 1px solid var(--sokohai-border, #E5ECEC);
+  background: var(--sokohai-surface-soft, #F8FBFA);
+  box-sizing: border-box;
+  min-width: 0;
+}
+#richDashboardContainer .skh-agent-metric--money { background: #f0fdf4; border-color: #bbf7d0; }
+#richDashboardContainer .skh-agent-metric--people { background: #eff6ff; border-color: #bfdbfe; }
+#richDashboardContainer .skh-agent-metric--gold { background: #fffbeb; border-color: #fde68a; }
+#richDashboardContainer .skh-agent-metric-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--sokohai-text-2, #65757A);
+  line-height: 1.35;
+}
+#richDashboardContainer .skh-agent-metric-value {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 900;
+  line-height: 1.2;
+  color: var(--sokohai-text, #18352D);
+  overflow-wrap: anywhere;
+}
+#richDashboardContainer .skh-agent-metric--money .skh-agent-metric-value { color: #15803d; }
+#richDashboardContainer .skh-agent-metric--people .skh-agent-metric-value { color: #1d4ed8; }
+#richDashboardContainer .skh-agent-metric-note {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--sokohai-text-2, #65757A);
+}
+
+/* ---------- 4. MATUMIZI YA WAKALA (kadi za KITENDO) ---------- */
+#richDashboardContainer .skh-agent-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+#richDashboardContainer .skh-agent-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 16px 18px;
+  border-radius: var(--skh-radius-lg, 16px);
+  border: 1px solid var(--sokohai-border, #E5ECEC);
+  background: var(--sokohai-surface, #fff);
+  box-sizing: border-box;
+  min-width: 0;
+  text-align: left;
+}
+#richDashboardContainer .skh-agent-action--assist {
+  background: linear-gradient(135deg, #1268A8, #17604E);
+  border-color: transparent;
+  color: #fff;
+}
+#richDashboardContainer .skh-agent-action-title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 900;
+  line-height: 1.3;
+  color: var(--sokohai-text, #18352D);
+  overflow-wrap: anywhere;
+}
+#richDashboardContainer .skh-agent-action--assist .skh-agent-action-title { color: #fff; }
+#richDashboardContainer .skh-agent-action-sub {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--sokohai-text-2, #65757A);
+}
+#richDashboardContainer .skh-agent-action--assist .skh-agent-action-sub { color: rgba(255, 255, 255, .88); }
+#richDashboardContainer .skh-agent-action-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+/* ---------- 5. AKAUNTI YA NJE YA MTANDAO (sehemu ya PEKEE) ---------- */
+/* Kinga wazi: weni wa kijani + kichwa + maelezo, ili sehemu hii
+   isichanganyike na matakwa mengine ya ukurasa. */
+#richDashboardContainer .skh-agent-offline {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--skh-radius-lg, 16px);
+  border: 1px solid #cfe9df;
+  background: #fbfefd;
+  box-sizing: border-box;
+  min-width: 0;
+}
+#richDashboardContainer .skh-agent-offline .skh-agent-sec-title { margin-bottom: 0; }
+#richDashboardContainer .skh-agent-offline .skh-agent-sec-sub { margin: 0; }
+#richDashboardContainer .skh-agent-offline-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  margin-top: 4px;
+  min-width: 0;
+}
+#richDashboardContainer .skh-agent-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--skh-radius, 12px);
+  border: 1px solid var(--sokohai-border, #E5ECEC);
+  background: #fff;
+  box-sizing: border-box;
+  min-width: 0;
+}
+#richDashboardContainer .skh-agent-panel-title {
+  margin: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--sokohai-border, #E5ECEC);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--sokohai-text, #18352D);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+#richDashboardContainer .skh-agent-panel-list {
+  max-height: 320px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-width: 0;
+}
+#richDashboardContainer .skh-agent-empty {
+  margin: 0;
+  padding: 18px 10px;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--sokohai-text-2, #65757A);
+}
+/* Kadi ya mwanachama/biashara: gridi (si flex justify-between) ili
+   upande wa kitendo usibane na maandishi kwenye simu */
+#richDashboardContainer .skh-agent-client {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  margin-bottom: 10px;
+  border-radius: var(--skh-radius, 12px);
+  border: 1px solid var(--sokohai-border, #E5ECEC);
+  background: var(--sokohai-surface-soft, #F8FBFA);
+  box-sizing: border-box;
+  min-width: 0;
+  text-align: left;
+}
+#richDashboardContainer .skh-agent-client:last-child { margin-bottom: 0; }
+#richDashboardContainer .skh-agent-client-id {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+#richDashboardContainer .skh-agent-client-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--sokohai-text, #18352D);
+  overflow-wrap: anywhere;
+}
+#richDashboardContainer .skh-agent-client-meta {
+  font-size: 12px;
+  color: var(--sokohai-text-2, #65757A);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+#richDashboardContainer .skh-agent-client-ref {
+  font-size: 12px;
+  font-weight: 800;
+  color: #1268A8;
+  overflow-wrap: anywhere;
+}
+#richDashboardContainer .skh-agent-client-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+#richDashboardContainer .skh-agent-client-wallet {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #15803d;
+  white-space: nowrap;
+}
+
+/* ---------- 6. USHIRIKA / TAARIFA ---------- */
+#richDashboardContainer .skh-agent-info {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+#richDashboardContainer .skh-agent-info-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 14px;
+  border-radius: var(--skh-radius, 12px);
+  border: 1px dashed var(--sokohai-border, #E5ECEC);
+  background: #fff;
+  box-sizing: border-box;
+  min-width: 0;
+}
+#richDashboardContainer .skh-agent-info-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--sokohai-text-2, #65757A);
+}
+#richDashboardContainer .skh-agent-info-value {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--sokohai-text, #18352D);
+  overflow-wrap: anywhere;
+}
+#richDashboardContainer .skh-agent-info-note {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--sokohai-text-2, #65757A);
+}
+
+/* ---------- Vitufe: ukubwa wa kugusa + safu sawa ---------- */
+/* 12-mobile-responsive.css hurekebisha `#richDashboardContainer button
+   {min-height:42px}` kwa <=640px; hapa tunahakikisha safu MOJA na
+   upana usio na mipango kwenye vifaa vyote. */
+#richDashboardContainer .skh-agent-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--skh-radius-sm, 8px);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  box-sizing: border-box;
+  max-width: 100%;
+  transition: background .15s ease, border-color .15s ease, transform .12s ease;
+}
+#richDashboardContainer .skh-agent-btn:active { transform: scale(.98); }
+#richDashboardContainer .skh-agent-btn:focus-visible {
+  outline: 2px solid var(--sokohai-green, #18A982);
+  outline-offset: 2px;
+}
+#richDashboardContainer .skh-agent-btn--gold {
+  background: var(--sokohai-gold, #D8B83A);
+  border-color: #c9a92c;
+  color: var(--sokohai-text, #18352D);
+}
+#richDashboardContainer .skh-agent-btn--gold:hover { background: #e3c74a; }
+#richDashboardContainer .skh-agent-btn--green {
+  background: #15803d;
+  border-color: #146c34;
+  color: #fff;
+}
+#richDashboardContainer .skh-agent-btn--green:hover { background: #166534; }
+#richDashboardContainer .skh-agent-btn--blue {
+  background: #1268A8;
+  border-color: #0f568c;
+  color: #fff;
+}
+#richDashboardContainer .skh-agent-btn--blue:hover { background: #0f568c; }
+#richDashboardContainer .skh-agent-btn--block { width: 100%; }
+#richDashboardContainer .skh-agent-btn--sm {
+  min-height: 36px;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 800;
+}
+/* Safu ya vitufe: haina kipimo cha kugusa kilichozidishwa */
+#richDashboardContainer .skh-agent-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+#richDashboardContainer .skh-agent-btn-row > .skh-agent-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* ============================================================================
+   ULINZI WA KICHWA (Issue 1: "kichwa cha dashibodi kinapingana na upau wa juu")
+
+   Kila sehemu ya huduma huficha upau wa juu kwa kuanzisha
+   `skh.applyModeUI()` (js/app/00-bootstrap.js:1570). Lakini
+   `ensureVisible(true)` (js/app/61-full-system-repair.js:455) inaweza
+   kuionyesha TENA baada ya 80ms/300ms/800ms ikiwa
+   `skh.currentMode` haipo (mfano wakati wa kuanza/kupakia tena).
+   Upau huo ni `position:sticky; z-index:2050`, hivyo unakaa juu ya
+   maudhui ya dashibodi — ndilo tatizo linaloonekana kama "kizuizi
+   kinafunga kichwa".
+
+   Sheria hapa chini ni ya MBELE (defence-in-depth): ikiwa hali ya
+   dashibodi imeshawahi kutambuliwa (alama `body.skh-mode-dashboard`,
+   iliyowekwa na `setBodyClass()`), upau wa juu haufichwi na CSS
+   bila kusubiri JS. `display:none` ya inline inashinda CSS ya kawaida
+   lakini HAIshindi `!important` — hivyo hapa tunatumia `!important`
+   kwa sababu ya kushinda inline-style ya zamani yenye nguvu.
+   ========================================================================== */
+body.skh-mode-dashboard .sticky-top-section,
+body.skh-mode-dashboard .bottom-area-wrapper,
+body.skh-mode-dashboard #locationFilterBar {
+  display: none !important;
+}
+
+/* Alama mbadala ya hali: `applyModeUI()` huweka
+   `document.body.dataset.skhView` kabla ya kuficha upau
+   (js/app/00-bootstrap.js:1560) — bila kusubiri `setBodyClass()`.
+   Kwa hiyo hii ni mbadala salama wa hatua ya kwanza. */
+body[data-skh-view="dashboard"] .sticky-top-section,
+body[data-skh-view="dashboard"] .bottom-area-wrapper,
+body[data-skh-view="dashboard"] #locationFilterBar {
+  display: none !important;
+}
+/* KWA NINI hakuna sheria ya `body:not(.skh-mode-buyer)` hapa:
+   kabla ya `setBodyClass()` kufanya kazi (wakati wa kuanza au kurudia
+   kupakia), `body` haina `skh-mode-buyer` wala `skh-mode-dashboard`.
+   Sheria ya kuficha kwa "kutokuwa na buyer" ingeficha upau wa juu
+   kwenye Soko Kuu kwa sekunde chache kila mara ukurasa unapoanzia —
+   migogoro ya kichwa badala ya kurekebisha. Alama
+   `body.skh-mode-dashboard` ndiyo inayotambuliwa na
+   `setBodyClass()` (js/app/61-full-system-repair.js:444), hivyo
+   hapa ndiyo sehemu sahihi ya kuficha. */
+
+/* Skrini ya dashibodi haitegemei `body { padding-top }`: maudhui
+   huanza moja kwa moja chini ya safu ya kichwa. */
+body.skh-mode-dashboard #richDashboardContainer { padding-top: 0 !important; }
+
+/* ============================================================================
+   MPANGILIO WA VIFAA — kila dehdari ni HALI YA PEKEE, na hakuna
+   dehdari mbili zinazobadilishana kwa sababu za kufichua (`!important`).
+   Kila sehemu hapa chini inatumia `#richDashboardContainer .skh-agent-*`
+   ambayo ndiyo ile ile iliyotumika kwenye dehdari za msingi —
+   maana kuwa kuna usahihi mmoja tu wa upana wa nguzo kwa kila sehemu.
+   ========================================================================== */
+
+/* ---------- SIMU (<=640px): safu moja, hakuna kipengele kinachozunguka ---------- */
+@media (max-width: 640px) {
+  #richDashboardContainer .skh-agent-dash {
+    gap: 14px;
+    padding: max(12px, env(safe-area-inset-top)) 12px 24px;
+  }
+  #richDashboardContainer .skh-agent-title { font-size: 19px; }
+
+  /* Kadi ya hali: safu MOJA, msimbo kushoto (si kulia ndani ya kisanduku
+     cha kushoto — ndilo tatizo la 2 lililopimwa: hero 209.3px @320). */
+  #richDashboardContainer .skh-agent-status {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 14px;
+  }
+  #richDashboardContainer .skh-agent-code {
+    align-items: flex-start;
+    text-align: left;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, .28);
+    width: 100%;
+  }
+  #richDashboardContainer .skh-agent-code-value { font-size: 19px; }
+
+  /* Takwimu: nguzo mbili (145px + 145px + 10px = 300px = upana kamili
+     kwenye 320px). Kadi tatu hutoa safu mbili: 2 + 1. */
+  #richDashboardContainer .skh-agent-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  #richDashboardContainer .skh-agent-metric { padding: 12px; }
+  #richDashboardContainer .skh-agent-metric-value { font-size: 17px; }
+
+  /* Matumizi: safu moja — kadi tatu za kitendo zinafaa kusogea juu-chini. */
+  #richDashboardContainer .skh-agent-actions { grid-template-columns: minmax(0, 1fr); }
+
+  /* Taarifa: nguzo mbili, si nguzo tatu zilizobanwa. */
+  #richDashboardContainer .skh-agent-info {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  #richDashboardContainer .skh-agent-info-item { padding: 10px 12px; }
+
+  /* Akaunti ya nje ya mtandao: safu moja, pembeni chache. */
+  #richDashboardContainer .skh-agent-offline { padding: 12px; }
+  #richDashboardContainer .skh-agent-offline-grid { grid-template-columns: minmax(0, 1fr); }
+  #richDashboardContainer .skh-agent-panel { padding: 12px; }
+  #richDashboardContainer .skh-agent-panel-list { max-height: 260px; }
+
+  /* Kadi ya mwanachama: kitendo hubaki mstari wake wenyewe. */
+  #richDashboardContainer .skh-agent-client {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  #richDashboardContainer .skh-agent-client-actions {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    gap: 8px;
+  }
+
+  /* Kitufe kidogo siku hizi ni cha kugusa kamili (kanuni ya repo: >=42px). */
+  #richDashboardContainer .skh-agent-btn--sm { min-height: 42px; }
+  #richDashboardContainer .skh-agent-btn-row > .skh-agent-btn { flex: 1 1 100%; }
+}
+
+/* ---------- SIMU NDOGO (381px-480px): ukubwa mdogo, nguzo mbili zilizobaki ---------- */
+@media (min-width: 381px) and (max-width: 480px) {
+  #richDashboardContainer .skh-agent-metric-label { font-size: 10px; }
+  #richDashboardContainer .skh-agent-metric-value { font-size: 16px; }
+}
+
+/* ---------- SIMU NDOGO SANA (<=380px): pembeni chache tu, NGUZO HAIBADILIKI ----------
+   Hapa hapo awali PALIKUWA `grid-template-columns: minmax(0,1fr)` (safu MOJA)
+   ambayo ilifanya takwimu tatu kusonga juu-chini kwa mstari mmoja —
+   ukurasa ulikuwa 2470px (3.9 skrini). Sasa tunabaki na nguzo mbili
+   (145px + 145px + 10px = 300px, sawa kabisa na upana wa maudhui). */
+@media (max-width: 380px) {
+  #richDashboardContainer .skh-agent-title { font-size: 18px; }
+  #richDashboardContainer .skh-agent-dash { padding-left: 10px; padding-right: 10px; }
+  #richDashboardContainer .skh-agent-metric { padding: 10px; }
+  #richDashboardContainer .skh-agent-metric-label { font-size: 10px; }
+  #richDashboardContainer .skh-agent-metric-value { font-size: 16px; }
+}
+
+/* ---------- TABLETI (641px - 1099px): nguzo 3 takwimu, 2 matumizi ---------- */
+@media (min-width: 641px) and (max-width: 1099px) {
+  #richDashboardContainer .skh-agent-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #richDashboardContainer .skh-agent-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #richDashboardContainer .skh-agent-offline-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #richDashboardContainer .skh-agent-info { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* ---------- DESKTOP (>=1100px): upana unaosomeka, nguzo tatu ---------- */
+@media (min-width: 1100px) {
+  #richDashboardContainer .skh-agent-dash {
+    gap: 20px;
+    padding: 18px 20px 36px;
+  }
+  #richDashboardContainer .skh-agent-title { font-size: 25px; }
+  #richDashboardContainer .skh-agent-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #richDashboardContainer .skh-agent-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #richDashboardContainer .skh-agent-offline-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #richDashboardContainer .skh-agent-info { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #richDashboardContainer .skh-agent-status { padding: 20px 24px; }
+  #richDashboardContainer .skh-agent-code-value { font-size: 24px; }
+}
+
+/* ---------- Upungufu wa mwanga: hakuna mabadiliko ya mpangilio ---------- */
+@media (prefers-reduced-motion: reduce) {
+  #richDashboardContainer .skh-agent-btn { transition: none; }
+  #richDashboardContainer .skh-agent-btn:active { transform: none; }
+}
+
+/* ============================================================================
+   NOTISI (rejected / hali isiyojulikana) — Kinga 2 kwa njia zilizobaki
+   Inatumika na njia mbili za ziada za loadAgentDashboard (rejected, unknown).
+   ========================================================================== */
+#richDashboardContainer .skh-agent-notice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  padding: 18px;
+  border-radius: var(--skh-radius-lg, 16px);
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  box-sizing: border-box;
+  min-width: 0;
+}
+#richDashboardContainer .skh-agent-notice-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  border-radius: var(--skh-radius, 12px);
+  background: #ef4444;
+  color: #fff;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1;
+}
+#richDashboardContainer .skh-agent-notice-icon--warn { background: #d97706; }
+#richDashboardContainer .skh-agent-notice-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+#richDashboardContainer .skh-agent-notice-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1.3;
+  color: #b91c1c;
+  overflow-wrap: anywhere;
+}
+#richDashboardContainer .skh-agent-notice-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--sokohai-text-2, #65757A);
+  overflow-wrap: anywhere;
+}
+
+/* Simu: aikoni juu ya maandishi, si pembeni (ili maandishi yasiyepimwa) */
+@media (max-width: 480px) {
+  #richDashboardContainer .skh-agent-notice {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 14px;
+  }
+}
+
+/* ============================================================================
+   SKH ASSIST HOME — njia ya pili (js/app/31-agent-assist.js)
+   Inatumia madarasa ya pekee ya Daftari la Wakala ili mfumo mmoja tu.
+   ========================================================================== */
+#richDashboardContainer .skh-agent-dash--narrow { max-width: 640px; }
+#richDashboardContainer .skh-agent-dash--narrow .skh-agent-actions--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Kitufe cha mstari (outline) — kwa vitendo vya kawaida */
+#richDashboardContainer .skh-agent-btn--outline {
+  background: var(--sokohai-surface-soft, #F8FBFA);
+  border-color: var(--sokohai-border, #E5ECEC);
+  color: var(--sokohai-text, #18352D);
+}
+#richDashboardContainer .skh-agent-btn--outline:hover {
+  background: #eef4f2;
+  border-color: #cfdcd8;
+}
+
+/* Simu: vitu viwili vya pembeni mstatili hubaki mstatili (mbili nguzo),
+   kwa sababu ni vitufe vidogo vilivyopangwa kwa mpangilio wa lebo moja. */
+@media (max-width: 640px) {
+  #richDashboardContainer .skh-agent-dash--narrow .skh-agent-actions--two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

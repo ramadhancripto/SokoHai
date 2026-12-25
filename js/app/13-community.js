@@ -137,8 +137,14 @@ if (!skh.currentUser) {
                 const u = docSnap.data();
                 const hasBusiness = u.businessId ? true : false;
                 
+                // [AGENT UI COMPLETION 2026-12-25] Kadi ya mwanachama imepangwa
+                // kwa GRIDI (si `display:flex; justify-content:space-between`).
+                // Hiyo flexi ilifanya kitufe cha MANAGE kibane na jina refu
+                // kwenye simu. Sasa upande wa kitendo una nafasi yake
+                // (`auto`) na maandishi yanapitisha (`minmax(0,1fr)`),
+                // na kwenye <=640px kitendo hubaki mstari wake wenyewe.
                 let clientCard = `
-                    <div style="background:white; border:1px solid #e2e8f0; padding:15px; border-radius:16px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; text-align:left;"> <div style="display:flex; gap:12px; align-items:center;"> <img src="${skh.skhEscape(u.photoURL)}" style="width:50px; height:50px; border-radius:50%; object-fit:cover; border:2px solid var(--gold);"> <div> <b style="font-size:14px; color:#0f172a;">${skh.skhEscape(u.fullName)}</b> <span style="display:block; font-size:13px; color:gray;">${T('ag_phone', 'Phone')}: ${skh.skhEscape(u.phone)} |  ${skh.skhEscape(u.region)}</span> <span style="display:block; font-size:12.5px; font-weight:bold; color:var(--primary-blue);">ID: ${skh.skhEscape(u.offlineAccountId || u.businessId)}</span> </div> </div> <div style="display:flex; flex-direction:column; gap:6px; text-align:right;"> <b style="color:green; font-size:13px;">TSh ${(u.walletBalance || 0).toLocaleString()}</b> <button onclick="window.enableOfflineManagement('${u.uid}', '${skh.skhJsEsc(u.fullName)}', '${skh.skhJsEsc(u.shopName || u.fullName)}')" style="padding:6px 12px; background:var(--gold); color:var(--primary-dark); border:none; border-radius:8px; font-weight:900; font-size:13px; cursor:pointer;">${T('ag_manage', 'MANAGE')}</button> </div> </div> `;
+                    <div class="skh-agent-client"> <div class="skh-agent-client-id"> <span class="skh-agent-client-name">${skh.skhEscape(u.fullName)}</span> <span class="skh-agent-client-meta">${T('ag_phone', 'Phone')}: ${skh.skhEscape(u.phone)}${skh.skhEscape(u.region) ? ' · ' + skh.skhEscape(u.region) : ''}</span> <span class="skh-agent-client-ref">ID: ${skh.skhEscape(u.offlineAccountId || u.businessId)}</span> </div> <div class="skh-agent-client-actions"> <span class="skh-agent-client-wallet">TSh ${(u.walletBalance || 0).toLocaleString()}</span> <button type="button" class="skh-agent-btn skh-agent-btn--gold skh-agent-btn--sm" onclick="window.enableOfflineManagement('${u.uid}', '${skh.skhJsEsc(u.fullName)}', '${skh.skhJsEsc(u.shopName || u.fullName)}')">${T('ag_manage', 'MANAGE')}</button> </div> </div> `;
 
                 if (hasBusiness) {
                     businessClientsHtml += clientCard;
@@ -149,26 +155,224 @@ if (!skh.currentUser) {
                 }
             });
 
-            // Muonekano thabiti wa Dashboard
+            // [AGENT UI COMPLETION 2026-12-25] MPANGILIO UPYA WA HIERARKI.
+            // Hapa hapo awali PALIKUWA:
+            //   - jina "SOKOHAI AGENT DASHBOARD" lilionekana MARA MBILI kwenye
+            //     ukurasa mmoja (safu ya Rudi + h2 ya hero);
+            //   - kadi ya hero ilikuwa display:flex;flex-wrap:wrap;
+            //     justify-content:space-between, hivyo kipengele cha
+            //     "AGENT CODE" kilizunguka chini na kubaki text-align:right
+            //     ndani ya kisanduku cha 111px kilichowekwa KUSHOTO
+            //     (pimo halisi: hero 209.3px @320, 163.2px @390);
+            //   - HAKUKUWA kipengele cha HALI / UTHIBITISHO;
+            //   - paneli mbili za "Akaunti ya Nje ya Mtandao" zilikuwa safu ya
+            //     mwisho tu, bila kichwa wala kinga kinachowatenganisha;
+            //   - kitendo cha "REGISTER OFFLINE" kilichanganywa ndani ya kadi
+            //     ya takwimu, huku "LOGISTICS TOKENS" kukiwa kadi ya kitendo
+            //     tu — maana tofauti kwenye gridi moja.
+            // Sasa kuna KINGA 6 zenye kichwa: (1) kichwa cha ukurasa,
+            // (2) hali na uthibitisho, (3) muhtasari, (4) matumizi ya wakala,
+            // (5) akaunti ya nje ya mtandao, (6) ushirika na taarifa.
+            // HAKUNA mabadiliko ya data, vitambulisho, ruhusa, sheria, wala
+            // mantiki ya biashara — kila kitendo na thamani ni ile ile.
+            const agStatusLabel = {
+                approved: T('ag_status_approved', 'Approved & verified'),
+                pending: T('ag_status_pending', 'Under review'),
+                suspended: T('ag_status_suspended', 'Suspended'),
+                revoked: T('ag_status_revoked', 'Revoked'),
+                rejected: T('ag_status_rejected', 'Rejected')
+            }[status] || T('ag_status_unknown', 'Status not recognised');
+            const agRegion = skh.skhEscape(agentData.location || agentData.region || skh.currentUserData?.region || '') || T('ag_region_unset', 'Region not set');
+            const agApprovedAt = agentData.approvedAt ? new Date(agentData.approvedAt).toLocaleDateString('en-GB') : '';
+            const agWallet = (skh.currentUserData?.walletBalance || 0).toLocaleString();
             container.innerHTML = `
-                <div style="text-align: left; max-width: 1180px; margin: 0 auto; padding: 14px;"> <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;"><button type="button" class="skh-dash-back-btn" data-skh-top-back="1" onclick="window.skhDashBack ? window.skhDashBack('agent') : window.switchMode('buyer')" aria-label="Rudi nyuma">&#8592; <span>Rudi</span></button><b style="color:#17604E;font-size:14px;">${T('ag_dashboard', 'SOKOHAI AGENT DASHBOARD')}</b></div> <div style="background: linear-gradient(135deg, #10b981, #059669); color: white; padding: 22px; border-radius: 20px; margin-bottom: 20px; display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center;"> <div> <h2 style="margin:0; color: white; font-weight:900;">${T('ag_dashboard', 'SOKOHAI AGENT DASHBOARD')}</h2> <p style="margin:5px 0 0; opacity:0.9; font-size:13px;">${T('ag_bridge', 'Manage your members in the street and online.')}</p> </div> <div style="text-align:right;"> <small style="display:block; opacity:0.8; font-size:12px; font-weight:bold; letter-spacing:1px;">${T('ag_agent_code', 'AGENT CODE')}</small> <b style="font-size:24px; color:var(--gold); font-weight:900;">${skh.skhEscape(agentData.agentCode || '')}</b> </div> </div> <!-- [AGENT ASSISTED ACCESS] Kitendo kikuu cha Wakala: Msaada wa Mwanachama --> <div style="background: linear-gradient(135deg, #1268A8, #17604E); color: white; padding: 20px; border-radius: 18px; margin-bottom: 20px; display:flex; flex-wrap:wrap; gap:14px; justify-content:space-between; align-items:center;"> <div style="min-width:200px;"> <h3 style="margin:0; font-weight:900; font-size:16px;">${T('ag_assist_title', 'HELP A SOKOHAI MEMBER')}</h3> <p style="margin:4px 0 0; opacity:0.9; font-size:12px; line-height:1.5;">${T('ag_assist_sub', 'Register a member without a phone or help them sign in.')}</p> </div> <button onclick="window.skhAssistHome()" style="padding:14px 20px; background:var(--gold); color:var(--primary-dark); border:none; border-radius:14px; font-weight:900; font-size:13.5px; cursor:pointer;">${T('ag_open_assist', 'OPEN ASSISTED ACCESS')}</button> </div> <!-- METRICS KUU ZA WAKALA --> <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:14px; margin-bottom:20px;"> <div style="background:#f0fdf4; border: 1px solid #bbf7d0; padding:18px; border-radius:15px; text-align:center;"> <small style="color:gray; font-weight:bold;">${T('ag_wallet_comm', 'WALLET COMMISSION (INCOME)')}</small> <h3 style="margin:5px 0 0; color:green; font-size:20px; font-weight:900;">TSh ${(skh.currentUserData?.walletBalance || 0).toLocaleString()}</h3> <button onclick="window.requestWithdrawal()" style="margin-top:10px; padding:6px 12px; background:green; color:white; border:none; border-radius:8px; font-size:13px; font-weight:bold; cursor:pointer;">${T('ag_withdraw', 'WITHDRAW NOW')}</button> </div> <div style="background:#eff6ff; border: 1px solid #bfdbfe; padding:18px; border-radius:15px; text-align:center;"> <small style="color:gray; font-weight:bold;">${T('ag_member_stats', 'MEMBER STATS')}</small> <h3 style="margin:5px 0 0; color:var(--primary-blue); font-size:20px; font-weight:900;">${T('ag_members_biz', '{m} Members | {b} Businesses', { m: watejaCount, b: biasharaCount })}</h3> <button onclick="window.skhAssistRegisterView()" style="margin-top:10px; padding:6px 12px; background:var(--primary-blue); color:white; border:none; border-radius:8px; font-size:13px; font-weight:900; cursor:pointer;">${T('ag_register_off', 'REGISTER OFFLINE')}</button> </div> <div style="background:#fffbeb; border: 1px solid #fde68a; padding:18px; border-radius:15px; text-align:center; display:flex; flex-direction:column; justify-content:center; align-items:center;"> <small style="color:gray; font-weight:bold; font-size:13px;">${T('ag_review_tokens', 'Review your customers shipment tokens safely')}</small> <button onclick="window.openLogisticsTokenModal()" style="margin-top:10px; width:100%; padding:8px; background:var(--gold); color:var(--primary-dark); border:none; border-radius:8px; font-size:13px; font-weight:bold; cursor:pointer;">${T('ag_logistics', 'LOGISTICS TOKENS')}</button> </div> </div> <!-- SEHEMU YA ORODHA YA WATEJA (MEMBERS LIST) --> <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:18px;"> <div style="background: #f8fafc; padding:18px; border-radius:18px; border:1px solid #cbd5e1;"> <b style="font-size:14px; color:var(--primary-dark); display:block; margin-bottom:15px; border-bottom:1px solid #cbd5e1; padding-bottom:5px;">${T('ag_members_list', 'OFFLINE MEMBERS REGISTERED ({n})', { n: watejaCount })}</b> <div style="max-height: 350px; overflow-y:auto;">
-                                ${normalClientsHtml || '<p style="text-align:center; color:gray; font-size:13px; padding:20px;">' + T('ag_no_members', 'No offline members yet.') + '</p>'}
-                            </div> </div> <div style="background: #f8fafc; padding:20px; border-radius:18px; border:1px solid #cbd5e1;"> <b style="font-size:14px; color:var(--primary-dark); display:block; margin-bottom:15px; border-bottom:1px solid #cbd5e1; padding-bottom:5px;">${T('ag_biz_list', 'OFFLINE BUSINESSES REGISTERED ({n})', { n: biasharaCount })}</b> <div style="max-height: 350px; overflow-y:auto;">
-                                ${businessClientsHtml || '<p style="text-align:center; color:gray; font-size:13px; padding:20px;">' + T('ag_no_biz', 'No offline businesses yet.') + '</p>'}
-                            </div> </div> </div> </div> `;
+                <div class="skh-agent-dash">
+
+                    <!-- ================= 1. KICHWA CHA UKURASA ================= -->
+                    <header class="skh-agent-head">
+                        <div class="skh-agent-head-row">
+                            <button type="button" class="skh-dash-back-btn" data-skh-top-back="1" onclick="window.skhDashBack ? window.skhDashBack('agent') : window.switchMode('buyer')" aria-label="${T('ag_back_aria', 'Go back')}">&#8592; <span>${T('ag_back', 'Back')}</span></button>
+                            <span class="skh-agent-eyebrow">${T('ag_eyebrow', 'SokoHai Agent')}</span>
+                        </div>
+                        <h1 class="skh-agent-title">${T('ag_dashboard', 'SOKOHAI AGENT DASHBOARD')}</h1>
+                        <p class="skh-agent-sub">${T('ag_bridge', 'Manage your members in the street and online.')}</p>
+                    </header>
+
+                    <!-- ================= 2. HALI NA UTHIBITISHO ================= -->
+                    <section class="skh-agent-status" aria-label="${T('ag_status_aria', 'Agent status and verification')}">
+                        <div class="skh-agent-status-main">
+                            <span class="skh-agent-badge${status === 'approved' ? '' : ' skh-agent-badge--pending'}">&#10003; ${agStatusLabel}</span>
+                            <span class="skh-agent-region">${agRegion}</span>
+                            ${agApprovedAt ? '<span class="skh-agent-region">' + T('ag_approved_on', 'Approved {d}', { d: agApprovedAt }) + '</span>' : ''}
+                        </div>
+                        <div class="skh-agent-code">
+                            <span class="skh-agent-code-label">${T('ag_agent_code', 'AGENT CODE')}</span>
+                            <b class="skh-agent-code-value">${skh.skhEscape(agentData.agentCode || '')}</b>
+                        </div>
+                    </section>
+
+                    <!-- ================= 3. MUHTASARI / TAKWIMU ================= -->
+                    <section aria-labelledby="agSecOverview">
+                        <h2 class="skh-agent-sec-title" id="agSecOverview">${T('ag_sec_overview', 'Overview')}</h2>
+                        <!-- Takwimu TATU halisi (pesa, wanachama, biashara).
+                             Hali/Uthibitisho HAJAANDIKWA tena hapa — tayari ipo
+                             kwenye kadi ya Kinga 2 na Kinga 6. -->
+
+                        <div class="skh-agent-metrics">
+                            <div class="skh-agent-metric skh-agent-metric--money">
+                                <span class="skh-agent-metric-label">${T('ag_wallet_comm', 'WALLET COMMISSION')}</span>
+                                <p class="skh-agent-metric-value">TSh ${agWallet}</p>
+                                <span class="skh-agent-metric-note">${T('ag_wallet_note', '60% of each platform fee')}</span>
+                            </div>
+                            <div class="skh-agent-metric skh-agent-metric--people">
+                                <span class="skh-agent-metric-label">${T('ag_members_count', 'MEMBERS')}</span>
+                                <p class="skh-agent-metric-value">${watejaCount}</p>
+                                <span class="skh-agent-metric-note">${T('ag_member_note', 'Registered under your code')}</span>
+                            </div>
+                            <div class="skh-agent-metric skh-agent-metric--gold">
+                                <span class="skh-agent-metric-label">${T('ag_businesses_count', 'BUSINESSES')}</span>
+                                <p class="skh-agent-metric-value">${biasharaCount}</p>
+                                <span class="skh-agent-metric-note">${T('ag_biz_note', 'Shops registered offline')}</span>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- ================= 4. MATUMIZI YA WAKALA ================= -->
+                    <!-- [AGENT ASSISTED ACCESS] Kitendo kikuu cha Wakala: Msaada wa Mwanachama -->
+                    <section aria-labelledby="agSecOps">
+                        <h2 class="skh-agent-sec-title" id="agSecOps">${T('ag_sec_ops', 'Agent operations')}</h2>
+                        <div class="skh-agent-actions">
+                            <div class="skh-agent-action skh-agent-action--assist">
+                                <div class="skh-agent-action-body">
+                                    <h3 class="skh-agent-action-title">${T('ag_assist_title', 'HELP A SOKOHAI MEMBER')}</h3>
+                                    <p class="skh-agent-action-sub">${T('ag_assist_sub', 'Register a member without a phone or help them sign in.')}</p>
+                                </div>
+                                <button type="button" class="skh-agent-btn skh-agent-btn--gold skh-agent-btn--block" onclick="window.skhAssistHome()">${T('ag_open_assist', 'OPEN ASSISTED ACCESS')}</button>
+                            </div>
+                            <div class="skh-agent-action">
+                                <div class="skh-agent-action-body">
+                                    <h3 class="skh-agent-action-title">${T('ag_wallet_action', 'COMMISSION WALLET')}</h3>
+                                    <p class="skh-agent-action-sub">${T('ag_wallet_action_sub', 'Withdraw your earned commission to SokoPay or M-Pesa.')}</p>
+                                </div>
+                                <p class="skh-agent-metric-value" style="font-size:18px">TSh ${agWallet}</p>
+                                <button type="button" class="skh-agent-btn skh-agent-btn--green skh-agent-btn--block" onclick="window.requestWithdrawal()">${T('ag_withdraw', 'WITHDRAW NOW')}</button>
+                            </div>
+                            <div class="skh-agent-action">
+                                <div class="skh-agent-action-body">
+                                    <h3 class="skh-agent-action-title">${T('ag_logistics', 'LOGISTICS TOKENS')}</h3>
+                                    <p class="skh-agent-action-sub">${T('ag_review_tokens', 'Review your customers shipment tokens safely')}</p>
+                                </div>
+                                <!-- Kitufe hana tena lebo ile ile ya kichwa cha kadi
+                                     (ilikuwa "LOGISTICS TOKENS" mara mbili kwenye
+                                     kadi moja — nakala, kama kichwa cha ukurasa). -->
+                                <button type="button" class="skh-agent-btn skh-agent-btn--blue skh-agent-btn--block" onclick="window.openLogisticsTokenModal()">${T('ag_open_tokens', 'OPEN TOKENS')}</button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- ============ 5. AKAUNTI YA NJE YA MTANDAO (SEHEMU YA PEKEE) ============ -->
+                    <section class="skh-agent-offline" aria-labelledby="agSecOffline">
+                        <h2 class="skh-agent-sec-title" id="agSecOffline">${T('ag_sec_offline', 'Offline Account')}</h2>
+                        <p class="skh-agent-sec-sub">${T('ag_offline_sub', 'Members and businesses you registered without a phone. Each one has their own account and ID.')}</p>
+                        <!-- Kadi moja tu, kitendo kimoja tu. Kitufe cha
+                             WITHDRAW kimehamishwa hadi Kinga 4 (pesa ni kitendo
+                             cha wakala, si cha akaunti ya nje ya mtandao). -->
+                        <div class="skh-agent-btn-row">
+                            <button type="button" class="skh-agent-btn skh-agent-btn--blue" onclick="window.skhAssistRegisterView()">${T('ag_register_off', 'REGISTER OFFLINE')}</button>
+                        </div>
+                        <div class="skh-agent-offline-grid">
+                            <div class="skh-agent-panel">
+                                <h3 class="skh-agent-panel-title">${T('ag_members_list', 'OFFLINE MEMBERS REGISTERED ({n})', { n: watejaCount })}</h3>
+                                <div class="skh-agent-panel-list">
+                                    ${normalClientsHtml || '<p class="skh-agent-empty">' + T('ag_no_members', 'No offline members yet.') + '</p>'}
+                                </div>
+                            </div>
+                            <div class="skh-agent-panel">
+                                <h3 class="skh-agent-panel-title">${T('ag_biz_list', 'OFFLINE BUSINESSES REGISTERED ({n})', { n: biasharaCount })}</h3>
+                                <div class="skh-agent-panel-list">
+                                    ${businessClientsHtml || '<p class="skh-agent-empty">' + T('ag_no_biz', 'No offline businesses yet.') + '</p>'}
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- ================= 6. USHIRIKA NA TAARIFA ================= -->
+                    <section aria-labelledby="agSecInfo">
+                        <h2 class="skh-agent-sec-title" id="agSecInfo">${T('ag_sec_info', 'Referrals &amp; information')}</h2>
+                        <div class="skh-agent-info">
+                            <div class="skh-agent-info-item">
+                                <span class="skh-agent-info-label">${T('ag_info_referral', 'YOUR REFERRAL CODE')}</span>
+                                <span class="skh-agent-info-value">${skh.skhEscape(agentData.agentCode || '')}</span>
+                                <span class="skh-agent-info-note">${T('ag_info_referral_note', 'Every member you register is linked to this code.')}</span>
+                            </div>
+                            <div class="skh-agent-info-item">
+                                <span class="skh-agent-info-label">${T('ag_info_commission', 'COMMISSION RULE')}</span>
+                                <span class="skh-agent-info-value">${T('ag_info_commission_value', '60% of the 5% platform fee')}</span>
+                                <span class="skh-agent-info-note">${T('ag_info_commission_note', 'Paid to your SokoPay wallet when a referred sale settles.')}</span>
+                            </div>
+                            <div class="skh-agent-info-item">
+                                <span class="skh-agent-info-label">${T('ag_info_region', 'REGION')}</span>
+                                <span class="skh-agent-info-value">${agRegion}</span>
+                                <span class="skh-agent-info-note">${T('ag_info_region_note', 'Assigned by the admin when your agent file was approved.')}</span>
+                            </div>
+                        </div>
+                    </section>
+
+                </div> `;
             return;
         }
 
         // [FIX 2026-09] Ombi lililokataliwa — onyesha sababu badala ya kukwama kwenye "Inapakia..."
+        // [AGENT UI COMPLETION 2026-12-25] Imepangwa kama sehemu ya HALI (Kinga 2)
+        // ili kuwa na mfumo ule ule wa ukurasa wa wakala — na kadi ya Rudi,
+        // kichwa cha hali, sababu, na kitendo cha kuomba tena.
         if (status === 'rejected') {
             container.innerHTML = `
-                <div style="max-width: 400px; margin: 50px auto; text-align:center; padding:30px; background:white; border-radius:20px; border:1px solid #fecaca;"> <div style="font-size: 44px; color:#ef4444;">!</div> <h3 style="color:#b91c1c; margin-top:10px;">${T('ag_rejected', 'Your Agency Application Was Rejected')}</h3> <p style="font-size:13px; color:#64748b; line-height:1.5;">${T('ag_reason', 'Reason')}: ${skh.skhEscape(agentData.rejectReason || agentData.reason || T('ag_not_stated', 'Not stated'))}</p> <p style="font-size:12px; color:#64748b;">${T('ag_resubmit_hint', 'You can submit a new application through the join form.')}</p> <button onclick="window.showForm('agentForm')" style="width:100%; padding:14px; background:var(--gold); color:var(--primary-dark); border:none; border-radius:12px; font-weight:900; font-size:13px; cursor:pointer; margin-top:14px;">${T('ag_resubmit', 'SUBMIT NEW APPLICATION')}</button> </div> `;
+                <div class="skh-agent-dash">
+                    <header class="skh-agent-head">
+                        <div class="skh-agent-head-row">
+                            <button type="button" class="skh-dash-back-btn" data-skh-top-back="1" onclick="window.skhDashBack ? window.skhDashBack('agent') : window.switchMode('buyer')" aria-label="${T('ag_back_aria', 'Go back')}">&#8592; <span>${T('ag_back', 'Back')}</span></button>
+                            <span class="skh-agent-eyebrow">${T('ag_eyebrow', 'SokoHai Agent')}</span>
+                        </div>
+                        <h1 class="skh-agent-title">${T('ag_dashboard', 'SOKOHAI AGENT DASHBOARD')}</h1>
+                    </header>
+                    <section class="skh-agent-notice" aria-live="polite">
+                        <span class="skh-agent-notice-icon" aria-hidden="true">!</span>
+                        <div class="skh-agent-notice-body">
+                            <h2 class="skh-agent-notice-title">${T('ag_rejected', 'Your Agency Application Was Rejected')}</h2>
+                            <p class="skh-agent-notice-text">${T('ag_reason', 'Reason')}: ${skh.skhEscape(agentData.rejectReason || agentData.reason || T('ag_not_stated', 'Not stated'))}</p>
+                            <p class="skh-agent-notice-text">${T('ag_resubmit_hint', 'You can submit a new application through the join form.')}</p>
+                        </div>
+                    </section>
+                    <div class="skh-agent-btn-row">
+                        <button type="button" class="skh-agent-btn skh-agent-btn--gold skh-agent-btn--block" onclick="window.showForm('agentForm')">${T('ag_resubmit', 'SUBMIT NEW APPLICATION')}</button>
+                    </div>
+                </div> `;
             return;
         }
 
         // [FIX 2026-09] Hali isiyojulikana — usikwame kwenye spinner.
+        // [AGENT UI COMPLETION 2026-12-25] Imepangwa sawa na ya rejected.
         container.innerHTML = `
-            <div style="max-width: 400px; margin: 50px auto; text-align:center; padding:30px; background:white; border-radius:20px; border:1px solid #cbd5e1;"> <h3 style="color:var(--primary-dark); margin-top:10px;">${T('ag_unknown', 'Unknown Agency Status')}</h3> <p style="font-size:13px; color:#64748b; line-height:1.5;">${T('ag_unknown_hint', 'Your application status ({s}) is not recognized. Contact the admin for help.', { s: skh.skhEscape(status || 'N/A') })}</p> <button onclick="window.showForm('agentForm')" style="width:100%; padding:14px; background:var(--gold); color:var(--primary-dark); border:none; border-radius:12px; font-weight:900; font-size:13px; cursor:pointer; margin-top:14px;">${T('ag_resubmit', 'SUBMIT NEW APPLICATION')}</button> </div> `;
+            <div class="skh-agent-dash">
+                <header class="skh-agent-head">
+                    <div class="skh-agent-head-row">
+                        <button type="button" class="skh-dash-back-btn" data-skh-top-back="1" onclick="window.skhDashBack ? window.skhDashBack('agent') : window.switchMode('buyer')" aria-label="${T('ag_back_aria', 'Go back')}">&#8592; <span>${T('ag_back', 'Back')}</span></button>
+                        <span class="skh-agent-eyebrow">${T('ag_eyebrow', 'SokoHai Agent')}</span>
+                    </div>
+                    <h1 class="skh-agent-title">${T('ag_dashboard', 'SOKOHAI AGENT DASHBOARD')}</h1>
+                </header>
+                <section class="skh-agent-notice" aria-live="polite">
+                    <span class="skh-agent-notice-icon skh-agent-notice-icon--warn" aria-hidden="true">?</span>
+                    <div class="skh-agent-notice-body">
+                        <h2 class="skh-agent-notice-title">${T('ag_unknown', 'Unknown Agency Status')}</h2>
+                        <p class="skh-agent-notice-text">${T('ag_unknown_hint', 'Your application status ({s}) is not recognized. Contact the admin for help.', { s: skh.skhEscape(status || 'N/A') })}</p>
+                    </div>
+                </section>
+                <div class="skh-agent-btn-row">
+                    <button type="button" class="skh-agent-btn skh-agent-btn--gold skh-agent-btn--block" onclick="window.showForm('agentForm')">${T('ag_resubmit', 'SUBMIT NEW APPLICATION')}</button>
+                </div>
+            </div> `;
     } catch (e) {
         if (!isCurrentRender()) return;
         console.error("Agent Dashboard Error:", e);

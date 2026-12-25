@@ -544,10 +544,43 @@ import { skh } from './00-bootstrap.js';
     window.skhAssistHome = function () {
         var c = document.getElementById('richDashboardContainer');
         if (!c) return;
-        c.innerHTML = '<div style="max-width:640px; margin:0 auto;">' + '  <div style="background:#fff; color:#18352D; border:1px solid #D5E2DE; box-shadow:0 3px 14px rgba(24,53,45,.07); border-radius:20px; padding:24px; margin-bottom:18px;">' + '    <h2 style="margin:0 0 6px; font-weight:900;">Msaada wa Mwanachama</h2>' + '    <p style="margin:0; font-size:12px; opacity:0.85; line-height:1.5;">Sajili mwanachama asiye na simu, au msaidie aliyepo kuingia.</p>' + '  </div>' + '  <button onclick="window.skhAssistRegisterView()" style="width:100%; padding:18px; background:#18A982; color:#fff; border:none; border-radius:16px; font-weight:900; font-size:15px; cursor:pointer; margin-bottom:12px;">SAJILI MWANACHAMA MPYA (ASIYE NA SIMU)</button>' + '  <button onclick="window.skhAssistLoginView()" style="width:100%; padding:18px; background:#18A982; color:#fff; border:none; border-radius:16px; font-weight:900; font-size:15px; cursor:pointer; margin-bottom:12px;">SAIDIA MWANACHAMA ALIYEPO (INGIA)</button>' + '  <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">' + '    <button onclick="window.skhAssistMembersView()" style="padding:14px; background:#f8fafc; color:#0f172a; border:1px solid #cbd5e1; border-radius:14px; font-weight:bold; font-size:13px; cursor:pointer;">WANACHAMA WANGU</button>' + '    <button onclick="window.skhAssistActivityView()" style="padding:14px; background:#f8fafc; color:#0f172a; border:1px solid #cbd5e1; border-radius:14px; font-weight:bold; font-size:13px; cursor:pointer;">KUMBUKUMBU (AUDIT)</button>' +
-  '  </div>' +
-  '  <button onclick="window.skhAgentMonitorView()" style="width:100%; margin-top:12px; padding:14px; background:#EAF3FA; color:#0B4F7A; border:1px solid #D6E8F5; border-radius:14px; font-weight:bold; font-size:13px; cursor:pointer;">UFUATILIAJI WA SHUGHULI ZA WANACHAMA</button>' +
-  '  <div style="display:none">' + '  </div>' + '  <button onclick="window.loadAgentDashboard()" style="width:100%; margin-top:12px; padding:12px; background:#e2e8f0; color:#475569; border:none; border-radius:12px; font-weight:bold; cursor:pointer;">RUDI KWENYE DAFTARI LA WAKALA</button>' + '</div>';
+        // [AGENT UI COMPLETION 2026-12-25] Hii ndiyo NJIA YA PILI inayounganisha
+        // ukurasa huu (max-width 640px) ndani ya #richDashboardContainer.
+        // Ilitumia vitu vyake vya kujitegemea ambavyo HAVYOKUFANANA na
+        // mpangilio wa Daftari la Wakala: hakukuwa kitufe cha Rudi,
+        // ukurasa ulianza kwa 0px (kizuizi), na gridi ya `1fr 1fr`
+        // ilibana na herufi kubwa kwenye simu. Sasa unatumia madarasa
+        // ya `css/93-agent-dashboard.css` — mfumo mmoja, ukubwa wa
+        // kugusa mmoja (42px), na mpaka wa pembeni ule ule.
+        // Vitu vyote na vitambulisho havijabadilika.
+        c.innerHTML = '<div class="skh-agent-dash skh-agent-dash--narrow">' +
+          '  <header class="skh-agent-head">' +
+          '    <div class="skh-agent-head-row">' +
+          '      <button type="button" class="skh-dash-back-btn" data-skh-top-back="1" onclick="window.loadAgentDashboard()" aria-label="Rudi kwenye daftari la Wakala">&#8592; <span>Rudi</span></button>' +
+          '      <span class="skh-agent-eyebrow">SokoHai Agent</span>' +
+          '    </div>' +
+          '    <h1 class="skh-agent-title">Msaada wa Mwanachama</h1>' +
+          '    <p class="skh-agent-sub">Sajili mwanachama asiye na simu, au msaidie aliyepo kuingia.</p>' +
+          '  </header>' +
+          '  <section aria-labelledby="skhAssistActionsTitle">' +
+          '    <h2 class="skh-agent-sec-title" id="skhAssistActionsTitle">Chagua hatua</h2>' +
+          '    <div class="skh-agent-actions">' +
+          '      <button type="button" class="skh-agent-btn skh-agent-btn--green skh-agent-btn--block" onclick="window.skhAssistRegisterView()">SAJILI MWANACHAMA MPYA (ASIYE NA SIMU)</button>' +
+          '      <button type="button" class="skh-agent-btn skh-agent-btn--green skh-agent-btn--block" onclick="window.skhAssistLoginView()">SAIDIA MWANACHAMA ALIYEPO (INGIA)</button>' +
+          '    </div>' +
+          '  </section>' +
+          '  <section class="skh-agent-offline" aria-labelledby="skhAssistMembersTitle">' +
+          '    <h2 class="skh-agent-sec-title" id="skhAssistMembersTitle">Wanachama na kumbukumbu</h2>' +
+          '    <div class="skh-agent-actions skh-agent-actions--two">' +
+          '      <button type="button" class="skh-agent-btn skh-agent-btn--outline skh-agent-btn--block" onclick="window.skhAssistMembersView()">WANACHAMA WANGU</button>' +
+          '      <button type="button" class="skh-agent-btn skh-agent-btn--outline skh-agent-btn--block" onclick="window.skhAssistActivityView()">KUMBUKUMBU (AUDIT)</button>' +
+          '    </div>' +
+          '  </section>' +
+          '  <section aria-labelledby="skhAssistMonitorTitle">' +
+          '    <h2 class="skh-agent-sec-title" id="skhAssistMonitorTitle">Ufuatiliaji</h2>' +
+          '    <button type="button" class="skh-agent-btn skh-agent-btn--blue skh-agent-btn--block" onclick="window.skhAgentMonitorView()">UFUATILIAJI WA SHUGHULI ZA WANACHAMA</button>' +
+          '  </section>' +
+          '</div>';
     };
 
     window.skhAssistRegisterView = function () {
