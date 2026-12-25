@@ -112,7 +112,7 @@
     "test:nav-card": "node tools/test_nav_card_balance.mjs"
   },
   "dependencies": {
-    "acorn": "^8.19.0",
+    "acorn": "^8.19.2",
     "firebase": "^13.4.0",
     "firebase-tools": "^15.36.0"
   }
