@@ -561,13 +561,11 @@ window.searchPosProductsLive = function() {
         clearTimeout(__posDebounceTimer);
         __posDebounceTimer = setTimeout(async () => {
             try {
-                const q = skh.query(skh.collection(skh.db, "products"), skh.where("userId", "==", shopOwnerId));
-                const snap = await skh.getDocs(q);
-                const fresh = [];
-                snap.forEach(docSnap => {
-                    const d = docSnap.data();
-                    if (d) { d.id = docSnap.id; fresh.push(d); }
-                });
+                /* [IDENTITY-RECOVERY] Canonical + legacy owner fields; cache ya POS
+                   inabaki kwa shopOwnerId (kipekee kwa akaunti hii ya kifaa). */
+                const ownedPos = await skh.getOwnedDocs('products', shopOwnerId, { legacyFields: ['sellerId', 'ownerId'], pageSize: 300, maxPages: 2, legacyLimit: 300 });
+                if (ownedPos.failed) throw new Error('products-unavailable');
+                const fresh = ownedPos.items;
                 try { skh.localStorage.setItem('sokohai_pos_products_' + shopOwnerId, JSON.stringify(fresh)); } catch(e) {}
 
                 // Re-chora ikiwa mtu bado ameandika query ile ile
@@ -624,13 +622,10 @@ window.warmPosProductsCache = async function() {
     if (!navigator.onLine) return; // Offline — tumia cache iliyopo tayari kwenye simu
 
     try {
-        const q = skh.query(skh.collection(skh.db, "products"), skh.where("userId", "==", shopOwnerId));
-        const snap = await skh.getDocs(q);
-        const fresh = [];
-        snap.forEach(docSnap => {
-            const d = docSnap.data();
-            if (d) { d.id = docSnap.id; fresh.push(d); }
-        });
+        /* [IDENTITY-RECOVERY] Cache ya POS sasa inajumuisha bidhaa za legacy (sellerId/ownerId) za muuzaji huyu. */
+        const ownedWarm = await skh.getOwnedDocs('products', shopOwnerId, { legacyFields: ['sellerId', 'ownerId'], pageSize: 300, maxPages: 2, legacyLimit: 300 });
+        if (ownedWarm.failed) throw new Error('products-unavailable');
+        const fresh = ownedWarm.items;
         try { skh.localStorage.setItem('sokohai_pos_products_' + shopOwnerId, JSON.stringify(fresh)); } catch(e) {}
     } catch(err) {
         console.warn('POS cache warm error (tunaendelea na cache ya simu):', err && err.message);
@@ -2121,15 +2116,15 @@ window.searchProductForTransfer = async function() {
     }
 
     const ownerUid = skh.currentUserData?.shopOwnerUid || skh.currentUser.uid;
-    const q = skh.query(skh.collection(skh.db, "products"), skh.where("userId", "==", ownerUid));
-    const snap = await skh.getDocs(q);
+    /* [IDENTITY-RECOVERY] Bidhaa za legacy (sellerId/ownerId) pia zinaweza kuhamishiwa. */
+    const ownedTransfer = await skh.getOwnedDocs('products', ownerUid, { legacyFields: ['sellerId', 'ownerId'], pageSize: 300, maxPages: 2, legacyLimit: 300 });
+    if (ownedTransfer.failed) { resultsDiv.innerHTML = '<p style="padding:10px; font-size:13px; color:gray; text-align:center;">Bidhaa hazikupakiwa — jaribu tena.</p>'; return; }
 
     let html = '';
-    snap.forEach(docSnap => {
-        const d = docSnap.data();
-        if (d.title.toLowerCase().includes(queryStr)) {
+    ownedTransfer.items.forEach(d => {
+        if (d && d.title && d.title.toLowerCase().includes(queryStr)) {
             html += `
-                <div onclick="window.selectProductForTransfer('${docSnap.id}', '${d.title}', ${d.stock || 0})" style="padding:10px; border-bottom:1px solid #eee; cursor:pointer; background:white; font-size:12px;"> <b> ${d.title}</b> (Stock: ${d.stock || 0} Pcs)
+                <div onclick="window.selectProductForTransfer('${d.id}', '${d.title}', ${d.stock || 0})" style="padding:10px; border-bottom:1px solid #eee; cursor:pointer; background:white; font-size:12px;"> <b> ${d.title}</b> (Stock: ${d.stock || 0} Pcs)
                 </div>`;
         }
     });
@@ -2464,13 +2459,14 @@ window.searchProductsForReturnLive = function() {
 
     // Online: sasisha stock ya hivi karibuni
     if (navigator.onLine) {
-        skh.getDocs(skh.query(skh.collection(skh.db, "products"), skh.where("userId", "==", ownerUid))).then(snap => {
+        /* [IDENTITY-RECOVERY] Online refresh inajumuisha bidhaa za legacy (sellerId/ownerId). */
+        skh.getOwnedDocs('products', ownerUid, { legacyFields: ['sellerId', 'ownerId'], pageSize: 300, maxPages: 2, legacyLimit: 300 }).then(owned => {
+            if (owned.failed) return;
             const cur = (document.getElementById('posSearchReturnInp') || {}).value;
             if (!cur || cur.trim().toLowerCase() !== queryStr) return;
             items = []; const seen2 = {};
-            snap.forEach(docSnap => {
-                const d = docSnap.data();
-                if (d) { d.id = docSnap.id; const pool = `${d.title||''} ${d.barcode||''} ${d.sku||''}`.toLowerCase(); if (skhPosMatch(pool, queryStr)) { seen2[d.id] = true; items.push(d); } }
+            owned.items.forEach(d => {
+                if (d) { const pool = `${d.title||''} ${d.barcode||''} ${d.sku||''}`.toLowerCase(); if (skhPosMatch(pool, queryStr)) { seen2[d.id] = true; items.push(d); } }
             });
             draw();
         }).catch(() => {});

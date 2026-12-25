@@ -2417,6 +2417,27 @@ window.loadHubDetailedMyServices = async function (loadMore) {
         const docs = snap.docs || [];
         page.cursor = docs.length ? docs[docs.length - 1] : page.cursor;
         page.hasMore = docs.length === 40;
+        /* [IDENTITY-RECOVERY 2026-12-25] Huduma za zamani (sellerId/ownerId-only) huongezwa
+           kwenye mzigo wa kwanza tu (paging ya canonical hubaki vile vile). Best-effort:
+           kushindwa kwa legacy hakumfichi mtumiaji orodha ya canonical. */
+        if (!loadMore) {
+            try {
+                const CO = (typeof globalThis !== 'undefined' && globalThis.SKHCanonicalOwnership) || null;
+                const svcSpec = (CO && CO.OWNER_SPECS) ? CO.OWNER_SPECS.services : { canonical: 'userId', aliases: ['sellerId', 'ownerId'] };
+                const legacyRows = [];
+                for (const lf of ['sellerId', 'ownerId']) {
+                    try {
+                        const ls = await skh.getDocs(skh.query(skh.collection(skh.db, 'services'), skh.where(lf, '==', uid), skh.limit(100)));
+                        ls.forEach(d => legacyRows.push({ id: d.id, data: d.data() || {} }));
+                    } catch (e) { /* legacy ni nyongeza tu */ }
+                }
+                const merged = CO ? CO.mergeOwnedListings(legacyRows, uid, svcSpec) : legacyRows.filter(r => !r.data.userId || r.data.userId === uid);
+                const have = new Set(docs.map(d => d.id));
+                merged.forEach(row => {
+                    if (!have.has(row.id)) { have.add(row.id); docs.push({ id: row.id, data: () => row }); }
+                });
+            } catch (e) { /* huduma za canonical tayari zipo */ }
+        }
         let html = '';
 
         docs.forEach(docSnap => {
@@ -2461,7 +2482,10 @@ window.skhSetServicePublication = async function (id, state) {
         var snap = await skh.getDoc(ref);
         if (!snap || (snap.exists && !snap.exists())) throw new Error('Huduma haipo tena.');
         var data = (snap.data && snap.data()) || {};
-        var owner = String(data.userId || '');
+        /* [IDENTITY-RECOVERY] Mmiliki = canonical userId; huduma ya zamani inaweza
+           kubeba sellerId/ownerId tu. Umiliki unaopingana (userId x sellerId) hukataliwa. */
+        var owner = String(data.userId || data.sellerId || data.ownerId || '');
+        if (data.userId && data.sellerId && String(data.userId) !== String(data.sellerId)) throw new Error('Huduma hii ina umiliki unaopingana — haiwezi kubadilishwa hapa.');
         if (!owner) throw new Error('Huduma hii haina mmiliki aliyesajiliwa — haiwezi kubadilishwa hapa.');
         if (owner !== me) throw new Error('Huduma hii si yako — huwezi kuibadilisha.');
         if (String(data.status || '').toLowerCase() === 'deleted' || String(data.publicationStatus || '').toLowerCase() === 'deleted') throw new Error('Huduma iliyofutwa haiwezi kuchapishwa tena.');
@@ -2579,9 +2603,9 @@ window.loadHubDetailedReviews = async function () {
     try {
         var uid = skh.currentUser && skh.currentUser.uid;
         if (uid) {
-            var snap = await skh.getDocs(skh.query(skh.collection(skh.db, "services"), skh.where("userId", "==", uid), skh.limit(100)));
-            snap.forEach(function (d) {
-                var sv = d.data();
+            /* [IDENTITY-RECOVERY] Mapitio kutoka huduma za sasa na za zamani (legacy owner fields). */
+            var ownedSvc = await skh.getOwnedDocs('services', uid, { legacyFields: ['sellerId', 'ownerId'], pageSize: 100, maxPages: 1, legacyLimit: 100 });
+            if (!ownedSvc.failed) ownedSvc.items.forEach(function (sv) {
                 (sv.comments || []).forEach(function (c) {
                     if (Number(c.rating || 0) > 0 || c.text) {
                         reviews.push({ name: c.authorName || c.userName || T('cust_customer', 'Mteja'), text: c.text || '', rating: Number(c.rating || 0), at: c.createdAt || '' });

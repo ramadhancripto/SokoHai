@@ -29,7 +29,21 @@ window.loadAndRenderDashboard = async function() {
 
     const shopOwnerId = skh.currentUserData?.shopOwnerUid || skh.currentUser.uid;
 
-    const qProducts = skh.query(skh.collection(skh.db, "products"), skh.where("userId", "==", shopOwnerId));
+    /* [IDENTITY-RECOVERY 2026-12-25] Bidhaa za duka: canonical userId + legacy
+       sellerId/ownerId (merge read-only) — bidhaa za zamani za muuzaji hazipotei
+       kwenye dashboard. Failed canonical = dashboard nzima inasema ukweli (reject). */
+    const ownedProductsPromise = skh.getOwnedDocs('products', shopOwnerId, { legacyFields: ['sellerId', 'ownerId'], pageSize: 300, maxPages: 5, legacyLimit: 300 })
+        .then(res => {
+            if (res.failed) throw new Error('products-unavailable');
+            if (res.legacyFailed) unavailable.push('bidhaa za zamani (legacy)');
+            const items = res.items;
+            return {
+                empty: !items.length,
+                size: items.length,
+                docs: items.map(p => ({ id: p.id, data: () => p })),
+                forEach(cb) { items.forEach(p => cb({ id: p.id, data: () => p })); }
+            };
+        });
     const qLedger = skh.query(skh.collection(skh.db, "shop_ledger"), skh.where("shopOwnerId", "==", shopOwnerId));
     const qStaff = skh.query(skh.collection(skh.db, "shop_staff"), skh.where("shopOwnerId", "==", shopOwnerId));
     const qPOs = skh.query(skh.collection(skh.db, "purchase_orders"), skh.where("shopOwnerId", "==", shopOwnerId));
@@ -43,7 +57,7 @@ window.loadAndRenderDashboard = async function() {
         unavailable.push(name);
         return { empty: true, size: 0, docs: [], forEach() {}, __unavailable: true };
     });
-    Promise.all([skh.getDocs(qProducts), soft(qLedger, 'shop_ledger'), soft(qStaff, 'shop_staff'), soft(qPOs, 'purchase_orders')]).then(async ([prodSnap, ledgerSnap, staffSnap, poSnap]) => {
+    Promise.all([ownedProductsPromise, soft(qLedger, 'shop_ledger'), soft(qStaff, 'shop_staff'), soft(qPOs, 'purchase_orders')]).then(async ([prodSnap, ledgerSnap, staffSnap, poSnap]) => {
         if (!isCurrentRender()) return;
         if (unavailable.length) {
             const names = { shop_ledger: 'mauzo/matumizi (ledger)', shop_staff: 'wafanyakazi', purchase_orders: 'oda za manunuzi' };

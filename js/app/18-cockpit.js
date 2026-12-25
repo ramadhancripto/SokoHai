@@ -516,15 +516,15 @@ window.searchProductForPO = async function() {
     if (queryStr.length < 2) { resultsDiv.innerHTML = ''; return; }
 
     const ownerUid = skh.currentUserData?.shopOwnerUid || skh.currentUser.uid;
-    const q = skh.query(skh.collection(skh.db, "products"), skh.where("userId", "==", ownerUid));
-    const snap = await skh.getDocs(q);
+    /* [IDENTITY-RECOVERY] Bidhaa za legacy (sellerId/ownerId) pia hupatikana kwenye PO. */
+    const ownedPo = await skh.getOwnedDocs('products', ownerUid, { legacyFields: ['sellerId', 'ownerId'], pageSize: 300, maxPages: 2, legacyLimit: 300 });
+    if (ownedPo.failed) { resultsDiv.innerHTML = '<p style="padding:10px; font-size:13px; color:gray; text-align:center;">Bidhaa hazikupakiwa — jaribu tena.</p>'; return; }
 
     let html = '';
-    snap.forEach(docSnap => {
-        const d = docSnap.data();
-        if (d.title.toLowerCase().includes(queryStr)) {
+    ownedPo.items.forEach(d => {
+        if (d && d.title && d.title.toLowerCase().includes(queryStr)) {
             html += `
-                <div onclick="window.selectProductForPO('${docSnap.id}', '${d.title.replace(/'/g, "\\'")}')" style="padding:10px; border-bottom:1px solid #eee; cursor:pointer; background:white; font-size:12px;"> <b> ${d.title}</b> </div>`;
+                <div onclick="window.selectProductForPO('${d.id}', '${d.title.replace(/'/g, "\\'")}')" style="padding:10px; border-bottom:1px solid #eee; cursor:pointer; background:white; font-size:12px;"> <b> ${d.title}</b> </div>`;
         }
     });
     resultsDiv.innerHTML = html || '<p style="padding:10px; font-size:13px; color:gray; text-align:center;">Haikupatikana...</p>';

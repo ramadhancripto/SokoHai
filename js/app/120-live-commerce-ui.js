@@ -306,11 +306,13 @@ window.skhLiveCreateForm = async function () {
         <label class="lvx-check"><input type="checkbox" id="lvxRec"> Ruhusu rekodi ya live ihifadhiwe baada ya kuisha</label>
         <div class="lvx-actions"><button class="lvx-btn" onclick="skhLiveClose('lvxCreate')">Ghairi</button><button class="lvx-btn lvx-btn-primary" id="lvxCreateGo">Tengeneza live</button></div></div>`);
     try {
-        const snap = await skh.getDocs(skh.query(skh.collection(skh.db, 'products'), skh.where('userId', '==', uid), skh.limit(60)));
+        /* [IDENTITY-RECOVERY] Chaguo la bidhaa za live: canonical + legacy za muuzaji huyu. */
+        const ownedLive = await skh.getOwnedDocs('products', uid, { legacyFields: ['sellerId', 'ownerId'], pageSize: 60, maxPages: 1, legacyLimit: 60 });
+        if (ownedLive.failed) throw new Error('products-unavailable');
         const box = document.getElementById('lvxProducts');
-        box.innerHTML = snap.empty ? '<span class="lvx-muted">Huna bidhaa bado. Unaweza kuanzisha live ya kawaida bila bidhaa.</span>'
-            : snap.docs.map(d => { const p = d.data(); const mode = modeOf(p);
-                return `<label class="lvx-pick-item"><input type="checkbox" value="${esc(d.id)}">${photo(p) ? `<img src="${esc(photo(p))}" alt="">` : ''}<span>${esc(p.title || 'Bidhaa')}</span><em>${esc(tsh(p.price))}${mode === 'auction' ? ' · Mnada' : mode === 'price_drop' ? ' · Bei Kushuka' : ''}</em></label>`; }).join('');
+        box.innerHTML = !ownedLive.items.length ? '<span class="lvx-muted">Huna bidhaa bado. Unaweza kuanzisha live ya kawaida bila bidhaa.</span>'
+            : ownedLive.items.map(p => { const mode = modeOf(p);
+                return `<label class="lvx-pick-item"><input type="checkbox" value="${esc(p.id)}">${photo(p) ? `<img src="${esc(photo(p))}" alt="">` : ''}<span>${esc(p.title || 'Bidhaa')}</span><em>${esc(tsh(p.price))}${mode === 'auction' ? ' · Mnada' : mode === 'price_drop' ? ' · Bei Kushuka' : ''}</em></label>`; }).join('');
     } catch (e) { document.getElementById('lvxProducts').textContent = errText(e); }
     el.querySelector('#lvxCreateGo').onclick = async (ev) => {
         const btn = ev.currentTarget; btn.disabled = true;
@@ -1105,11 +1107,13 @@ window.skhLiveEditProducts = async function () {
         <div id="lvxEditPick" class="lvx-pick">Inapakia bidhaa zako…</div>
         <div class="lvx-actions"><button class="lvx-btn" onclick="skhLiveClose('lvxEditProducts')">Ghairi</button><button class="lvx-btn lvx-btn-primary" id="lvxEditGo">Hifadhi orodha</button></div></div>`);
     try {
-        const snap = await skh.getDocs(skh.query(skh.collection(skh.db, 'products'), skh.where('userId', '==', uid), skh.limit(60)));
+        /* [IDENTITY-RECOVERY] Bidhaa za live (hariri): canonical + legacy za muuzaji huyu. */
+        const ownedLiveEdit = await skh.getOwnedDocs('products', uid, { legacyFields: ['sellerId', 'ownerId'], pageSize: 60, maxPages: 1, legacyLimit: 60 });
+        if (ownedLiveEdit.failed) throw new Error('products-unavailable');
         const cur = s.productIds || [];
-        const docs = snap.docs.filter(d => !needMode || modeOf(d.data()) === needMode);
-        document.getElementById('lvxEditPick').innerHTML = docs.length ? docs.map(d => { const p = d.data();
-            return `<label class="lvx-pick-item"><input type="checkbox" value="${esc(d.id)}"${cur.indexOf(d.id) !== -1 ? ' checked' : ''}>${photo(p) ? `<img src="${esc(photo(p))}" alt="">` : ''}<span>${esc(p.title || 'Bidhaa')}</span><em>${esc(tsh(p.price))}</em></label>`; }).join('')
+        const docs = ownedLiveEdit.items.filter(p => !needMode || modeOf(p) === needMode);
+        document.getElementById('lvxEditPick').innerHTML = docs.length ? docs.map(p => {
+            return `<label class="lvx-pick-item"><input type="checkbox" value="${esc(p.id)}"${cur.indexOf(p.id) !== -1 ? ' checked' : ''}>${photo(p) ? `<img src="${esc(photo(p))}" alt="">` : ''}<span>${esc(p.title || 'Bidhaa')}</span><em>${esc(tsh(p.price))}</em></label>`; }).join('')
             : `<span class="lvx-muted">${needMode === 'auction' ? 'Huna bidhaa za mnada.' : needMode === 'price_drop' ? 'Huna bidhaa za Bei Kushuka.' : 'Huna bidhaa bado.'}</span>`;
     } catch (e) { document.getElementById('lvxEditPick').textContent = errText(e); }
     el.querySelector('#lvxEditGo').onclick = async (ev) => {

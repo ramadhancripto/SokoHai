@@ -4274,9 +4274,9 @@ import { skh } from './00-bootstrap.js';
         var me = myUid();
         var rows = [];
         try {
-            var q = skh.query(skh.collection(skh.db, 'products'), skh.where('userId', '==', me), skh.limit(30));
-            var snap = await skh.getDocs(q);
-            if (snap && snap.forEach) snap.forEach(function (d) { var it = d.data(); rows.push({ id: d.id, title: it.title || it.itemTitle || 'Bidhaa', price: it.price, image: it.image || (it.images && it.images[0]) || '' }); });
+            /* [IDENTITY-RECOVERY] Bidhaa za muuzaji huyu — canonical + legacy (sellerId/ownerId). */
+            var ownedAttach = await skh.getOwnedDocs('products', me, { legacyFields: ['sellerId', 'ownerId'], pageSize: 30, maxPages: 1, legacyLimit: 30 });
+            if (!ownedAttach.failed) ownedAttach.items.forEach(function (it) { rows.push({ id: it.id, title: it.title || it.itemTitle || 'Bidhaa', price: it.price, image: it.image || (it.images && it.images[0]) || '' }); });
         } catch (e) { /* ignore */ }
         if (!rows.length) {
             host.innerHTML = '<p style="color:#64748b;font-size:12px;text-align:center;padding:16px;">' + T('ch_no_products', 'Huna bidhaa bado. Ongeza bidhaa kwenye duka lako.') + '</p>';
