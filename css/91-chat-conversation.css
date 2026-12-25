@@ -852,3 +852,20 @@ html body #chatModal #chatComposer .ch-comp-row > .ch-comp-field {
 @media (prefers-reduced-motion: reduce) {
   html body #chatModal #chatMessages .ch-state-panel .ch-state-spin { animation-duration: 2.4s; }
 }
+
+/* FIX: CHAT MODAL MUST FILL THE MOBILE VIEWPORT */
+html body #chatModal {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    min-height: 100vh !important;
+    min-height: 100dvh !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    align-items: stretch !important;
+    justify-content: stretch !important;
+}

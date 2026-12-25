@@ -8,9 +8,9 @@
    kipimo halisi cha brauzer kwenye vifaa sita.
 
    LINAKUMBANA NA HATARI ZA MPANGILIO ZINAZOPIMWA (si zinazodhaniwa):
-     A) Kichwa kimoja tu — kabla kulikuwa h2 ya hero na safu ya Rudi zote
+     A) Kichwa kimoja tu â€” kabla kulikuwa h2 ya hero na safu ya Rudi zote
         zikisema "SOKOHAI AGENT DASHBOARD" (nakala).
-     B) Hakuna kiasi kinachozidi upana wa skrini (horizontal overflow) —
+     B) Hakuna kiasi kinachozidi upana wa skrini (horizontal overflow) â€”
         yeye ndiye tatizo kubwa la "sehemu inakwepo kwenye mlango".
      C) Hakuna maandishi yaliyokatwa (scrollWidth > clientWidth kwenye
         vipengele visivyo na watoto).
@@ -27,18 +27,19 @@
      J) Njia za ziada (rejected, unknown) zina kichwa kimoja na kizuizi
         kimoja cha notisi.
      K) `css/93-agent-dashboard.css` imesajiliwa katika head (sio tu kwenye
-        diski) — faili iliyosahaulika kusajiliwa haionekani.
+        diski) â€” faili iliyosahaulika kusajiliwa haionekani.
      L) `index.html` ni safi (iliyojengwa upya).
 
    MATUMIZI:  node tools/test_agent_dashboard_layout.mjs
    ========================================================================== */
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 8080;
-const URL_ = `http://localhost:${PORT}/_agent_layout_test.html`;
+const URL_ = `http://127.0.0.1:${PORT}/_agent_layout_test.html`;
 
 let pass = 0, fail = 0;
 const failures = [];
@@ -68,7 +69,7 @@ ok('temple ya approved imepatikana', !!tplApproved);
 ok('temple ya rejected imepatikana', !!tplRejected);
 ok('temple ya unknown imepatikana', !!tplUnknown);
 
-/* ---------- 2. Muktadha wa majaribio (mpangilio tu — bidhaa haibadiliki) ---------- */
+/* ---------- 2. Muktadha wa majaribio (mpangilio tu â€” bidhaa haibadiliki) ---------- */
 const FIXTURE = {
   T: (k, en, vars) => {
     let out = en || k;
@@ -90,8 +91,8 @@ const FIXTURE = {
   },
   watejaCount: 7,
   biasharaCount: 3,
-  normalClientsHtml: '<div class="skh-agent-client"><div class="skh-agent-client-id"><span class="skh-agent-client-name">Juma Hassan Mwakyusa</span><span class="skh-agent-client-meta">Phone: 0712000000 · Dar es Salaam</span><span class="skh-agent-client-ref">ID: SOH-OF-123456</span></div><div class="skh-agent-client-actions"><span class="skh-agent-client-wallet">TSh 5,000</span><button type="button" class="skh-agent-btn skh-agent-btn--gold skh-agent-btn--sm">MANAGE</button></div></div>',
-  businessClientsHtml: '<div class="skh-agent-client"><div class="skh-agent-client-id"><span class="skh-agent-client-name">Duka la Asha Biashara</span><span class="skh-agent-client-meta">Phone: 0755000000 · Mwanza</span><span class="skh-agent-client-ref">ID: BIZ-8891</span></div><div class="skh-agent-client-actions"><span class="skh-agent-client-wallet">TSh 12,000</span><button type="button" class="skh-agent-btn skh-agent-btn--gold skh-agent-btn--sm">MANAGE</button></div></div>',
+  normalClientsHtml: '<div class="skh-agent-client"><div class="skh-agent-client-id"><span class="skh-agent-client-name">Juma Hassan Mwakyusa</span><span class="skh-agent-client-meta">Phone: 0712000000 Â· Dar es Salaam</span><span class="skh-agent-client-ref">ID: SOH-OF-123456</span></div><div class="skh-agent-client-actions"><span class="skh-agent-client-wallet">TSh 5,000</span><button type="button" class="skh-agent-btn skh-agent-btn--gold skh-agent-btn--sm">MANAGE</button></div></div>',
+  businessClientsHtml: '<div class="skh-agent-client"><div class="skh-agent-client-id"><span class="skh-agent-client-name">Duka la Asha Biashara</span><span class="skh-agent-client-meta">Phone: 0755000000 Â· Mwanza</span><span class="skh-agent-client-ref">ID: BIZ-8891</span></div><div class="skh-agent-client-actions"><span class="skh-agent-client-wallet">TSh 12,000</span><button type="button" class="skh-agent-btn skh-agent-btn--gold skh-agent-btn--sm">MANAGE</button></div></div>',
 };
 
 function evalTemplate(tpl) {
@@ -247,7 +248,7 @@ for (const k of APPROVED_TAGS) {
   ok(`F1 vitufe vya kugusa (${vp})`, !isMobile || small.length === 0, JSON.stringify(small.map(s => ({ t: s.text, h: s.r.h }))));
 }
 
-// G) kizuizi cha msimbo — kadi ya hali haiwezi kuwa na kipengele cha
+// G) kizuizi cha msimbo â€” kadi ya hali haiwezi kuwa na kipengele cha
 //    msimbo kilichowekwa kushoto chenye maandishi ya kulia kwenye simu
 for (const k of APPROVED_TAGS) {
   const vp = k.split('|')[1];

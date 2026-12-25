@@ -228,8 +228,22 @@ for (const [label, bad] of badManifests) {
   check('js: refuses non-https APK URLs', /protocol === 'https:'/.test(js));
   check('js: inserts manifest values with textContent (no innerHTML from data)',
     !/innerHTML\s*=\s*(rel|raw|manifest|j)\b/.test(js));
-  check('js: never auto-downloads (no programmatic click / location change)',
-    !/\.click\(\)/.test(js) && !/location\.href\s*=/.test(js));
+  const handlerStart = js.indexOf("download.addEventListener('click', async function (event)");
+  const handlerEnd = handlerStart >= 0
+    ? js.indexOf("var move = document.createElement('button')", handlerStart)
+    : -1;
+  const handler = handlerEnd > handlerStart ? js.slice(handlerStart, handlerEnd) : '';
+  const outsideHandler = handlerEnd > handlerStart
+    ? js.slice(0, handlerStart) + js.slice(handlerEnd)
+    : js;
+
+  check('js: APK save click is restricted to explicit user-initiated download handler',
+    handlerStart >= 0 &&
+    handlerEnd > handlerStart &&
+    /event\.preventDefault\(\)/.test(handler) &&
+    /save\.click\(\)/.test(handler) &&
+    !/\.click\(\)/.test(outsideHandler) &&
+    !/location\.href\s*=/.test(js));
 }
 
 console.log(`\nANDROID DOWNLOAD UI: ${pass} passed, ${fail} failed`);
