@@ -152,6 +152,21 @@
                 tog.addEventListener('click', function (e) { e.stopPropagation(); keepScroll(function () { setExpanded(bar, !bar.classList.contains('is-expanded')); }); });
                 sum.appendChild(tog);
             } else if (!hasDetails && tog) tog.remove();
+
+            /* [STICKY PRODUCT CARD 2026-12-26] Kadi iliyofungwa inaonyesha PICHA
+               pekee; kubonyeza picha (au mahali popote kwenye kadi) kunafungua
+               maelezo — chevron ya 30px pekee ilikuwa ndogo mno kugusa.
+               Vitufe halisi (ondoa ×, Tazama Bidhaa) havizingirwi. */
+            if (!sum.__skhCtxTap) {
+                sum.__skhCtxTap = true;
+                sum.addEventListener('click', function (e) {
+                    if (bar.classList.contains('is-expanded')) return;
+                    var btn = e.target && e.target.closest ? e.target.closest('button') : null;
+                    if (btn && !btn.classList.contains('ch-ctx-toggle')) return;
+                    e.preventDefault();
+                    keepScroll(function () { setExpanded(bar, true); });
+                });
+            }
             setExpanded(bar, hasDetails && !!expandedByConv[convId()]);
 
             // Real order data (status + quantity in the summary, full fields in the details).

@@ -135,7 +135,7 @@
 <link rel="stylesheet" href="css/31-product-actions.css" media="print" onload="this.media='all'"><!-- [FIX 2026-09-20] vitufe vya kadi sticky -->
 <link rel="stylesheet" href="css/32-chat-master-ui.css" media="print" onload="this.media='all'"><!-- Chat edit/selection/master interaction states -->
 <link rel="stylesheet" href="css/33-white-marketplace.css"><!-- White-first marketplace + real marketplace sections -->
-<link rel="stylesheet" href="css/34-chat-inbox-identity.css" media="print" onload="this.media='all'"><!-- Chat Home person/group/order-group identity hierarchy -->
+<link rel="stylesheet" href="css/34-chat-inbox-identity.css?v=20261226hub1" media="print" onload="this.media='all'"><!-- Chat Home person/group/order-group identity hierarchy -->
 <link rel="stylesheet" href="css/35-buyer-dashboard.css" media="print" onload="this.media='all'"><!-- Buyer personal activity & commerce center -->
 <link rel="stylesheet" href="css/36-advertiser-coming-soon.css" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="css/38-product-builder-seed.css" media="print" onload="this.media='all'"><!-- Product Builder canonical category seeding --><!-- Advertiser Billing UI-only Coming Soon state -->
@@ -161,7 +161,7 @@
     <!-- [ADS STUDIO REBUILD] SokoHai Marketplace Ads Studio presentation (scoped to #masRoot) -->
     <link rel="stylesheet" href="css/43-marketplace-ads-studio.css" media="print" onload="this.media='all'">
     <!-- [CHAT COMPACT] Compact chat inbox + readable (not oversized) message/negotiation cards -->
-    <link rel="stylesheet" href="css/44-chat-compact.css" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="css/44-chat-compact.css?v=20261226hub1" media="print" onload="this.media='all'">
     <!-- [POST CARDS] Better-built post card interior: products, services, transport -->
     <link rel="stylesheet" href="css/45-post-cards.css" media="print" onload="this.media='all'">
     <!-- [FULLSCREEN PAGES] Standalone screens cover the whole viewport -->
@@ -248,7 +248,7 @@ window.skhMountWordmarks = function(root){
 <link rel="stylesheet" href="css/74-comments-experience.css?v=20261118comments1"><!-- existing Maoni sheet only -->
 <link rel="stylesheet" href="css/75-ride-request.css?v=20261118ride1"><!-- existing transport request view -->
 <link rel="stylesheet" href="css/76-market-rails.css?v=20261118uniform2"><!-- compact marketplace rails -->
-<link rel="stylesheet" href="css/77-chat-conversations.css?v=20261118group2"><!-- conversation-only chat polish -->
+<link rel="stylesheet" href="css/77-chat-conversations.css?v=20261226conv1"><!-- conversation-only chat polish -->
 <link rel="stylesheet" href="css/78-header-brand-balance.css?v=20261216welcome5">
 <link rel="stylesheet" href="css/79-seller-photo-polish.css?v=20261118studio1">
 <link rel="stylesheet" href="css/80-dashboard-product-balance.css?v=20261118recycle1">
@@ -264,8 +264,10 @@ window.skhMountWordmarks = function(root){
 <link rel="stylesheet" href="css/90-android-download.css?v=20261224apk1"><!-- [APK DOWNLOAD UI 2026-12-24] "Download Android App" card + Android offer strip; driven by downloads/sokohai-android.json -->
 <link rel="stylesheet" href="css/90-content-layout.css?v=20261214content1"><!-- [RESPONSIVE CONTENT 2026-12-14] feed/media geometry, overflow-safe cards, one-row discovery rails -->
 <link rel="stylesheet" href="css/91-a11y.css?v=20261216a11y1"><!-- skip link, focus-visible, contrast/large-text prefs -->
-<link rel="stylesheet" href="css/91-chat-conversation.css?v=20261224chat1"><!-- [CHAT CONVERSATION UI 2026-12-24] AUTHORITATIVE conversation styles: bubbles, quotes, meta, ticks, cards, system notices, states, composer. Linked LAST so it wins the legacy !important cascade. --><!-- SAFU YA MWISHO — usiweke CSS mwingine nyuma ya hii bila kuipima kwa tools/test_chat_layout_overflow.mjs -->
+<link rel="stylesheet" href="css/91-chat-conversation.css?v=20261226chat7"><!-- [CHAT CONVERSATION UI 2026-12-24] AUTHORITATIVE conversation styles: bubbles, quotes, meta, ticks, cards, system notices, states, composer. Linked LAST so it wins the legacy !important cascade. --><!-- SAFU YA MWISHO — usiweke CSS mwingine nyuma ya hii bila kuipima kwa tools/test_chat_layout_overflow.mjs -->
 <link rel="stylesheet" href="css/93-agent-dashboard.css?v=20261225ag1"><!-- [AGENT UI COMPLETION 2026-12-25] AUTHORITATIVE Agent/Wakala dashboard layout: 6-group hierarchy, no duplicate title, mobile-safe status card, separated Offline Account section. Scoped to #richDashboardContainer .skh-agent-* so it needs no last-link priority; css/92-bottom-nav.css stays the LAST link as its own test requires. --><!-- SAFU YA MWISHO — usiweke CSS mwingine nyuma ya hii bila kuipima kwa tools/test_agent_dashboard_layout.mjs -->
+<link rel="stylesheet" href="css/94-presence.css?v=20261225pres1"><!-- [PRESENCE 2026-12-25] Online/offline dots + last-seen label; scoped to .ch-presence* so it needs no last-link priority -->
+<link rel="stylesheet" href="css/95-top-nav-compact.css?v=20261225tn1"><!-- [TOP NAV 2026-12-25] TOP CHROME pekee (safu 3 za juu + chat head): 227px -> 160px. Haigusi bottom nav, ndiyo maana css/92-bottom-nav.css inabaki ya mwisho. Imepimwa na tools/test_nav_chrome_budget.mjs -->
 <link rel="stylesheet" href="css/92-bottom-nav.css?v=20261225nav1"><!-- [BOTTOM NAV BALANCE 2026-12-25] AUTHORITATIVE bottom-nav height + width so it is not re-decided by six files. --><!-- SAFU YA MWISHO — usiweke CSS mwingine nyuma ya hii bila kuipima kwa tools/test_nav_card_balance.mjs -->
 <meta name="skh-build" content="HEADER-R6w-2026-12-07">
 <script>try{console.log("[SokoHai] build HEADER-R6w-2026-12-07");}catch(e){}</script>

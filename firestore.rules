@@ -655,6 +655,28 @@ service cloud.firestore {
         || d.get('createdByAgentId', '') == request.auth.uid
         || d.get('registeredThroughAgentId', '') == request.auth.uid;
     }
+    /* [PRESENCE 2026-12-25] Online / offline / last-seen.
+       Hakuna collection ya presence kabla ya tarehe hii. Writes ni za mmiliki
+       pekee na keys zimeruhusiwa kwa orodha iliyofungwa (mtumiaji hawezi
+       kuingiza uga mwingine wowote kwenye doc hii). Read ya doc MOJA ni kwa
+       mtumiaji yeyote aliyeingia — hiyo ndiyo maana ya presence. list()
+       imefungwa kwa query ndogo ili collection isivunwe yote kwa mkupuo.
+       Privacy: `shareLastSeen: false` inaandikwa na mmiliki mwenyewe na
+       inaheshimiwa na UI (haionyeshi muda wa mwisho kuonekana). */
+    match /presence/{uid} {
+      allow get: if signedIn();
+      allow list: if signedIn() && smallQuery(50);
+      allow create, update: if signedIn()
+        && uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid','state','online','lastSeen','lastSeenMs','shareLastSeen','platform','updatedAt'])
+        && request.resource.data.state in ['online','away','offline']
+        && request.resource.data.online is bool
+        && request.resource.data.lastSeenMs is int
+        && request.resource.data.shareLastSeen is bool;
+      allow delete: if signedIn() && uid == request.auth.uid;
+    }
+
     // Public projection of users written only by the userCardSync function.
     match /userCards/{uid} {
       allow get: if true;

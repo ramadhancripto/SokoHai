@@ -1017,6 +1017,22 @@ import { skh } from './00-bootstrap.js';
     }
 
     function chMoney(n) { return 'TSh ' + Number(n || 0).toLocaleString(); }
+    /* [CARDS 2026-12-25] Kadi za oda/usafirishaji: muhtasari mfupi + maelezo
+       yanayofunguka kwa kubonyeza chevron. Hakuna data mpya — vitu vilivyopo
+       (title/qty/unit/tracker/links) vinahamishwa ndani ya panel. */
+    window.skhChatCardToggle = function (btn) {
+        /* [CARDS 2026-12-26] Mmiliki: "hayo maelezo ya oda yafichwe, ukipanua
+           yanatokea". Kadi ya majadiliano (.ch-nego-event) sasa inafuata
+           utaratibu ule ule wa .ch-card — chevron moja, class `is-open`. */
+        var card = btn && btn.closest ? btn.closest('.ch-card, .ch-nego-event') : null;
+        if (!card) return;
+        var open = card.classList.toggle('is-open');
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        var label = open ? (T('ch_hide_details', 'Ficha maelezo')) : (T('ch_show_details', 'Onyesha maelezo'));
+        btn.setAttribute('aria-label', label);
+        btn.setAttribute('title', label);
+    };
+
     function renderOrderCard(msg) {
         var s = msg.orderSnapshot || {};
         if (!msg.orderRef || !msg.orderRef.orderId) return '';
@@ -1036,14 +1052,24 @@ import { skh } from './00-bootstrap.js';
         var badge = isProtected
             ? '<span class="ch-order-badge ch-order-badge--ok">' + (window.skhNavIcon ? window.skhNavIcon('shield-check', 13) : '') + ' ' + T('ch_pay_protected', 'SokoPay Imelindwa') + '</span>'
             : '<span class="ch-order-badge ch-order-badge--wait">' + (window.skhNavIcon ? window.skhNavIcon('clock', 13) : '') + ' ' + T('ch_pay_waiting', 'Inasubiri Malipo') + '</span>';
-        return '<div class="ch-card ch-card-order ' + (isProtected ? 'ch-card-order--paid' : '') + '" onclick="window.skhChatViewOrder(\'' + jsEsc(s.sellerId || '') + '\')">'
+        /* [CARDS 2026-12-25] Muhtasari mfupi: namba ya oda + kiasi + hali.
+           Maelezo (bidhaa, idadi, bei ya kipande, kiungo cha Tazama Oda)
+           yanafichwa hadi mtumiaji abonyeze chevron — chat ipate nafasi.
+           Kubonyeza kadi yenyewe bado kunafungua oda (tabia ya zamani). */
+        return '<div class="ch-card ch-card-order ' + (isProtected ? 'ch-card-order--paid' : '') + '" data-ch-card="order"'
+            + ' onclick="window.skhChatViewOrder(\'' + jsEsc(s.sellerId || '') + '\')">'
+            + '<button type="button" class="ch-order-toggle" aria-expanded="false" aria-controls="chOrderMore_' + esc(id) + '"'
+            + ' aria-label="' + esc(T('ch_show_details', 'Onyesha maelezo')) + '" title="' + esc(T('ch_show_details', 'Onyesha maelezo')) + '"'
+            + ' onclick="event.stopPropagation();window.skhChatCardToggle(this)"></button>'
             + '<div class="ch-card-ico">' + (isProtected ? (window.skhNavIcon ? window.skhNavIcon('shield-check', 18) : '') : iconSvg) + '</div>'
             + '<div class="ch-card-info"><span class="ch-card-title">' + (isProtected ? (window.skhNavIcon ? window.skhNavIcon('shield-check', 15) : '') : iconSvg) + ' ' + esc(num) + '</span>'
-            + (title ? '<span class="ch-card-sub">' + esc(title) + (qty ? ' × ' + esc(qty) : '') + '</span>' : '')
-            + (unit ? '<span class="ch-card-sub">' + T('ch_unit_price', 'Bei ya makubaliano') + ': <b>' + chMoney(unit) + '</b></span>' : '')
             + (amount != null ? '<span class="ch-card-price ' + (isProtected ? 'ch-card-price--ok' : '') + '">' + chMoney(amount) + '</span>' : '')
             + badge
-            + '<span class="ch-card-link">' + T('ch_view_order', 'Tazama Oda') + ' →</span></div></div>';
+            + '<div class="ch-card-more ch-order-more" id="chOrderMore_' + esc(id) + '">'
+            + (title ? '<span class="ch-card-sub">' + esc(title) + (qty ? ' × ' + esc(qty) : '') + '</span>' : '')
+            + (unit ? '<span class="ch-card-sub">' + T('ch_unit_price', 'Bei ya makubaliano') + ': <b>' + chMoney(unit) + '</b></span>' : '')
+            + '<span class="ch-card-link">' + T('ch_view_order', 'Tazama Oda') + ' →</span>'
+            + '</div></div></div>';
     }
 
     function renderDeliveryCard(msg) {
@@ -1057,21 +1083,31 @@ import { skh } from './00-bootstrap.js';
             var st2 = s.deliveryStatus || s.status || 'held';
             var lbl = skhGlossLabel(st2, 'delivery', (N && N.ORDER_STATUS_LABELS && N.ORDER_STATUS_LABELS[st2]) ? N.ORDER_STATUS_LABELS[st2] : String(st2).toUpperCase());
             var ordHeadIco = window.skhNavIcon ? window.skhNavIcon('cart', 14) : '';
-            return '<div class="ch-card ch-card-delivery" onclick="window.skhChatViewOrder(\'' + jsEsc(s.sellerId || '') + '\')">'
+            return '<div class="ch-card ch-card-delivery" data-ch-card="delivery" onclick="window.skhChatViewOrder(\'' + jsEsc(s.sellerId || '') + '\')">'
+                + '<button type="button" class="ch-order-toggle" aria-expanded="false"'
+                + ' aria-label="' + esc(T('ch_show_details', 'Onyesha maelezo')) + '" title="' + esc(T('ch_show_details', 'Onyesha maelezo')) + '"'
+                + ' onclick="event.stopPropagation();window.skhChatCardToggle(this)"></button>'
                 + '<div class="ch-card-info"><span class="ch-card-title">' + ordHeadIco + ' Oda #' + esc(s.orderId || msg.deliveryRef.deliveryId) + '</span>'
-                + (s.cargoName ? '<span class="ch-card-sub">' + esc(s.cargoName) + '</span>' : '')
                 + '<span class="ch-card-sub">' + T('ch_status', 'Hali') + ': <b>' + esc(lbl) + '</b></span>'
+                + '<div class="ch-card-more ch-order-more">'
+                + (s.cargoName ? '<span class="ch-card-sub">' + esc(s.cargoName) + '</span>' : '')
                 + (N && N.orderTrackerHtml ? N.orderTrackerHtml({ deliveryStatus: st2, status: st2 }) : '')
-                + '<span class="ch-card-link">' + (window.skhNavIcon ? window.skhNavIcon('clipboard', 13) : '') + ' ' + T('ch_view_order', 'Tazama Oda') + ' →</span></div></div>';
+                + '<span class="ch-card-link">' + (window.skhNavIcon ? window.skhNavIcon('clipboard', 13) : '') + ' ' + T('ch_view_order', 'Tazama Oda') + ' →</span>'
+                + '</div></div></div>';
         }
         var status = (typeof window.skhCustodyStatusLabel === 'function' && s.status) ? window.skhCustodyStatusLabel(s.status) : (s.status || '').toUpperCase();
         var delHeadIco = window.skhNavIcon ? window.skhNavIcon('truck', 14) : '';
-        return '<div class="ch-card ch-card-delivery" onclick="if(window.openMyDeliveries)window.openMyDeliveries()">'
+        return '<div class="ch-card ch-card-delivery" data-ch-card="custody" onclick="if(window.openMyDeliveries)window.openMyDeliveries()">'
+            + '<button type="button" class="ch-order-toggle" aria-expanded="false"'
+            + ' aria-label="' + esc(T('ch_show_details', 'Onyesha maelezo')) + '" title="' + esc(T('ch_show_details', 'Onyesha maelezo')) + '"'
+            + ' onclick="event.stopPropagation();window.skhChatCardToggle(this)"></button>'
             + '<div class="ch-card-info"><span class="ch-card-title">' + delHeadIco + ' ' + esc(s.cargoName || msg.deliveryRef.deliveryId) + '</span>'
             + '<span class="ch-card-sub">' + T('ch_status', 'Hali') + ': <b>' + esc(status) + '</b></span>'
+            + '<div class="ch-card-more ch-order-more">'
             + (s.currentCustodianName ? '<span class="ch-card-sub">' + T('ch_custodian', 'Mshika Mzigo') + ': <b>' + esc(s.currentCustodianName) + '</b></span>' : '')
             + (s.toLocation ? '<span class="ch-card-sub">' + T('ch_to', 'Kwenda') + ': ' + esc(s.toLocation) + '</span>' : '')
-            + '<span class="ch-card-link">' + (window.skhNavIcon ? window.skhNavIcon('map', 13) : '') + ' ' + T('ch_track', 'Fuatilia') + ' →</span></div></div>';
+            + '<span class="ch-card-link">' + (window.skhNavIcon ? window.skhNavIcon('map', 13) : '') + ' ' + T('ch_track', 'Fuatilia') + ' →</span>'
+            + '</div></div></div>';
     }
 
 
@@ -1266,11 +1302,49 @@ import { skh } from './00-bootstrap.js';
         // [REMBA 2026-09] Kadi iliyopambwa upya: kichwa chenye ikoni + beji ya
         // hali, gridi ya masharti, bango la zamu lenye rangi, na jumla kuu.
         var stCls = 'st-' + String(st).toLowerCase().replace(/_/g, '-');
+        /* [CARDS 2026-12-26 · round 4] Mmiliki: "ifichwe, sio kubadilishwa —
+           ibaki picha ya bidhaa na bei, kisha chevron ya kupanua; 'Oda
+           Imefungwa' ionekane TU kama oda imefungwa kweli". Kwa hiyo kadi
+           imefungwa hadi MSTARI MMOJA unaofanana na kadi ya bidhaa:
+             [picha] Viatu                     [chevron]
+                     TSh 35,000  (Oda Imefungwa*)
+           (*beji hii inaonekana pale tu orderId ipo — majadiliano ambayo
+           hayajafikia oda hayaonyeshi "Oda Imefungwa" kabisa.)
+           Kila kitu kingine (bango la zamu, vitufe vya hatua, masharti, namba
+           ya oda, tracker, historia, hali kamili, kiungo cha bidhaa) kiko
+           ndani ya `.ch-nego-more` na kinafunuka kwa chevron pekee.
+           Kipimo: tools/test_chat_nego_card_contract.mjs */
+        var moreHtml = '';    // maelezo ya kina
+        var bannerHtml = '';  // bango la zamu
+        var actHtml = '';     // vitufe vya hatua (Lipia/Kubali...)
+        var thumb = nego.productImage || (msg.productSnapshot && msg.productSnapshot.image)
+            || msg.productImg || (nego.serviceImage || '') || '';
+        var showLbl = esc(T('ch_show_details', 'Onyesha maelezo'));
+        /* Bei inayotakiwa na mmiliki kwenye mstari uliofungwa (kama kadi ya
+           bidhaa): bei ya makubaliano (kipande), la sivyo jumla. */
+        var headPrice = (unit != null) ? unit : (total != null ? total : null);
+        var headPriceTxt = headPrice != null ? chMoney(headPrice) : '';
+        /* "Oda Imefungwa" ni HALI HALISI ya oda, sio lebo ya kadi: inaonekana
+           tu kama oda ipo. */
+        var orderCreated = !!(nego.orderId || (msg.orderRef && msg.orderRef.orderId));
         var html = '<div class="ch-nego-event ' + stCls + '">'
-            + '<div class="ch-nego-head">'
-            + '<span class="ch-nego-ico">' + nIcon(negoTypeIcon(nego), 17) + '</span>'
-            + '<div class="ch-nego-head-t"><span class="ch-nego-state">' + esc(label) + '</span>'
-            + '<b class="ch-nego-title">' + esc(title) + '</b></div>'
+            + '<div class="ch-nego-head" role="button" tabindex="0" aria-label="' + showLbl + '"'
+            + ' onclick="var t=this.querySelector(\'.ch-nego-toggle\');if(t)window.skhChatCardToggle(t)"'
+            + ' onkeydown="if(event.key===\'Enter\'||event.key=== \' \'){event.preventDefault();this.click();}">'
+            + '<span class="ch-nego-ico' + (thumb ? ' has-img' : '') + '">'
+            + (thumb
+                ? '<img src="' + esc(thumb) + '" alt="' + esc(title) + '" loading="lazy"'
+                    + ' onerror="this.onerror=null;this.parentNode.classList.remove(\'has-img\');this.parentNode.innerHTML=window.skhNavIcon?window.skhNavIcon(\'package\',17):\'\';">'
+                : nIcon(negoTypeIcon(nego), 17))
+            + '</span>'
+            + '<div class="ch-nego-head-t"><b class="ch-nego-title">' + esc(title) + '</b>'
+            + '<span class="ch-nego-sub">'
+            + (headPriceTxt ? '<b class="ch-nego-price">' + esc(headPriceTxt) + '</b>' : '')
+            + (orderCreated ? '<span class="ch-nego-flag">' + esc(T('st_nego_ORDER_CREATED', 'Oda Imefungwa')) + '</span>' : '')
+            + '</span></div>'
+            + '<button type="button" class="ch-nego-toggle" aria-expanded="false"'
+            + ' aria-label="' + showLbl + '" title="' + showLbl + '"'
+            + ' onclick="event.stopPropagation();window.skhChatCardToggle(this)"></button>'
             + '</div>';
 
         // [DIALOGUE TURN FIX] Bango la hali linalojua UPANDE (spec §7):
@@ -1303,26 +1377,26 @@ import { skh } from './00-bootstrap.js';
                 var iAmSide = iAmSeller ? 'seller' : (iAmBuyer ? 'buyer' : null);
                 if (iAmSide && nego.turn === iAmSide) { turnBanner = T('ch_your_turn', 'Jibu lako linahitajika'); turnCls = 'you'; turnIco = 'bell'; }
             }
-            if (turnBanner) html += '<div class="ch-nego-turnbanner ' + turnCls + '"><span class="ch-nb-ico">' + nIcon(turnIco, 14) + '</span><span>' + esc(turnBanner) + '</span></div>';
+            if (turnBanner) bannerHtml += '<div class="ch-nego-turnbanner ' + turnCls + '"><span class="ch-nb-ico">' + nIcon(turnIco, 14) + '</span><span>' + esc(turnBanner) + '</span></div>';
         }
 
         // [REMBA] Gridi ya masharti (thamani GHAFI kutoka injini → huchambuliwa
         // hapa kwa esc() kamili) — idadi/masharti kwanza, bei na jumla mwisho.
         var termParts = (N && N.commerceTermParts) ? N.commerceTermParts(nego) : [];
         if (termParts.length) {
-            html += '<div class="ch-nego-terms">';
+            moreHtml += '<div class="ch-nego-terms">';
             termParts.forEach(function (p) {
                 var strong = (p.label === 'Jumla' || p.label === 'Nauli') ? ' is-total' : '';
                 var ic = p.label === 'Idadi' || p.label === 'Kiasi' ? 'hash'
                     : (p.label.indexOf('Bei') === 0 || p.label === 'Nauli') ? 'wallet'
                     : (p.label === 'Jumla') ? 'calculator' : '';
-                html += '<div class="ch-nego-term' + strong + '">'
+                moreHtml += '<div class="ch-nego-term' + strong + '">'
                     + '<span class="ch-nego-term-l">' + (ic ? nIcon(ic, 13) + ' ' : '') + esc(p.label) + '</span>'
                     + '<b>' + esc(p.value) + (p.suffix ? ' ' + esc(p.suffix) : '') + '</b></div>';
             });
-            html += '</div>';
+            moreHtml += '</div>';
         } else if (unit != null) {
-            html += '<div class="ch-nego-terms"><div class="ch-nego-term">'
+            moreHtml += '<div class="ch-nego-terms"><div class="ch-nego-term">'
                 + '<span class="ch-nego-term-l">' + esc(String(qty)) + ' × TSh ' + esc(unit.toLocaleString()) + '</span>'
                 + (total != null ? '<b>TSh ' + esc(total.toLocaleString()) + '</b>' : '')
                 + '</div></div>';
@@ -1330,7 +1404,7 @@ import { skh } from './00-bootstrap.js';
         // [DIALOGUE §17] Ombi la mabadiliko (kiasi/scope/njia) kwenye kadi hai.
         if (msg._negoActive && N && N.pendingChangeHtml) {
             N.pendingChangeHtml(nego).forEach(function (ln) {
-                html += '<div class="ch-nego-event-row ch-nego-pending">' + ln + '</div>';
+                moreHtml += '<div class="ch-nego-event-row ch-nego-pending">' + ln + '</div>';
             });
         }
         // [ORDER CARD] Kwenye kadi hai yenye orderId: hydrate + sikiliza oda.
@@ -1356,15 +1430,15 @@ import { skh } from './00-bootstrap.js';
             var o = orderShown;
             var pay = o.paymentStatus || 'pending';
             var paidNow = pay === 'paid';
-            html += '<div class="ch-nego-order ' + (paidNow ? 'is-paid' : '') + '">'
+            moreHtml += '<div class="ch-nego-order ' + (paidNow ? 'is-paid' : '') + '">'
                 + '<span class="ch-nego-order-ico">' + nIcon(paidNow ? 'shield-check' : 'cart', 15) + '</span>'
                 + '<div class="ch-nego-order-t"><b>Oda #' + esc(String(o.orderId || o.id)) + '</b>'
                 + '<span>' + (paidNow ? 'Imelipwa (SokoPay Protected)' : 'Inasubiri Malipo') + '</span></div></div>';
             // [DELIVERY FLOW 2026-09] Pipeline ya uwasilishaji (paid→prepared→
             // in_transit→delivered→confirmed) + vitendo halali vya hali ya sasa.
-            if (N && N.orderTrackerHtml) html += N.orderTrackerHtml(o);
+            if (N && N.orderTrackerHtml) moreHtml += N.orderTrackerHtml(o);
             var oActs = renderOrderActions(o, nego);
-            if (oActs) html += oActs;
+            if (oActs) moreHtml += oActs;
         }
         // VITUFE halali — kwenye kadi ya MWISHO tu ya negotiation hai.
         // [SELLER FIX 2026-09] Kama live listener haijarudi (index/race/
@@ -1377,9 +1451,25 @@ import { skh } from './00-bootstrap.js';
             // negotiationId ya kadi hii wazi — vitufe vya pande zote
             // (hata muuzaji asiye na live snapshot) hufanya kazi.
             var btns = N.buildButtons(nego, ctx);
-            if (btns) html += btns;
+            if (btns) actHtml += btns;
             var hist = N.historyLines(nego);
-            if (hist) html += hist;
+            if (hist) moreHtml += hist;
+        }
+        /* Hali kamili ya majadiliano (label) inaonekana ndani ya maelezo —
+           hivyo mstari uliofungwa unabaki safi (picha + jina + bei). */
+        moreHtml = '<div class="ch-nego-staterow"><span class="ch-nego-state">' + esc(label) + '</span></div>' + moreHtml;
+        /* [CARDS 2026-12-26] Kiungo cha bidhaa: kadi ya bidhaa iliyotangulia
+           kadi hii inafichwa (bidhaa ni ile ile inayojadiliwa), kwa hiyo njia
+           ya kufika kwenye bidhaa inabaki hapa ndani ya maelezo. */
+        if (nego.productId) {
+            moreHtml += '<button type="button" class="ch-card-link ch-nego-prodlink"'
+                + ' onclick="event.stopPropagation();window.openProduct(\'' + jsEsc(nego.productId) + '\',\''
+                + jsEsc(nego.productCollection || 'products') + '\')">'
+                + (window.skhNavIcon ? window.skhNavIcon('search', 13) : '') + ' '
+                + esc(T('ch_view_product', 'Tazama Bidhaa')) + ' →</button>';
+        }
+        if (bannerHtml || actHtml || moreHtml) {
+            html += '<div class="ch-nego-more">' + bannerHtml + actHtml + moreHtml + '</div>';
         }
         return html + '</div>';
     }
@@ -1402,18 +1492,17 @@ import { skh } from './00-bootstrap.js';
     // [CHAT UI v1.0 2026-09] Menyu ya ujumbe (spec §16): vitendo HALALI tu,
     // kulingana na hali/mhusika. Sio "ukuta wa vitufe" — vya haraka ni Jibu +
     // Nakili + More (⋯) tu; vingine vinafunguka kwenye menyu (long-press / right-click).
-    function renderActions(msg, isMe) {
-        var id = esc(msg.id);
-        if (msg.deletedAt) return '';
-        /* [SEND-FIX 2026-09-21] Vitendo (reply/copy/menu) visitumike kwenye
-           bubble ambayo haijathibitishwa na server (temp id). */
-        if (msg._pending || msg._failed) return '';
-        var a = '<div class="ch-actions">';
-        a += '<button type="button" onclick="window.skhChatReply(\'' + id + '\')">↩ ' + T('ch_reply', 'Jibu') + '</button>';
-        a += '<button type="button" onclick="window.skhChatCopy(\'' + id + '\')">⧉ ' + T('ch_copy', 'Nakili') + '</button>';
-        a += '<button type="button" class="ch-more-btn" onclick="event.stopPropagation();window.skhChatMsgMenu(\'' + id + '\', event)">⋯ ' + T('ch_more', 'Zaidi') + '</button>';
-        a += '</div>';
-        return a;
+    /* [ACTIONS 2026-12-25] Owner: "Ondoa maandishi ya actions yanayoonekana
+       chini ya kila ujumbe (Jibu · Nakili · Zaidi). Long press/right-click
+       ifungue contextual menu." Kwa hiyo markup hii haitengenezwi tena —
+       lakini action ZOTE zinaendelea kupatikana kupitia sheet ile ile
+       (window.skhChatActions → actionDefsFor): Jibu · React · Nakili ·
+       Sambaza (forward) · Hifadhi · Shiriki · Hariri · Futa · Ripoti, pamoja
+       na vitendo vya aina ya ujumbe (bidhaa/oda/media). Long-press na
+       right-click zinafungua sheet hiyo (js/app/104-chat-shell.js §6).
+       Function inabakiwepo kwa sababu wito wake upo kwenye renderer mbalimbali. */
+    function renderActions() {
+        return '';
     }
 
     // [COMMERCE SIDES 2026-09] Tambua upande wa tukio la biashara: kadi za
@@ -1543,7 +1632,73 @@ import { skh } from './00-bootstrap.js';
         if (!msgs.length) {
             html += '<p class="ch-empty-note" style="text-align:center;color:#667781;font-size:13px;margin-top:16px;">' + T('ch_empty', 'Hamna meseji bado. Anza mazungumzo!') + '</p>';
         }
+        /* [CHAT UI 2026-12-25] Date separators + "Mpya" (unread) divider.
+           Zote mbili zilikuwa HAZIPO: mtiririko ulikuwa bulklati ya mawingu bila
+           kiolezo cha siku, na ujumbe usiosomwa haukuwa na alama ya mwanzo.
+           Zinatokana na data iliyopo tayari (`createdAt`, `conv.lastReadAt[me]`,
+           `conv.unread[me]`) — hakuna field mpya, hakuna backend iliyoguswa. */
+        var __me = me;
+        var __lastReadMine = (conv && conv.lastReadAt && conv.lastReadAt[__me]) || null;
+        var __hasUnread = !!((conv && conv.unread && conv.unread[__me]) > 0);
+        var __unreadId = null;
+        if (__hasUnread) {
+            for (var __u = 0; __u < msgs.length; __u++) {
+                var __m = msgs[__u];
+                if (__m && __m.senderId !== __me && !__m.system && __m.createdAt
+                    && (!__lastReadMine || __m.createdAt > __lastReadMine)) { __unreadId = __m.id; break; }
+            }
+        }
+        function __dayKey(iso) {
+            var d = iso ? new Date(iso) : null;
+            if (!d || isNaN(d.getTime())) return '';
+            return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+        }
+        function __dayLabel(iso) {
+            var d = new Date(iso);
+            if (isNaN(d.getTime())) return '';
+            var today = new Date();
+            var k = __dayKey(iso), kt = __dayKey(today.toISOString());
+            if (k === kt) return T('ch_day_today', 'Leo');
+            var y = new Date(today.getTime() - 86400000);
+            if (k === __dayKey(y.toISOString())) return T('ch_day_yesterday', 'Jana');
+            var miezi = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ago', 'Sep', 'Okt', 'Nov', 'Des'];
+            var sameYear = d.getFullYear() === today.getFullYear();
+            return d.getDate() + ' ' + miezi[d.getMonth()] + (sameYear ? '' : ' ' + d.getFullYear());
+        }
+        var __lastDayKey = '';
+
         msgs.forEach(function (msg, idx) {
+            /* [CARDS 2026-12-26] Kadi ya bidhaa ikifuatiwa MARA MOJA na kadi ya
+               majadiliano ya bidhaa HIYO HIYO, haionyeshwi kama kadi ya pekee:
+               picha/jina/bei vinaonekana ndani ya kichwa cha kadi ya
+               majadiliano, na kiungo cha "Tazama Bidhaa" kiko kwenye maelezo
+               yake. Hii ni ile "bidhaa inayojadiliwa", sio nakala ya pili. */
+            /* Maandishi (caption) yakiwepo, ujumbe hauondolewi — maandishi ni
+               maudhui ya mtumiaji, hayafichwi kamwe. */
+            var __isProdCard = (msg.type === 'product' || msg.productRef || msg.productId)
+                && !msg.system && !msg.text;
+            if (__isProdCard) {
+                var __nxt = msgs[idx + 1];
+                if (__nxt && __nxt.type === 'negotiation' && !__nxt.deletedAt) {
+                    var __ns = __nxt.negotiationSnapshot || (__nxt.nego && __nxt.nego.snapshot) || {};
+                    var __np = __ns.productId || __nxt.productId || null;
+                    var __mp = (msg.productRef && msg.productRef.id) || msg.productId
+                        || (msg.productSnapshot && msg.productSnapshot.id) || null;
+                    if (__np && __mp && String(__np) === String(__mp)) return;   // ni kadi ile ile ya bidhaa
+                }
+            }
+            /* Kiolezo cha siku: kinabadilika tu siku ikibadilika. */
+            var __k = __dayKey(msg.createdAt);
+            if (__k && __k !== __lastDayKey) {
+                __lastDayKey = __k;
+                html += '<div class="ch-day" role="separator" aria-label="' + esc(__dayLabel(msg.createdAt)) + '"><span>'
+                    + esc(__dayLabel(msg.createdAt)) + '</span></div>';
+            }
+            /* "Mpya": mstari mmoja tu, kabla ya ujumbe wa kwanza ambao haujasomwa. */
+            if (__unreadId && msg.id === __unreadId) {
+                html += '<div class="ch-unread-sep" role="separator" aria-label="' + esc(T('ch_unread_from_here', 'Ujumbe mpya kuanzia hapa')) + '"><span>'
+                    + esc(T('ch_new_msgs', 'Mpya')) + '</span></div>';
+            }
             msg._negoActive = (msg.type === 'negotiation' && lastNegoMsgId && msg.id === lastNegoMsgId) ? true : false;
             var isMe = msg.senderId === me;
             var deleted = !!msg.deletedAt;
@@ -2464,14 +2619,30 @@ import { skh } from './00-bootstrap.js';
                 if (myDraft && myDraft.text && !core._draftRestored) { inp.value = myDraft.text; core._draftRestored = true; }
             } catch (e) { /* ignore */ }
             window.skhChatResizeInput?.();
+            /* [TYPING 2026-12-25] Local echo first, remote/derived work later.
+               `skhNegoIntentHint` builds a chip ABOVE the composer (DOM insert +
+               innerHTML + a layout pass above the field). Running that inside the
+               keystroke handler is what made typing feel heavy and made the bar
+               jump while a message was being typed. The hint is a suggestion, so
+               it is debounced; the typed character is never gated on it. */
             inp.oninput = function () {
-                window.skhChatTyping();
-                if (typeof window.skhNegoIntentHint === 'function') window.skhNegoIntentHint(inp.value);
-                window.skhChatSaveDraft(inp.value);
+                window.skhChatTyping();                 // remote typing flag: already throttled to 3s
+                window.skhChatSaveDraft(inp.value);     // remote draft write: already debounced 600ms
+                if (typeof window.skhNegoIntentHint === 'function') {
+                    clearTimeout(inp.__skhHintTimer);
+                    inp.__skhHintTimer = setTimeout(function () {
+                        if (!inp.isConnected) return;
+                        try { window.skhNegoIntentHint(inp.value); } catch (e) {}
+                    }, 200);
+                }
             };
             setTimeout(function () { try { inp.focus(); } catch (e) {} }, 250);
         }
         listen(conv.id, core.openToken);
+        // [PRESENCE 2026-12-25] Hali ya mwenza kwenye kichwa cha mazungumzo.
+        try {
+            if (window.skhPresence && partnerUid) window.skhPresence.watchConversation(partnerUid);
+        } catch (ePresence) {}
         bindSwipeReply();
         bindMessageMenu();
         bindChatScroll();
@@ -4046,6 +4217,32 @@ import { skh } from './00-bootstrap.js';
     if (typeof window.sendMessage === 'function') window._skhLegacySendMessage = window.sendMessage;
     if (typeof window.openChatList === 'function') window._skhLegacyOpenChatList = window.openChatList;
 
+    /* [SEND-CLEAR 2026-12-25] "Maandishi yanapishana": the message bubble appeared in
+       the chat stream while the words were STILL in the typing bar. Root cause:
+       sendInternal renders the optimistic bubble (34-chat-core.js renderChatStream
+       call inside the send path) before the network write, but the composer was
+       only cleared AFTER `await sendInternal(...)` resolved — so on a slow link the
+       same text was visible twice: in the bar and in the stream. The composer is
+       now emptied the moment the user commits, and the text is put back only when
+       nothing was sent and nothing was queued (so a failure never eats the words). */
+    function clearComposerNow(input) {
+        if (!input) return '';
+        var snapshot = input.value;
+        input.value = '';
+        try { window.skhChatDraftSent?.(); } catch (e) {}
+        try { window.skhChatTypingStop?.(); } catch (e) {}
+        try { window.skhChatResizeInput?.(true); } catch (e) {}
+        try { input.focus(); } catch (e) {}
+        return snapshot;
+    }
+    function restoreComposerText(input, snapshot) {
+        if (!input || !snapshot) return;
+        if (input.value) return;   // the user already typed something new — never clobber it
+        input.value = snapshot;
+        try { window.skhChatResizeInput?.(true); } catch (e) {}
+        try { input.focus(); } catch (e) {}
+    }
+
     window.sendMessage = async function () {
         var input = document.getElementById('chatInput');
         if (!input) return;
@@ -4077,6 +4274,9 @@ import { skh } from './00-bootstrap.js';
             var sendBtn = document.getElementById('chatSendBtn');
             if (sendBtn && sendBtn.disabled) return;
             if (sendBtn) { sendBtn.disabled = true; sendBtn.classList.add('is-busy'); }
+            /* [SEND-CLEAR 2026-12-25] Same rule as a new message: the composer is
+               emptied at commit time, not after the round-trip. */
+            var editSnapshot = clearComposerNow(input);
             input.disabled = true;
             try {
                 await skh.updateDoc(skh.doc(skh.db, 'conversations/' + core.convId + '/messages', editing.id), {
@@ -4092,6 +4292,7 @@ import { skh } from './00-bootstrap.js';
                 renderChatStream();
                 if (typeof window.skhToast === 'function') window.skhToast(T('ch_edited_ok', 'Ujumbe umehaririwa.'), 'success', 2200);
             } catch (eEdit) {
+                restoreComposerText(input, editSnapshot);
                 if (typeof window.skhToast === 'function') window.skhToast(T('ch_edit_fail', 'Imeshindwa kuhariri. Jaribu tena.'), 'error', 3500);
             } finally {
                 input.disabled = false;
@@ -4102,26 +4303,53 @@ import { skh } from './00-bootstrap.js';
         }
         /* [SEND-FIX 2026-09-21] Kutuma kusinyamaze kimya — kila kushindwa
            kuna ujumbe kwa mtumiaji, na bubble nyekundu ya kujaribu tena. */
+        /* [OUTBOX 2026-12-25] Kila ujumbe wa mtumiaji unapata ID THABITI kabla ya
+           kuandikwa. sendInternal ilikuwa tayari na `opts.docId` (setDoc), hivyo
+           kutuma upya hakuwezi kuzaa nakala ya pili — hata kama write ya kwanza
+           ilifanikiwa na jibu lake likapotea njiani. */
+        var outboxId = null;
+        var queued = false;
+        try { if (window.skhChatOutbox) outboxId = window.skhChatOutbox.stableId(); } catch (eOb) {}
+        var sendOpts = { conversationId: core.convId, partnerUid: core.partnerUid, replyToId: (core.replyTo && core.replyTo.id) || null };
+        if (outboxId) sendOpts.docId = outboxId;
+        /* Composer is emptied here — BEFORE the optimistic bubble is rendered. */
+        var sentSnapshot = clearComposerNow(input);
         var res = null;
         try {
-            res = await sendInternal(text, { conversationId: core.convId, partnerUid: core.partnerUid, replyToId: (core.replyTo && core.replyTo.id) || null });
+            res = await sendInternal(text, sendOpts);
         } catch (eSend) {
             res = { ok: false, error: 'exception' };
         }
+        /* Write iliyoshindwa kwa mtandao: hifadhi kwenye outbox ya kudumu ili
+           ujumbe usipoteze app ikifungwa, na utumwe mtandao unaporudi. */
+        try {
+            if (!res.ok && window.skhChatOutbox && window.skhChatOutbox.shouldQueue(res)) {
+                queued = window.skhChatOutbox.enqueue({
+                    id: outboxId, convId: core.convId, partnerUid: core.partnerUid,
+                    text: text, replyToId: sendOpts.replyToId, error: res.code || res.error
+                });
+            }
+        } catch (eQ) { queued = false; }
         if (res.ok) {
+            // Already cleared at commit time; keep it empty and drop the draft.
             input.value = '';
             window.skhChatDraftSent?.();
-            window.skhChatTypingStop?.();
-            window.skhChatResizeInput?.();
             core.replyTo = null;
             renderReplyChip();
         } else if (res.error === 'blocked') {
+            restoreComposerText(input, sentSnapshot);
             alert(T('ch_blocked', 'Huwezi kutumia ujumbe — umefungiwa au umemfunga mtu huyu.'));
         } else if (res.error === 'no_partner' && typeof window._skhLegacySendMessage === 'function') {
             window._skhLegacySendMessage();
+        } else if (queued) {
+            // Ukweli: bado HAijatumwa. Imehifadhiwa na itatumwa yenyewe.
+            try { skhToast(T('ch_send_queued', 'Hakuna mtandao. Ujumbe umehifadhiwa na utatumwa mtandao ukirudi.'), 'info', 4200); } catch (eT2) {}
         } else if (res.error !== 'rate_limited' && res.error !== 'duplicate') {
+            restoreComposerText(input, sentSnapshot);
             try { skhToast(T('ch_send_fail', 'Imeshindwa kutuma. Angalia mtandao kisha jaribu tena.'), 'error', 3500); } catch (eT2) {}
         }
+        /* Rate-limited / duplicate: nothing was written, so give the words back too. */
+        if (res.error === 'rate_limited' || res.error === 'duplicate') restoreComposerText(input, sentSnapshot);
     };
 
     window.openChatList = function () { window.skhChatOpenInbox(); };
@@ -7111,6 +7339,12 @@ import { skh } from './00-bootstrap.js';
     var inboxQuery = '';
     window.skhChatInboxSearch = function (q) {
         inboxQuery = String(q || '').trim().toLowerCase();
+        /* [CHAT HUB POLISH 2026-12-26] Kwenye Chat Hub, 93-chat-inbox-repair.js
+           ndiyo inayomiliki #inboxList + #inboxChips. Renderer hii ya kale
+           ilichukua nafasi yake kwa sekunde (chips za Kiingereza + hali tupu).
+           Pia `filterInbox` ilikuwa ikiitwa kama predicate na kupata kipengele
+           kimoja badala ya safu — "items.filter is not a function". */
+        if (typeof window.__skhInbox93Search === 'function') { window.__skhInbox93Search(q); return; }
         renderInbox();
     };
     function filterInbox(items) {

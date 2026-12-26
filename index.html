@@ -135,7 +135,7 @@
 <link rel="stylesheet" href="css/31-product-actions.css" media="print" onload="this.media='all'"><!-- [FIX 2026-09-20] vitufe vya kadi sticky -->
 <link rel="stylesheet" href="css/32-chat-master-ui.css" media="print" onload="this.media='all'"><!-- Chat edit/selection/master interaction states -->
 <link rel="stylesheet" href="css/33-white-marketplace.css"><!-- White-first marketplace + real marketplace sections -->
-<link rel="stylesheet" href="css/34-chat-inbox-identity.css" media="print" onload="this.media='all'"><!-- Chat Home person/group/order-group identity hierarchy -->
+<link rel="stylesheet" href="css/34-chat-inbox-identity.css?v=20261226hub1" media="print" onload="this.media='all'"><!-- Chat Home person/group/order-group identity hierarchy -->
 <link rel="stylesheet" href="css/35-buyer-dashboard.css" media="print" onload="this.media='all'"><!-- Buyer personal activity & commerce center -->
 <link rel="stylesheet" href="css/36-advertiser-coming-soon.css" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="css/38-product-builder-seed.css" media="print" onload="this.media='all'"><!-- Product Builder canonical category seeding --><!-- Advertiser Billing UI-only Coming Soon state -->
@@ -161,7 +161,7 @@
     <!-- [ADS STUDIO REBUILD] SokoHai Marketplace Ads Studio presentation (scoped to #masRoot) -->
     <link rel="stylesheet" href="css/43-marketplace-ads-studio.css" media="print" onload="this.media='all'">
     <!-- [CHAT COMPACT] Compact chat inbox + readable (not oversized) message/negotiation cards -->
-    <link rel="stylesheet" href="css/44-chat-compact.css" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="css/44-chat-compact.css?v=20261226hub1" media="print" onload="this.media='all'">
     <!-- [POST CARDS] Better-built post card interior: products, services, transport -->
     <link rel="stylesheet" href="css/45-post-cards.css" media="print" onload="this.media='all'">
     <!-- [FULLSCREEN PAGES] Standalone screens cover the whole viewport -->
@@ -248,7 +248,7 @@ window.skhMountWordmarks = function(root){
 <link rel="stylesheet" href="css/74-comments-experience.css?v=20261118comments1"><!-- existing Maoni sheet only -->
 <link rel="stylesheet" href="css/75-ride-request.css?v=20261118ride1"><!-- existing transport request view -->
 <link rel="stylesheet" href="css/76-market-rails.css?v=20261118uniform2"><!-- compact marketplace rails -->
-<link rel="stylesheet" href="css/77-chat-conversations.css?v=20261118group2"><!-- conversation-only chat polish -->
+<link rel="stylesheet" href="css/77-chat-conversations.css?v=20261226conv1"><!-- conversation-only chat polish -->
 <link rel="stylesheet" href="css/78-header-brand-balance.css?v=20261216welcome5">
 <link rel="stylesheet" href="css/79-seller-photo-polish.css?v=20261118studio1">
 <link rel="stylesheet" href="css/80-dashboard-product-balance.css?v=20261118recycle1">
@@ -264,8 +264,10 @@ window.skhMountWordmarks = function(root){
 <link rel="stylesheet" href="css/90-android-download.css?v=20261224apk1"><!-- [APK DOWNLOAD UI 2026-12-24] "Download Android App" card + Android offer strip; driven by downloads/sokohai-android.json -->
 <link rel="stylesheet" href="css/90-content-layout.css?v=20261214content1"><!-- [RESPONSIVE CONTENT 2026-12-14] feed/media geometry, overflow-safe cards, one-row discovery rails -->
 <link rel="stylesheet" href="css/91-a11y.css?v=20261216a11y1"><!-- skip link, focus-visible, contrast/large-text prefs -->
-<link rel="stylesheet" href="css/91-chat-conversation.css?v=20261224chat1"><!-- [CHAT CONVERSATION UI 2026-12-24] AUTHORITATIVE conversation styles: bubbles, quotes, meta, ticks, cards, system notices, states, composer. Linked LAST so it wins the legacy !important cascade. --><!-- SAFU YA MWISHO — usiweke CSS mwingine nyuma ya hii bila kuipima kwa tools/test_chat_layout_overflow.mjs -->
+<link rel="stylesheet" href="css/91-chat-conversation.css?v=20261226chat7"><!-- [CHAT CONVERSATION UI 2026-12-24] AUTHORITATIVE conversation styles: bubbles, quotes, meta, ticks, cards, system notices, states, composer. Linked LAST so it wins the legacy !important cascade. --><!-- SAFU YA MWISHO — usiweke CSS mwingine nyuma ya hii bila kuipima kwa tools/test_chat_layout_overflow.mjs -->
 <link rel="stylesheet" href="css/93-agent-dashboard.css?v=20261225ag1"><!-- [AGENT UI COMPLETION 2026-12-25] AUTHORITATIVE Agent/Wakala dashboard layout: 6-group hierarchy, no duplicate title, mobile-safe status card, separated Offline Account section. Scoped to #richDashboardContainer .skh-agent-* so it needs no last-link priority; css/92-bottom-nav.css stays the LAST link as its own test requires. --><!-- SAFU YA MWISHO — usiweke CSS mwingine nyuma ya hii bila kuipima kwa tools/test_agent_dashboard_layout.mjs -->
+<link rel="stylesheet" href="css/94-presence.css?v=20261225pres1"><!-- [PRESENCE 2026-12-25] Online/offline dots + last-seen label; scoped to .ch-presence* so it needs no last-link priority -->
+<link rel="stylesheet" href="css/95-top-nav-compact.css?v=20261225tn1"><!-- [TOP NAV 2026-12-25] TOP CHROME pekee (safu 3 za juu + chat head): 227px -> 160px. Haigusi bottom nav, ndiyo maana css/92-bottom-nav.css inabaki ya mwisho. Imepimwa na tools/test_nav_chrome_budget.mjs -->
 <link rel="stylesheet" href="css/92-bottom-nav.css?v=20261225nav1"><!-- [BOTTOM NAV BALANCE 2026-12-25] AUTHORITATIVE bottom-nav height + width so it is not re-decided by six files. --><!-- SAFU YA MWISHO — usiweke CSS mwingine nyuma ya hii bila kuipima kwa tools/test_nav_card_balance.mjs -->
 <meta name="skh-build" content="HEADER-R6w-2026-12-07">
 <script>try{console.log("[SokoHai] build HEADER-R6w-2026-12-07");}catch(e){}</script>
@@ -1042,9 +1044,6 @@ if(document.readyState==='complete')setTimeout(r,60);else window.addEventListene
             <button type="button" id="chatPlusBtn" class="ch-cbtn" title="Ambatisha faili, picha au mahali" aria-label="Ambatisha" aria-haspopup="dialog" aria-controls="chPlusMenu" aria-expanded="false" onclick="window.skhChatTogglePlusMenu(event)">
                 <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             </button>
-            <button type="button" id="chatEmojiBtn" class="ch-cbtn" title="Emoji na hisia" aria-label="Emoji na hisia" aria-haspopup="true" aria-expanded="false" onclick="window.skhChatToggleEmoji(event)">
-                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
-            </button>
             <div id="chPlusMenu" class="ch-pop" hidden role="dialog" aria-label="Ambatisha">
                 <button type="button" class="ch-plus-item" onclick="window.skhChatPickMedia('camera')"><span><span class="skh-ico" data-ico="camera"></span></span> Kamera</button>
                 <button type="button" class="ch-plus-item" onclick="window.skhChatPickMedia('gallery')"><span><span class="skh-ico" data-ico="image"></span></span> Picha &amp; Video</button>
@@ -1052,15 +1051,19 @@ if(document.readyState==='complete')setTimeout(r,60);else window.addEventListene
                 <button type="button" class="ch-plus-item" onclick="window.skhChatAttachLocation()"><span><span class="skh-ico" data-ico="map"></span></span> Mahali (Location)</button>
                 <button type="button" class="ch-plus-item" onclick="window.skhChatAttachProduct()"><span><span class="skh-ico" data-ico="cart"></span></span> Bidhaa (Product)</button>
                 <button type="button" class="ch-plus-item" onclick="window.skhChatAttachOrder()"><span><span class="skh-ico" data-ico="cart"></span></span> Oda (Order)</button>
+                <button type="button" class="ch-plus-item" onclick="window.skhChatPopClose();window.skhChatMakeOffer()"><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg></span> Toa Ofa / Pendekeza Bei</button>
             </div>
             <div class="ch-comp-field">
                 <textarea id="chatInput" rows="1" enterkeyhint="enter" aria-label="Andika ujumbe" placeholder="Andika ujumbe..." autocomplete="off"></textarea>
+                <!-- [COMPOSER 2026-12-26] Emoji imeingia NDANI ya uga ili upau
+                     ubaki: [+] [uga] [mic] [send] — uga unabaki mrefu na
+                     kipaza sauti kinarudi mahali panapotazamiwa. -->
+                <button type="button" id="chatEmojiBtn" class="ch-cbtn ch-cbtn-infield" title="Emoji na hisia" aria-label="Emoji na hisia" aria-haspopup="true" aria-expanded="false" onclick="window.skhChatToggleEmoji(event)">
+                    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+                </button>
             </div>
             <button type="button" id="voiceBtn" class="ch-cbtn" title="Rekodi ujumbe wa sauti" aria-label="Rekodi ujumbe wa sauti" onclick="toggleVoiceRecord()">
                 <svg class="ch-mic-ic" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-            </button>
-            <button type="button" id="chatTradeBtn" class="ch-cbtn ch-cbtn-trade" title="Biashara: bidhaa, oda, ofa" aria-label="Biashara" aria-haspopup="true" aria-expanded="false" onclick="window.skhChatToggleTrade(event)">
-                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1.6"/><circle cx="19" cy="21" r="1.6"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>
             </button>
             <button id="chatSendBtn" type="button" onclick="sendMessage()" aria-label="Tuma ujumbe">
                 <svg class="ch-send-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
@@ -1073,28 +1076,13 @@ if(document.readyState==='complete')setTimeout(r,60);else window.addEventListene
                 <span class="ch-rec-lbl">Inarekodi… gonga kipaza sauti kutuma</span>
                 <button type="button" class="ch-rec-stop" onclick="toggleVoiceRecord()" aria-label="Acha na tuma">Acha na tuma</button>
             </div>
-            <div id="chEmojiPop" class="ch-pop" hidden role="dialog" aria-label="Emoji na hisia">
+            <div id="chEmojiPop" class="ch-pop ch-emoji-pop" hidden role="dialog" aria-label="Emoji na hisia">
                 <div class="ch-pop-title">Emoji &amp; hisia</div>
-                <div class="ch-emoji-grid" id="chEmojiGrid"></div>
-            </div>
-            <div id="chTradePop" class="ch-pop" hidden role="dialog" aria-label="Biashara">
-                <div class="ch-pop-title">Biashara</div>
-                <button type="button" class="ch-pop-item" onclick="window.skhChatPopClose();window.skhChatAttachProduct()">
-                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.3 7 12 12 20.7 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>
-                    <span>Tuma Bidhaa</span>
-                </button>
-                <button type="button" class="ch-pop-item" onclick="window.skhChatPopClose();window.skhChatAttachOrder()">
-                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1.6"/><circle cx="19" cy="21" r="1.6"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>
-                    <span>Tuma Oda</span>
-                </button>
-                <button type="button" class="ch-pop-item" onclick="window.skhChatPopClose();window.skhChatMakeOffer()">
-                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
-                    <span>Toa Ofa / Pendekeza Bei</span>
-                </button>
-                <button type="button" class="ch-pop-item" onclick="window.skhChatPopClose();window.skhChatAttachLocation()">
-                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 6v16l7-4 8 4 7-4V2l-7 4-8-4z"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
-                    <span>Tuma Mahali (Pickup)</span>
-                </button>
+                <!-- [COMPOSER 2026-12-25] Makundi ya emoji + za hivi karibuni.
+                     Yamejazwa na js/app/104-chat-shell.js (chanzo kimoja cha emoji). -->
+                <div class="ch-emoji-recent" id="chEmojiRecent" aria-label="Zilizotumika hivi karibuni"></div>
+                <div class="ch-emoji-cats" id="chEmojiCats" role="tablist" aria-label="Makundi ya emoji"></div>
+                <div class="ch-emoji-grid" id="chEmojiGrid" role="tabpanel"></div>
             </div>
         </div>
             </div>
@@ -4820,6 +4808,8 @@ if(document.readyState==='complete')setTimeout(r,60);else window.addEventListene
 <script src="js/app/141-chat-hub.js?v=20261212hub1" defer></script><!-- [CHAT HUB 2026-12-12] Chat · Simu · Historia (real calls/{id} + existing inbox) -->
 <script src="js/app/142-chat-context-summary.js?v=20261212hub1" defer></script><!-- [CHAT COMPACT 2026-12-12] one product/order summary above the composer -->
 <script src="js/app/143-sokopay-shell.js?v=20261212sp1" defer></script><!-- [SOKOPAY UI 2026-12-12] drawer, collapsed sidebar, active page, Miamala table/cards -->
+<script src="js/app/145-presence.js?v=20261225pres1" defer></script><!-- [PRESENCE 2026-12-25] real presence/{uid} heartbeat + TTL-derived online/offline + last seen -->
+<script src="js/app/146-chat-outbox.js?v=20261225out1" defer></script><!-- [CHAT OUTBOX 2026-12-25] persistent offline queue with stable message ids (no duplicates) -->
 <script src="js/94-modal-stack.js" defer></script><!-- [FIX 2026-09-20] tabaka za modals: kadi kufunguka juu -->
 </body>
 </html>

@@ -46,7 +46,7 @@
   --skh-chat-in-ink: #263442;
   --skh-chat-in-line: #E3EBE7;
   --skh-chat-meta: #6E8189;
-  --skh-chat-surface: #F4F7F6;
+  --skh-chat-surface: #ECE5DD;   /* [CONV SPACE 2026-12-26] flat, mmiliki: css/77 */
   --skh-chat-radius: 14px;
   --skh-chat-radius-tail: 4px;
   --skh-chat-bubble-max: min(85%, 620px);
@@ -64,7 +64,10 @@ html body #chatModal #chatMessages {
   align-items: center !important;          /* centre the column, not just the notes */
   gap: 0 !important;
   padding: 14px 10px 18px !important;
-  background: var(--skh-chat-surface) !important;
+  /* [CONV SPACE 2026-12-26] Rangi ya mandhari inamilikiwa na css/77 peke yake
+     (#ECE5DD, flat). Sheria ya hapa ilikuwa `var(--skh-chat-surface)` =
+     #F4F7F6 na ilikuwa inashinda kwa sababu ina specificity sawa na inakuja
+     baadaye — ndiyo sababu mandhari iligeuka rangi baridi. Haipo tena. */
   overflow-x: hidden !important;
   overflow-y: auto !important;
   -webkit-overflow-scrolling: touch;
@@ -721,21 +724,53 @@ html body #chatModal #chatComposer .ch-comp-row {
 html body #chatModal #chatComposer .ch-comp-field {
   flex: 1 1 auto !important;
   min-width: 0 !important;
+  /* The pill: border, background and the vertical inset all live here, so the
+     single-line field is centred instead of hugging the top edge. */
+  min-height: var(--ch-field-min) !important;
+  padding: 12px 0 !important;
+  align-items: center !important;
 }
-/* css/88-chat-hub.css sets --ch-send: 48px !important at <=640px. That is what
-   made the field 48px tall and the composer 109px on phones. 40px keeps the
-   touch target while giving the messages the space back. */
+/* [COMPOSER 2026-12-25] The typing bar must not be thinner than a thumb.
+   This block previously shrank the row to 40px (and the buttons to 36px) to win
+   space back for the messages; the result was a bar that felt "nyembamba sana"
+   and a send button that was hard to hit. Primary target now: the composer row
+   is NEVER below 52px, the field is 48px tall and grows, and every control is a
+   44px touch target. Height is bought back from padding, not from the target. */
 html body #chatModal #chatComposer {
-  --ch-send: 40px !important;
+  --ch-send: 48px;
+  --ch-cbtn: 44px;
+  --ch-field-min: 48px;
 }
+/* [COMPOSER 2026-12-25] The vertical breathing space lives on the WRAPPER
+   (.ch-comp-field), not on the textarea. Reason, measured in Chrome: a textarea's
+   own padding is part of its SCROLLABLE area, so a bottom padding becomes a
+   phantom scroll stop. With height 113.6 + padding 12/12 the content was 5 lines
+   (112px) but the scroll range was 22.4px, which sliced the FIRST line in half
+   the moment the field scrolled to the caret (screenshot: "Habari! Nimevutiwa na"
+   cut mid-glyph). With zero vertical padding the scroll area is pure line boxes,
+   so the field always ends on a line boundary and scrolling never cuts a line. */
 html body #chatModal #chatComposer #chatInput {
   width: 100% !important;
   min-width: 0 !important;
   box-sizing: border-box !important;
-  max-height: 96px !important;
-  padding: 8px 12px !important;          /* was ~12px vertical — 8px is enough */
+  min-height: 1.4em !important;            /* one line; the pill height comes from the wrapper */
+  max-height: calc(4 * 1.4em) !important;   /* 4 whole lines (89.6px at 16px), then it scrolls */
+  line-height: 1.4 !important;
+  /* 16px is the iOS/Android threshold below which the browser zooms the whole
+     page on focus — that zoom is what made typing feel like it "jumped". */
+  font-size: 16px !important;
+  padding: 0 14px !important;
   overflow-y: auto !important;
   resize: none !important;
+  -webkit-text-size-adjust: 100% !important;
+}
+/* A wrapping placeholder was cut in half by the 48px field ("Andika / ujumbe…"
+   with the second line clipped). One line, clipped horizontally with an ellipsis
+   is read as a placeholder; a half line is read as a broken box. */
+html body #chatModal #chatComposer #chatInput::placeholder {
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
 }
 /* Buttons are addressed by ID because css/88-chat-hub.css gives them
    `#chatPlusBtn`-style selectors inside a ≤480px media query. IDs outrank a
@@ -749,64 +784,131 @@ html body #chatModal #chatComposer .ch-comp-row > #chatTradeBtn,
 html body #chatModal #chatComposer .ch-comp-row > #chatSendBtn {
   order: 0 !important;                  /* the legacy rule set order:1/2/3 for two rows */
   flex: 0 0 auto !important;
-  width: 36px !important;
-  min-width: 36px !important;
+  width: var(--ch-cbtn) !important;
+  min-width: var(--ch-cbtn) !important;
   max-width: none !important;
-  height: 36px !important;
-  min-height: 0 !important;
-  margin-bottom: 0 !important;
+  height: var(--ch-cbtn) !important;
+  min-height: var(--ch-cbtn) !important;
+  margin-bottom: 2px !important;        /* sits level with the 48px field, not on top of its text */
   padding: 0 !important;
   border: 0 !important;
   border-radius: 50% !important;
   background: transparent !important;
   cursor: pointer !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
 }
+/* The send button is the one control that must be unmistakable: a filled pill,
+   wider than it is tall, with room around the icon so a thumb cannot miss it. */
 html body #chatModal #chatComposer .ch-comp-row > #chatSendBtn {
   width: auto !important;
-  min-width: 46px !important;
+  min-width: 56px !important;
+  height: var(--ch-send) !important;
+  min-height: var(--ch-send) !important;
+  padding: 0 14px !important;
   border-radius: 99px !important;
+  margin-left: 2px !important;
+  background: var(--ch-accent, #17604E) !important;
+  color: #fff !important;
+}
+html body #chatModal #chatComposer .ch-comp-row > #chatSendBtn:disabled {
+  opacity: .55 !important;
+  cursor: default !important;
+}
+html body #chatModal #chatComposer .ch-comp-row > #chatSendBtn svg {
+  display: block !important;
+  flex: 0 0 auto !important;
+}
+/* [COMPOSER 2026-12-25] The rule above is `!important`, which BEAT the [hidden]
+   attribute the send button relies on (js/app/34-chat-core.js toggles the
+   ATTRIBUTE, because SVG elements have no .hidden property). Both icons — paper
+   plane AND the edit-mode check — were rendered side by side. This restores the
+   attribute's meaning without dropping the layout rule. */
+html body #chatModal #chatComposer .ch-comp-row > #chatSendBtn svg[hidden] {
+  display: none !important;
 }
 html body #chatModal #chatComposer .ch-comp-row > .ch-comp-field {
   order: 0 !important;
   flex: 1 1 auto !important;
   min-width: 0 !important;
+  display: flex !important;
+  align-items: center !important;
 }
 
 /* --------------------------------------------------------------------------
-   12b. VERY SMALL SCREENS — where a single row stops being usable
-   At 320px a single row leaves the text field 75px wide, which is not enough to
-   type in. Below 360px the bar goes back to two rows (input + send on row 1,
-   attach · emoji · mic · business on row 2). That costs height, but height is
-   the cheaper thing to spend on a screen that narrow.
+   12a-bis. CHAT HEADER — same rhythm as the app top nav (2026-12-25)
+   Owner: "top nav ipolish vizuri... zisiwe kubwa sana hivyo". The chat header
+   was 59px tall with a 38x42 back button and a 36x42 avatar — heavier than the
+   bottom nav it sits above (54px bar, 26px glyphs). Measured before/after:
+       .chat-head-bar    59 -> 52px
+       .ch-back-btn      38x42 -> 34x36
+       avatar            36x42 -> 32x32
+       header buttons    40x40 -> 34x34
+   Everything stays reachable; only the boxes shrink, and the name keeps 14.5px
+   so it is still the loudest thing in the bar.
    -------------------------------------------------------------------------- */
-
-@media (max-width: 359px) {
-  html body #chatModal #chatComposer .ch-comp-row {
-    flex-wrap: wrap !important;
-    row-gap: 4px !important;
-  }
-  html body #chatModal #chatComposer .ch-comp-row > .ch-comp-field {
-    order: 1 !important;
-    flex: 1 1 calc(100% - 50px - 4px) !important;
-  }
-  html body #chatModal #chatComposer .ch-comp-row > #chatSendBtn {
-    order: 2 !important;
-  }
-  /* flex-basis must be a real width, not 0: with `flex: 1 1 0` the browser
-     thought the first of these buttons fitted into the 4px left over on row 1
-     and rendered it 1px wide instead of wrapping it to row 2. */
-  html body #chatModal #chatComposer .ch-comp-row > #chatPlusBtn,
-  html body #chatModal #chatComposer .ch-comp-row > #chatEmojiBtn,
-  html body #chatModal #chatComposer .ch-comp-row > #voiceBtn,
-  html body #chatModal #chatComposer .ch-comp-row > #chatTradeBtn {
-    order: 3 !important;
-    flex: 1 1 22% !important;
-    width: auto !important;
-    min-width: 0 !important;
-    max-width: none !important;
-    border-radius: 10px !important;
-  }
+html body #chatModal .chat-head-bar {
+    min-height: 52px !important;
+    padding: 6px 8px !important;
+    gap: 6px !important;
 }
+html body #chatModal .chat-head-bar .ch-back-btn {
+    width: 36px !important;
+    min-width: 36px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    padding: 0 !important;
+}
+html body #chatModal .chat-head-bar .ch-back-btn svg {
+    width: 18px !important;
+    height: 18px !important;
+}
+html body #chatModal .chat-head-bar .ch-back-lbl {
+    display: none !important;   /* the chevron is the label at this size */
+}
+html body #chatModal .chat-head-bar .chat-head-avatar {
+    width: 36px !important;
+    min-width: 36px !important;
+    max-width: 36px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    /* flex item: bila `flex: 0 0 auto` kitufe kilinyooka hadi 118px kwa upana
+       (kilikuwa kinameza nafasi ya jina). */
+    flex: 0 0 auto !important;
+}
+html body #chatModal .chat-head-bar .chat-head-avatar svg {
+    width: 16px !important;
+    height: 16px !important;
+}
+html body #chatModal .chat-head-bar .ch-head-id {
+    height: auto !important;
+    min-height: 0 !important;
+    padding: 0 2px !important;
+}
+html body #chatModal .chat-head-bar #chatWith {
+    font-size: 14.5px !important;
+    line-height: 1.15 !important;
+}
+html body #chatModal .chat-head-bar .ch-head-sub {
+    font-size: 10.5px !important;
+    line-height: 1.1 !important;
+}
+html body #chatModal .chat-head-bar .ch-head-right {
+    gap: 2px !important;
+}
+html body #chatModal .chat-head-bar .ch-hbtn {
+    width: 38px !important;
+    min-width: 38px !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    border-radius: 50% !important;
+}
+html body #chatModal .chat-head-bar .ch-hbtn svg {
+    width: 18px !important;
+    height: 18px !important;
+}
+
 
 /* --------------------------------------------------------------------------
    13. RESPONSIVE
@@ -868,4 +970,1168 @@ html body #chatModal {
     box-sizing: border-box !important;
     align-items: stretch !important;
     justify-content: stretch !important;
+}
+
+/* ==========================================================================
+   13. CHAT UI REDESIGN — 2026-12-25
+   Owner brief: "Chat ionekane kama sehemu ya asili ya SokoHai, top navigation
+   ilingane na app kuu, conversation iwe WhatsApp-style, na bottom navigation
+   (ya chat hub) iwe compact, floating na yenye nafasi nzuri."
+
+   Mipaka ya faili hii: INASHUGHULIKIA chat pekee (#chatModal + #chatListModal).
+   Bottom navigation ya APP NZIMA (.main-nav-icons) HAIGUSWI — hilo liko
+   css/92-bottom-nav.css na css/95-top-nav-compact.css.
+
+   Vipimo vya kabla (390px, markup/CSS halisi):
+     hub header 63px · search 32px · chips 44px · row 65px · avatar 48px
+     hub nav 67px (block nzima upana) · FAB 58px
+     bubble: font 14px, meta 14px NJE ya bubble, tail ya radial-gradient
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   13.1 TOKENS — rangi laini, moja kwa kila kitu
+   -------------------------------------------------------------------------- */
+html body #chatModal,
+html body #chatListModal {
+  --skh-wall-1: #ECE5DD;          /* wallpaper ya mazungumzo (rangi ya mmiliki) */
+  --skh-wall-2: #E6DED4;          /* toni ya chini kidogo kwa separators */
+  --skh-bub-out: #E3F6EC;         /* ujumbe wangu: kijani laini cha SokoHai */
+  --skh-bub-out-line: #CDEBDB;
+  --skh-bub-in: #FFFFFF;          /* ujumbe wa mwenzangu */
+  --skh-bub-in-line: #E7EEEA;
+  --skh-bub-ink: #16261F;
+  --skh-bub-meta: #6C7F78;
+  --skh-line: #EDF2F0;
+  --skh-ink-2: #64748B;
+}
+
+/* --------------------------------------------------------------------------
+   13.2 CONVERSATION — wallpaper laini (hakuna picha, hakuna contrast kali)
+   -------------------------------------------------------------------------- */
+html body #chatModal #chatMessages {
+  /* Rangi ya eneo la mazungumzo inamilikiwa na css/77-chat-conversations.css
+     (+ js/app/90-chat-fixes.js kwa hali za runtime): #ECE5DD, flat. Hapa ni
+     nafasi (padding/gap) pekee — hakuna rangi ya pili inayopingana. */
+  padding: 10px 12px 8px !important;
+  row-gap: 3px !important;
+}
+
+/* Kumbuka cha usalama: kidonge kidogo, si upau mzima. */
+html body #chatModal #chatMessages .ch-secure-note {
+  align-self: center !important;
+  background: rgba(255, 255, 255, .94) !important;
+  border: 1px solid var(--skh-line) !important;
+  box-shadow: none !important;
+  color: #64748B !important;
+  font-size: 11px !important;
+  line-height: 1.4 !important;
+  padding: 5px 12px !important;
+  margin: 2px 0 10px !important;
+  border-radius: 999px !important;
+  max-width: 88% !important;
+}
+html body #chatModal #chatMessages .ch-swipe-hint {
+  align-self: center !important;
+  color: #7B8B85 !important;
+  font-size: 11px !important;
+  margin: 0 0 8px !important;
+}
+
+/* --------------------------------------------------------------------------
+   13.3 BUBBLES — WhatsApp rhythm: radius 14, mkia wa pembe moja, hakuna notch
+   -------------------------------------------------------------------------- */
+html body #chatModal #chatMessages .ch-msg {
+  position: relative !important;
+  margin: 0 !important;
+}
+html body #chatModal #chatMessages .ch-msg .chat-bubble {
+  padding: 7px 11px 21px !important;   /* 21px = nafasi ya meta ndani ya bubble */
+  border-radius: 14px !important;
+  font-size: 14.5px !important;
+  line-height: 1.42 !important;
+  box-shadow: 0 1px 1px rgba(16, 40, 32, .06) !important;
+  min-width: 72px !important;
+}
+/* Mkia wa kale (radial-gradient notch) ulionekana kama pembetatu iliyokwama
+   juu ya bubble. Umebadilishwa na pembe ya chini-upande — ni safi na inaonyesha
+   upande wa mtumaji. */
+html body #chatModal #chatMessages .ch-msg .chat-bubble::after,
+html body #chatModal #chatMessages .ch-msg[data-mine="0"] .chat-bubble::after,
+html body #chatModal #chatMessages .ch-msg[data-mine="1"] .chat-bubble::after {
+  display: none !important;
+  content: none !important;
+}
+html body #chatModal #chatMessages .ch-msg[data-mine="0"] .chat-bubble,
+html body #chatModal #chatMessages .ch-msg[data-mine="0"] .chat-bubble.them {
+  background: var(--skh-bub-in) !important;
+  background-image: none !important;
+  color: var(--skh-bub-ink) !important;
+  border: 1px solid var(--skh-bub-in-line) !important;
+  border-radius: 14px 14px 14px 5px !important;
+}
+html body #chatModal #chatMessages .ch-msg[data-mine="1"] .chat-bubble,
+html body #chatModal #chatMessages .ch-msg[data-mine="1"] .chat-bubble.me {
+  background: var(--skh-bub-out) !important;
+  background-image: none !important;
+  color: var(--skh-bub-ink) !important;
+  border: 1px solid var(--skh-bub-out-line) !important;
+  border-radius: 14px 14px 5px 14px !important;
+}
+/* Mfululizo wa mtu mmoja: pembe zote laini, nafasi ndogo. */
+html body #chatModal #chatMessages .ch-msg.ch-same .chat-bubble { margin-top: -1px !important; }
+/* css/15-chat-comments.css:833 inaweka `.chat-bubble{margin-bottom:2px}`. Margin hiyo
+   ilifanya .ch-meta (inayovutwa juu kwa -18px) itoke nje ya bubble kwa 2px. */
+html body #chatModal #chatMessages .ch-msg .chat-bubble { margin-bottom: 0 !important; }
+
+/* --------------------------------------------------------------------------
+   13.4 META (saa + ticks) — NDANI ya bubble, ndogo, haibani ujumbe
+   Markup haijabadilishwa: .ch-meta ni ndugu wa .chat-bubble, kwa hiyo
+   inavutwa juu kwa margin ya negative hadi kwenye ukanda wa 19px ulioachwa.
+   -------------------------------------------------------------------------- */
+/* Meta inavutwa ndani ya bubble kwa ujumbe wa MAANDISHI pekee. Ujumbe wenye
+   kadi/quote/voice unaijaza bubble yote — kuvuta meta ndani kunagongana na
+   maudhui hayo (kilichogundulika na tools/test_chat_layout_overflow.mjs).
+   `:has()` haitumiki kwenye WebView za zamani: pale inaposhindwa kusoma,
+   selector nzima inapuuzwa na meta inabaki chini ya bubble (hali ya kawaida,
+   hakuna mgongano) — ndiyo tabia tunayotaka kama fallback. */
+html body #chatModal #chatMessages .ch-msg:not(:has(.ch-card, .ch-quote, .ch-nego-event, .ch-offer-msg, .ch-voice, .ch-attach, .ch-order-card, .ch-system-body, img, audio, video, figure)) > .ch-meta:not(.ch-system-meta) {
+  position: relative !important;   /* bubble ni position:relative — lazima ipande juu yake */
+  z-index: 2 !important;
+  margin: -18px 0 0 !important;
+  padding: 0 11px 4px !important;
+  font-size: 10.5px !important;
+  line-height: 1.15 !important;
+  font-weight: 600 !important;
+  color: var(--skh-bub-meta) !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  opacity: 1 !important;
+}
+html body #chatModal #chatMessages .ch-msg[data-mine="1"]:not(:has(.ch-card, .ch-quote, .ch-nego-event, .ch-offer-msg, .ch-voice, .ch-attach, .ch-order-card, .ch-system-body, img, audio, video, figure)) > .ch-meta:not(.ch-system-meta) {
+  align-self: flex-end !important;
+}
+html body #chatModal #chatMessages .ch-msg[data-mine="0"]:not(:has(.ch-card, .ch-quote, .ch-nego-event, .ch-offer-msg, .ch-voice, .ch-attach, .ch-order-card, .ch-system-body, img, audio, video, figure)) > .ch-meta:not(.ch-system-meta) {
+  align-self: flex-start !important;
+}
+/* Ujumbe wenye maudhui tajiri: bubble inarudi kwenye padding ya kawaida, meta
+   inakaa chini ya bubble kama zamani (hakuna nafasi tupu ya 21px). */
+html body #chatModal #chatMessages .ch-msg:has(.ch-card, .ch-quote, .ch-nego-event, .ch-offer-msg, .ch-voice, .ch-attach, .ch-order-card, .ch-system-body, img, audio, video, figure) .chat-bubble {
+  padding-bottom: 8px !important;
+}
+html body #chatModal #chatMessages .ch-msg .ch-tick {
+  width: 14px !important;
+  height: 14px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  color: #4B9C7E !important;
+}
+html body #chatModal #chatMessages .ch-msg .ch-tick svg { width: 13px !important; height: 13px !important; }
+html body #chatModal #chatMessages .ch-msg .ch-tick--read { color: #12946F !important; }
+html body #chatModal #chatMessages .ch-msg .ch-tick--read svg { width: 17px !important; }
+
+/* Jina la mtumaji: ndogo, juu ya maandishi, rangi ya brand. */
+html body #chatModal #chatMessages .ch-msg .ch-sender {
+  display: block !important;
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  color: #12946F !important;
+  margin-bottom: 1px !important;
+}
+
+/* --------------------------------------------------------------------------
+   13.5 DATE SEPARATOR + UNREAD DIVIDER
+   (Markup mpya kutoka js/app/34-chat-core.js: .ch-day / .ch-unread-sep)
+   -------------------------------------------------------------------------- */
+html body #chatModal #chatMessages .ch-day,
+html body #chatModal #chatMessages .ch-unread-sep {
+  align-self: center !important;
+  margin: 10px 0 7px !important;
+  background: rgba(255, 255, 255, .95) !important;
+  border: 1px solid var(--skh-line) !important;
+  box-shadow: 0 1px 1px rgba(16, 40, 32, .05) !important;
+  border-radius: 999px !important;
+  padding: 3px 11px !important;
+  font-size: 10.5px !important;
+  font-weight: 800 !important;
+  letter-spacing: .02em !important;
+  color: #5E7169 !important;
+  text-transform: none !important;
+}
+html body #chatModal #chatMessages .ch-unread-sep {
+  align-self: stretch !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 8px 0 !important;
+}
+html body #chatModal #chatMessages .ch-unread-sep::before,
+html body #chatModal #chatMessages .ch-unread-sep::after {
+  content: '' !important;
+  flex: 1 1 auto !important;
+  height: 1px !important;
+  background: #D8E6E0 !important;
+}
+html body #chatModal #chatMessages .ch-unread-sep span {
+  flex: 0 0 auto !important;
+  background: #E3F6EC !important;
+  color: #0F7A5A !important;
+  border-radius: 999px !important;
+  padding: 2px 10px !important;
+  font-size: 10px !important;
+  font-weight: 900 !important;
+  text-transform: uppercase !important;
+  letter-spacing: .06em !important;
+}
+
+/* --------------------------------------------------------------------------
+   13.6 CHAT LIST — safu nyepesi, separators nyembamba, hakuna chevron
+   -------------------------------------------------------------------------- */
+/* [CHAT HUB POLISH 2026-12-26] Orodha ya chat ilikuwa juu ya wallpaper ya
+   MAZUNGUMZO (--skh-wall-1 = #ECE5DD, beige). Ukurasa wa orodha si ukuta wa
+   mazungumzo: hapa palette ni mint/nyeupe pekee (spec §9). Rangi ya ukuta
+   wa mazungumzo (#ECE5DD) haijaguzwa — inabaki kwenye #chatModal pekee. */
+html body #chatListModal {
+  --skh-chat-green: #00866A;
+  --skh-chat-line: #E8EFEB;
+}
+html body #chatListModal .ch-hub,
+html body #chatListModal .ch-inbox-shell {
+  background: #F2FAF6 !important;
+}
+html body #chatListModal .ch-hub-pane #inboxList.ch-inbox-scroll,
+html body #chatListModal #inboxList.ch-inbox-scroll,
+html body #chatListModal .ch-hub-list {
+  background: transparent !important;
+  /* Nafasi ya FAB pekee (nav ni flex sibling, haifikii orodha). Ilikuwa 92px;
+     80px inatosha kwa FAB (46px) + pengo, bila nafasi tupu kubwa (spec §6/§8). */
+  padding: 0 0 80px !important;
+}
+html body #chatListModal #inboxList .ch-contact,
+html body #chatListModal .ch-hub-list .ch-contact {
+  background: #fff !important;
+  border: 0 !important;
+  border-bottom: 1px solid #E8EFEB !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+  padding: 9px 14px !important;
+  gap: 11px !important;
+  min-height: 68px !important;
+  height: auto !important;
+  align-items: center !important;
+}
+/* css/44-chat-compact.css:34 ina `#chatListModal #inboxList .ch-contact.ch-unread-row`
+   (classes 3) ikiweka padding 8px 14px na min-height 0 kwa `!important` — safu ya
+   ujumbe mpya ilikuwa fupi kuliko nyingine. Tunarudia vipimo vile vile kwa
+   selector yenye uzito sawa, na faili hii inapakiwa baada yake. */
+html body #chatListModal #inboxList .ch-contact.ch-unread-row,
+html body #chatListModal #inboxList .ch-contact.ch-person-row,
+html body #chatListModal #inboxList .ch-contact.ch-business-row,
+html body #chatListModal #inboxList .ch-contact.ch-group-row {
+  padding: 9px 14px !important;
+  gap: 11px !important;
+  min-height: 68px !important;
+  align-items: center !important;
+}
+html body #chatListModal #inboxList .ch-contact:last-child { border-bottom: 0 !important; }
+html body #chatListModal #inboxList .ch-contact::after,
+html body #chatListModal #inboxList .ch-contact::before { display: none !important; content: none !important; }
+html body #chatListModal #inboxList .ch-contact:active,
+html body #chatListModal #inboxList .ch-contact:focus-visible {
+  background: #F2FAF6 !important;
+}
+html body #chatListModal #inboxList .ch-unread-row { background: #FBFEFC !important; }
+html body #chatListModal #inboxList .ch-cc-avatar,
+html body #chatListModal .ch-hub-list .ch-cc-avatar {
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  border-radius: 50% !important;
+  font-size: 15px !important;
+}
+html body #chatListModal #inboxList .ch-cc-info { gap: 1px !important; min-width: 0 !important; }
+html body #chatListModal #inboxList .ch-name-block span,
+html body #chatListModal #inboxList .ch-name-block {
+  font-size: 14.5px !important;
+  font-weight: 700 !important;
+  color: #12211C !important;
+  letter-spacing: -.005em !important;
+}
+html body #chatListModal #inboxList .ch-cc-msg {
+  font-size: 12.5px !important;
+  line-height: 1.35 !important;
+  color: #71817B !important;
+  display: -webkit-box !important;
+  -webkit-line-clamp: 1 !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden !important;
+  white-space: nowrap !important;
+  text-overflow: ellipsis !important;
+}
+html body #chatListModal #inboxList .ch-unread-row .ch-cc-msg { color: #3F5A50 !important; font-weight: 600 !important; }
+html body #chatListModal #inboxList .ch-cc-side { gap: 4px !important; align-items: flex-end !important; }
+html body #chatListModal #inboxList .ch-cc-time { font-size: 10.5px !important; font-weight: 700 !important; color: #8A9A94 !important; }
+html body #chatListModal #inboxList .ch-unread-row .ch-cc-time { color: #12946F !important; }
+html body #chatListModal #inboxList .ch-unread {
+  min-width: 18px !important;
+  height: 18px !important;
+  line-height: 18px !important;
+  padding: 0 5px !important;
+  font-size: 10.5px !important;
+  border-radius: 9px !important;
+  background: #00866A !important;
+  color: #fff !important;
+  font-weight: 800 !important;
+}
+html body #chatListModal #inboxList .ch-state-badge,
+html body #chatListModal #inboxList .ch-draft-badge {
+  font-size: 9.5px !important;
+  padding: 0 6px !important;
+  border-radius: 999px !important;
+}
+html body #chatListModal #inboxList .ch-inbox-sec {
+  display: flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  background: #F2FAF6 !important;
+  font-size: 10.5px !important;
+  font-weight: 800 !important;
+  letter-spacing: .05em !important;
+  text-transform: uppercase !important;
+  color: #71817B !important;
+  padding: 11px 14px 5px !important;
+  border: 0 !important;
+}
+/* Pin alama ndogo, isiyoshindana na maandishi (spec §4) */
+html body #chatListModal #inboxList .ch-inbox-sec svg {
+  width: 12px !important;
+  height: 12px !important;
+  opacity: .65 !important;
+  flex: 0 0 auto !important;
+}
+
+/* --------------------------------------------------------------------------
+   13.7 HUB HEADER — rhythm ile ile ya top nav ya app (safu 49px, vitufe 36)
+   -------------------------------------------------------------------------- */
+/* [CHAT HUB POLISH 2026-12-26] Kichwa cha Chat: gradient laini ya mint
+   (#E7F7F1 → #D5F0E8), urefu 54px — si kubwa kuliko top nav ya app.
+   Hii ni sehemu ya Chat pekee; nav ya app haijaguzwa. */
+html body #chatListModal .ch-hub-head {
+  min-height: 54px !important;
+  padding: calc(4px + env(safe-area-inset-top, 0px)) 12px 4px !important;
+  gap: 8px !important;
+  border-bottom: 1px solid #D3EAE1 !important;
+  background: linear-gradient(180deg, #E7F7F1 0%, #D5F0E8 100%) !important;
+}
+html body #chatListModal .ch-hub-back,
+html body #chatListModal .ch-hub-iconbtn {
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px !important;
+  min-height: 38px !important;
+  border-radius: 50% !important;
+  border: 1px solid #D3EAE1 !important;
+  background: #fff !important;
+}
+/* Ikoni 19px kwenye vitufe vyote vitatu (spec §1) */
+html body #chatListModal .ch-hub-back svg,
+html body #chatListModal .ch-hub-iconbtn svg {
+  width: 19px !important;
+  height: 19px !important;
+}
+html body #chatListModal .ch-hub-title b {
+  font-size: 17px !important; font-weight: 800 !important; line-height: 1.15 !important;
+  color: #075E4D !important; letter-spacing: -.01em !important;
+}
+html body #chatListModal .ch-hub-title small {
+  font-size: 11px !important; line-height: 1.15 !important;
+  color: #5C7A70 !important; font-weight: 500 !important;
+}
+html body #chatListModal .ch-hub-actions { gap: 4px !important; }
+
+/* --------------------------------------------------------------------------
+   13.8 SEARCH + CHIPS — nyembamba, safi, scroll laini
+   -------------------------------------------------------------------------- */
+html body #chatListModal .ch-hub-pane .ch-inbox-search {
+  margin: 8px 12px 4px !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  border-radius: 999px !important;
+  background: #fff !important;
+  border: 1px solid #E8EFEB !important;
+  box-shadow: none !important;
+}
+html body #chatListModal .ch-inbox-search input {
+  font-size: 13.5px !important;
+  padding: 0 8px !important;
+}
+html body #chatListModal .ch-inbox-search input::placeholder { color: #7E9A90 !important; opacity: 1 !important; }
+html body #chatListModal .ch-inbox-search-ico {
+  font-size: 17px !important; opacity: 1 !important; color: #6E8C82 !important;
+  display: inline-flex !important; align-items: center !important;
+}
+html body #chatListModal .ch-inbox-search-ico svg { width: 17px !important; height: 17px !important; }
+html body #chatListModal .ch-hub-pane .ch-inbox-chips {
+  display: flex !important;
+  gap: 6px !important;
+  padding: 4px 12px 8px !important;
+  scroll-padding-inline: 12px;
+  margin: 0 !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  /* Hakuna scroll-snap: snap ilirudisha row kwenye nafasi ya chip ya kale
+     hata baada ya kusogeza chip inayochaguliwa ndani ya eneo (spec §3). */
+  scroll-snap-type: none;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  /* Ishara laini kwamba kuna chips zaidi upande wa kulia — bila kukata
+     chip katikati kwa ukuta mkali. */
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 14px), transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 14px), transparent 100%);
+}
+html body #chatListModal .ch-hub-pane .ch-inbox-chips::-webkit-scrollbar { display: none; }
+html body #chatListModal .ch-hub-pane .ch-inbox-chips .ch-tab {
+  flex: 0 0 auto !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 13px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  border-radius: 999px !important;
+  border: 1px solid #E8EFEB !important;
+  background: #fff !important;
+  color: #4E6A61 !important;
+  white-space: nowrap !important;
+  scroll-snap-align: start;
+}
+html body #chatListModal .ch-hub-pane .ch-inbox-chips .ch-tab.active {
+  background: #00866A !important;
+  border-color: #00866A !important;
+  color: #fff !important;
+}
+
+/* --------------------------------------------------------------------------
+   13.9 CHAT BOTTOM NAV — compact, floating, yenye safe area
+   (Hii ni nav ya CHAT HUB pekee, si nav ya app nzima.)
+   -------------------------------------------------------------------------- */
+/* [CHAT HUB POLISH 2026-12-26] Nav ndogo ya kuelea: chombo 44px (tab 36px),
+   pembe 18px, kivuli laini, margins 8px; safe-area iko kwenye margin-bottom
+   hivyo umbo la kidonge halivunjiki kwenye Android. */
+html body #chatListModal .ch-hub-nav {
+  margin: 0 8px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+  padding: 3px !important;
+  border: 1px solid #E8EFEB !important;
+  border-radius: 18px !important;
+  background: rgba(255, 255, 255, .98) !important;
+  box-shadow: 0 4px 14px rgba(16, 40, 32, .08) !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 2px !important;
+}
+html body #chatListModal .ch-hub-nav-btn {
+  min-height: 36px !important;
+  padding: 2px 2px !important;
+  gap: 1px !important;
+  border-radius: 15px !important;
+  background: transparent !important;
+  font-size: 10.5px !important;
+  font-weight: 800 !important;
+  color: #6E8079 !important;
+}
+html body #chatListModal .ch-hub-nav-btn svg { width: 19px !important; height: 19px !important; }
+html body #chatListModal .ch-hub-nav-btn.is-active {
+  background: #E7F7F1 !important;
+  color: #00866A !important;
+}
+html body #chatListModal .ch-hub-nav-badge {
+  top: 1px !important;
+  left: calc(50% + 5px) !important;
+  min-width: 15px !important;
+  height: 15px !important;
+  line-height: 15px !important;
+  font-size: 9px !important;
+  border-radius: 8px !important;
+}
+
+/* --------------------------------------------------------------------------
+   13.10 FAB — ndogo, juu ya nav, haigongi kitu
+   -------------------------------------------------------------------------- */
+html body #chatListModal .ch-hub-fab {
+  width: 46px !important;
+  height: 46px !important;
+  right: 12px !important;
+  /* Nav (45.6px) + margin 6px + pengo ≥8px = 61px */
+  bottom: calc(61px + env(safe-area-inset-bottom, 0px)) !important;
+  background: #00866A !important;
+  box-shadow: 0 6px 16px rgba(0, 134, 106, .26) !important;
+}
+html body #chatListModal .ch-hub-fab svg { width: 22px !important; height: 22px !important; }
+/* Tablet/desktop: vitengo 3 vasinyooshe upana wote — pill ibaki ndogo na
+   iliyowekwa katikati (spec §6/§10). */
+@media (min-width: 768px) {
+  html body #chatListModal .ch-hub-nav {
+    grid-template-columns: repeat(3, minmax(0, 132px)) !important;
+    justify-content: center !important;
+    width: auto !important;
+    max-width: 420px !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   13.11 CHAT HEADER (conversation) — presence + typography
+   -------------------------------------------------------------------------- */
+html body #chatModal .chat-head-bar .ch-head-sub {
+  font-size: 10.5px !important;
+  color: #6C7F78 !important;
+}
+html body #chatModal .chat-head-bar .ch-presence-label { font-size: 10.5px !important; }
+
+/* --------------------------------------------------------------------------
+   13.12 STREAM INAKAA CHINI
+   Ujumbe mchache yalikuwa yanaacha nafasi kubwa tupu kati ya ujumbe wa mwisho
+   na composer. `margin-top:auto` kwa kipengele cha kwanza kinasukuma kila kitu
+   chini BILA kuvunja scroll (tofauti na justify-content:flex-end, ambayo
+   hukata juu ya orodha wakati ujumbe ni mwingi).
+   -------------------------------------------------------------------------- */
+html body #chatModal #chatMessages > :first-child { margin-top: auto !important; }
+
+/* --------------------------------------------------------------------------
+   13.14 WIDTH SWEEP 320 → tablet
+   -------------------------------------------------------------------------- */
+@media (max-width: 359px) {
+  html body #chatModal #chatMessages { padding: 8px 10px 6px !important; }
+  html body #chatModal #chatMessages .ch-msg .chat-bubble { font-size: 14px !important; }
+  html body #chatListModal #inboxList .ch-contact,
+  html body #chatListModal #inboxList .ch-contact.ch-unread-row,
+  html body #chatListModal #inboxList .ch-contact.ch-person-row {
+    padding: 10px 12px !important;
+    gap: 10px !important;
+    min-height: 66px !important;
+  }
+  html body #chatListModal #inboxList .ch-cc-avatar { width: 42px !important; height: 42px !important; min-width: 42px !important; }
+  html body #chatListModal .ch-hub-nav { margin-left: 6px !important; margin-right: 6px !important; }
+  html body #chatListModal .ch-hub-fab { right: 10px !important; }
+  html body #chatListModal .ch-inbox-search input { font-size: 12.5px !important; }
+}
+@media (min-width: 768px) {
+  html body #chatModal #chatMessages { padding: 14px 22px 10px !important; }
+  html body #chatModal #chatMessages .ch-msg .chat-bubble { font-size: 15px !important; }
+  html body #chatListModal #inboxList .ch-contact { min-height: 72px !important; }
+}
+
+/* ==========================================================================
+   14. CONVERSATION SPACE & COMPOSER REFINEMENT — 2026-12-25
+   Ombi la mmiliki (marekebisho ya pili ya siku hiyo):
+     · background ya mazungumzo #ECE5DD
+     · composer MSTARI MMOJA:  [ + ] [ andika… ] [ emoji ] [ 🎙 / ➤ ]
+     · cart (biashara) imeingizwa ndani ya menyu ya plus
+     · sticky product card = picha pekee mpaka mtumiaji afungue
+     · order card = muhtasari mfupi, maelezo kwa kubonyeza
+     · vitendo vya ujumbe (Jibu/Nakili/Zaidi) viondolewe chini ya kila ujumbe;
+       long-press/right-click ndiyo njia (sheet iliyopo, js/app/34-chat-core.js)
+   Kila kitu hapa ni cha chat PEKEE (#chatModal). Top nav na bottom nav ya app
+   haziguswi: css/95 na css/92 hazijabadilika.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   14.1 COMPOSER — mstari mmoja, uga mpana, mic/send mahali pamoja
+   Vipimo: kitufe 40px, emoji 42px, mic/send 46px, pengo 6px, padding 6/6.
+   Kwa 320px: 320 − 12(padding) − 40 − 42 − 46 − 3×6 = 162px za kuandika,
+   wakati vitufe vyote pamoja ni 128px → uga ni MPANA kuliko controls.
+   -------------------------------------------------------------------------- */
+/* [COMPOSER 2026-12-26] Mmiliki: "sijaona send button... na typing bar
+   inatakiwa iwe ndefu isibanwe sana." Kwa hiyo:
+   · SEND inaonekana KILA WAKATI (mic imehamia menyu ya plus).
+   · Vitufe vidogo kidogo (38/36/46), pengo 4px.
+   · #chatBody padding imeondolewa ili upau utumie upana KAMILI wa skrini
+     (390px badala ya 370px kwenye simu ya 390px).
+   Nafasi ya kuandika @390: 210px → 258px. */
+html body #chatModal #chatBody {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+html body #chatModal #chatComposer {
+  --ch-cbtn: 38px;
+  --ch-cbtn-emoji: 30px;     /* emoji: NDANI ya uga (sio kwenye mstari) */
+  --ch-mic: 38px;            /* kipaza sauti: kwenye mstari, kabla ya send */
+  /* [CONV SPACE 2026-12-26] Send = 48px kwenye upana wote (touch target na
+     mwafaka na css/88 ≤640px); 44px kwa skrini ≤340px pekee. */
+  --ch-send: 48px;
+  --ch-field-min: 48px;
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+  gap: 0 !important;
+  align-items: flex-end !important;
+  background: #FFFFFF !important;
+  border-top: 1px solid #E2DAD0 !important;
+  box-shadow: 0 -1px 3px rgba(16, 40, 32, .05) !important;
+}
+html body #chatModal #chatComposer .ch-comp-row {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  grid-template-columns: none !important;
+  align-items: flex-end !important;
+  column-gap: 4px !important;
+  row-gap: 0 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+html body #chatModal #chatComposer .ch-comp-row > #chatPlusBtn,
+html body #chatModal #chatComposer .ch-comp-row > #chatEmojiBtn,
+html body #chatModal #chatComposer .ch-comp-row > #voiceBtn,
+html body #chatModal #chatComposer .ch-comp-row > #chatSendBtn {
+  order: 0 !important;
+  flex: 0 0 auto !important;
+  grid-column: auto !important;
+  grid-row: auto !important;
+  justify-self: auto !important;
+  width: var(--ch-cbtn) !important;
+  min-width: var(--ch-cbtn) !important;
+  height: var(--ch-cbtn) !important;
+  min-height: var(--ch-cbtn) !important;
+  margin: 0 0 1px !important;      /* vitufe vyote vinaishia chini ya uga kwa mstari mmoja */
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: #F1F5F3 !important;
+  color: #3F5A50 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+}
+/* [COMPOSER 2026-12-26] Emoji imehamia NDANI ya uga (`.ch-comp-field`) ili
+   upau uwe: [+] [uga] [mic] [send]. Kwa hiyo haina sizing ya mstari; ya ukuta
+   wa uga iko chini (§14.1b). */
+html body #chatModal #chatComposer .ch-comp-row > #chatSendBtn {
+  width: var(--ch-send) !important;
+  min-width: var(--ch-send) !important;
+  height: var(--ch-send) !important;
+  min-height: var(--ch-send) !important;
+  margin-bottom: 1px !important;
+  border-radius: 50% !important;
+  background: var(--ch-accent, #17604E) !important;
+  color: #fff !important;
+}
+html body #chatModal #chatComposer .ch-comp-row > #chatPlusBtn svg,
+html body #chatModal #chatComposer .ch-comp-row > #chatEmojiBtn svg,
+html body #chatModal #chatComposer .ch-comp-row > #voiceBtn svg {
+  width: 20px !important;
+  height: 20px !important;
+}
+html body #chatModal #chatComposer .ch-comp-row > #chatSendBtn svg { width: 21px !important; height: 21px !important; }
+
+/* Uga: ndefu, safi, radius laini. */
+html body #chatModal #chatComposer .ch-comp-row > .ch-comp-field {
+  order: 0 !important;
+  flex: 1 1 auto !important;
+  grid-column: auto !important;
+  grid-row: auto !important;
+  min-width: 0 !important;
+  min-height: var(--ch-field-min) !important;
+  padding: 12px 0 !important;
+  border-radius: 22px !important;
+  background: #F7F9F8 !important;
+  border: 1px solid #E3EAE6 !important;
+  box-sizing: border-box !important;
+}
+html body #chatModal #chatComposer #chatInput {
+  font-size: 16px !important;      /* kizingiti cha zoom cha Android/iOS */
+  line-height: 1.4 !important;
+  padding: 0 14px !important;
+  background: transparent !important;
+  border: 0 !important;
+  /* `box-shadow`/`border-radius` kwenye textarea zilichora "pete" ya pili
+     ndani ya uga (ilionekana kwenye picha ya typing). Mviringo mmoja tu:
+     ule wa .ch-comp-field. */
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  outline: 0 !important;
+}
+html body #chatModal #chatComposer .ch-comp-field:focus-within {
+  border-color: #18A982 !important;
+  background: #FFFFFF !important;
+  box-shadow: 0 0 0 3px rgba(24, 169, 130, .12) !important;
+}
+
+/* [COMPOSER 2026-12-26] Mmiliki: "umeondoa tena recorder voice" — kipaza sauti
+   KINARUDI kwenye upau, kila wakati, kabla ya send. SEND nayo inaonekana KILA
+   WAKATI (hakuna kubadilishana). Ili uga ubaki mrefu, emoji imeingia ndani ya
+   uga — hivyo upau una vitufe vitatu pekee: [+] [mic] [send]. */
+html body #chatModal #chatComposer .ch-comp-row > #voiceBtn {
+  display: inline-flex !important;
+  width: var(--ch-mic) !important;
+  min-width: var(--ch-mic) !important;
+  height: var(--ch-mic) !important;
+  min-height: var(--ch-mic) !important;
+}
+html body #chatModal #chatComposer .ch-comp-row > #chatSendBtn { display: inline-flex !important; }
+
+/* ---------- 14.1b EMOJI NDANI YA UGA ---------- */
+html body #chatModal #chatComposer .ch-comp-row > .ch-comp-field {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  padding: 0 !important;                 /* nafasi inatolewa na textarea/mic */
+}
+html body #chatModal #chatComposer .ch-comp-field > #chatEmojiBtn {
+  order: 3;
+  flex: 0 0 auto !important;
+  width: var(--ch-cbtn-emoji) !important;
+  min-width: var(--ch-cbtn-emoji) !important;
+  height: var(--ch-cbtn-emoji) !important;
+  min-height: var(--ch-cbtn-emoji) !important;
+  margin: 0 6px 0 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  color: #7A8C86 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+}
+html body #chatModal #chatComposer .ch-comp-field > #chatEmojiBtn svg { width: 21px !important; height: 21px !important; }
+html body #chatModal #chatComposer .ch-comp-field > #chatEmojiBtn.is-open { color: #0E7A63 !important; background: #E1F5EC !important; }
+html body #chatModal #chatComposer .ch-comp-field > #chatInput { order: 1; }
+
+/* Nyembamba zaidi kwa simu ndogo: vitufe 38/44 ili uga ubaki mpana. */
+@media (max-width: 340px) {
+  html body #chatModal #chatComposer { --ch-cbtn: 34px; --ch-cbtn-emoji: 26px; --ch-mic: 34px; --ch-send: 44px; }
+  html body #chatModal #chatComposer .ch-comp-row { column-gap: 4px !important; }
+  html body #chatModal #chatComposer #chatInput { padding: 0 12px !important; }
+}
+
+/* --------------------------------------------------------------------------
+   14.2 EMOJI PICKER — makundi + za hivi karibuni, ndani ya upau
+   -------------------------------------------------------------------------- */
+/* Popovers zote za upau (emoji + menyu ya plus) zinafunuka JUU ya composer
+   kamili. `.ch-pop` ya css/48 ilikuwa `bottom: calc(100% - 4px)` — iligonga
+   uga kwa 4px (kilichopimwa: bottom 679 vs uga 675). */
+html body #chatModal #chatComposer .ch-pop {
+  bottom: calc(100% + 4px) !important;
+}
+html body #chatModal #chatComposer .ch-emoji-pop {
+  bottom: calc(100% + 4px) !important;
+  width: min(340px, calc(100vw - 20px)) !important;
+  max-height: min(46vh, 320px) !important;
+  padding: 8px 8px 6px !important;
+  border-radius: 16px !important;
+  border: 1px solid #E3EAE6 !important;
+  background: #FFFFFF !important;
+  box-shadow: 0 10px 28px rgba(16, 40, 32, .16) !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+html body #chatModal #chatComposer .ch-emoji-pop[hidden] { display: none !important; }
+html body #chatModal #chatComposer .ch-emoji-pop .ch-pop-title {
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  color: #51655D !important;
+  padding: 0 4px 6px !important;
+}
+html body #chatModal #chatComposer .ch-emoji-cats {
+  display: flex !important;
+  gap: 4px !important;
+  overflow-x: auto !important;
+  padding: 0 2px 6px !important;
+  scrollbar-width: none;
+}
+html body #chatModal #chatComposer .ch-emoji-cats::-webkit-scrollbar { display: none; }
+html body #chatModal #chatComposer .ch-emoji-cats button {
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 1px solid #E3EAE6;
+  border-radius: 999px;
+  background: #F7F9F8;
+  color: #51655D;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+html body #chatModal #chatComposer .ch-emoji-cats button.is-active {
+  background: #E9F7F0;
+  border-color: #C8E7D9;
+  color: #0F7A5A;
+  font-weight: 800;
+}
+html body #chatModal #chatComposer .ch-emoji-recent {
+  display: flex !important;
+  gap: 2px !important;
+  padding: 0 2px 4px !important;
+  overflow-x: auto !important;
+  border-bottom: 1px solid #EEF3F0;
+  margin-bottom: 4px;
+  scrollbar-width: none;
+}
+html body #chatModal #chatComposer .ch-emoji-recent::-webkit-scrollbar { display: none; }
+html body #chatModal #chatComposer .ch-emoji-recent[hidden] { display: none !important; }
+html body #chatModal #chatComposer .ch-emoji-recent button {
+  flex: 0 0 auto;
+  width: 32px; height: 32px; min-height: 0;
+  padding: 0; border: 0; border-radius: 8px;
+  background: #F7F9F8; font-size: 17px; line-height: 1; cursor: pointer;
+}
+html body #chatModal #chatComposer .ch-emoji-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)) !important;
+  gap: 2px !important;
+  overflow-y: auto !important;
+  max-height: none !important;
+  flex: 1 1 auto !important;
+  padding: 0 2px 2px !important;
+  overscroll-behavior: contain;
+}
+html body #chatModal #chatComposer .ch-emoji-grid button {
+  width: 100% !important;
+  height: 34px !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  font-size: 20px !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+}
+html body #chatModal #chatComposer .ch-emoji-grid button:active,
+html body #chatModal #chatComposer .ch-emoji-grid button:focus-visible { background: #E9F7F0 !important; }
+
+/* --------------------------------------------------------------------------
+   14.3 STICKY PRODUCT/ORDER SUMMARY — collapsed = PICHA PEKEE
+   (#chatContextBar, hujengwa na js/app/142-chat-context-summary.js)
+   -------------------------------------------------------------------------- */
+html body #chatModal #chatContextBar.ch-ctx-compact {
+  /* [STICKY CARD MERGE 2026-12-26] Ombi la mmiliki: kadi na typing bar
+     vionekane KAMA KITU KIMOJA. Bar inakuwa uso mweupe unaoanza juu ya
+     composer (mstari mmoja mwembamba wa kutenganisha na ujumbe), composer
+     yenyewe inaondolewa border-top/shadow — hakuna pengo wala mstari wa pili. */
+  padding: 8px 10px 8px !important;
+  background: #FFFFFF !important;
+  border-top: 1px solid #E8EFEB !important;
+}
+html body #chatModal #chatMainSurface:has(#chatContextBar.ch-ctx-compact) #chatComposer {
+  border-top: 0 !important;
+  box-shadow: none !important;
+}
+/* Chip ya kujibu iliyo tupu ilikuwa inaacha mstari mwembamba (border-top +
+   7px padding) kati ya kadi ya bidhaa na typing bar — ikaharibu muunganiko.
+   Tupu = haionekani; ikiwa na jibu, inaonekana kama kawaida. */
+html body #chatModal #chatReplyChip:empty { display: none !important; }
+html body #chatModal #chatContextBar.ch-ctx-compact:not(.is-expanded) .ch-ctx-summary {
+  cursor: pointer;
+  display: inline-flex !important;
+  width: auto !important;
+  max-width: 100% !important;
+  align-self: flex-start !important;
+  gap: 8px !important;
+  padding: 4px 6px 4px 4px !important;
+  border-radius: 14px !important;
+  /* Juu ya uso mweupe wa bar, kadi inahitaji tint laini ya mint ili isiyeyuke. */
+  background: #F7FBF9 !important;
+  border: 1px solid #E4EFEA !important;
+  box-shadow: none !important;
+}
+html body #chatModal #chatContextBar.ch-ctx-compact:not(.is-expanded) .ch-ctx-summary img {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 11px !important;
+  object-fit: cover !important;
+}
+/* [STICKY CARD MERGE 2026-12-26] Kadi iliyofungwa = PICHA + JINA + BEI + chevron
+   (kama picha ya mmiliki). Hali ya oda, "Imeambatishwa" na kitufe cha
+   Tazama Bidhaa vinafichwa; maelezo yote (pamoja na strip ya "Oda Imefungwa ·
+   Viatu / Tazama Oda / Fuatilia Usafirishaji" iliyo kwenye #chatCommerceAnchor)
+   yanaonekana pale tu kadi inafunguliwa. */
+html body #chatModal #chatContextBar.ch-ctx-compact:not(.is-expanded) .ch-ctx-sumtxt,
+html body #chatModal #chatContextBar.ch-ctx-compact:not(.is-expanded) .ch-ctx-status,
+html body #chatModal #chatContextBar.ch-ctx-compact:not(.is-expanded) .ch-ctx-attached,
+html body #chatModal #chatContextBar.ch-ctx-compact:not(.is-expanded) .ch-ctx-summary .ch-ctxbtn {
+  display: none !important;
+}
+/* Bila picha hakuna cha kuonyesha — hapo jina linabaki (fallback).
+   (:has() ikikosa kwenye WebView ya zamani jina hubaki linaonekana: salama.) */
+html body #chatModal #chatContextBar.ch-ctx-compact:not(.is-expanded) .ch-ctx-summary:not(:has(img)) .ch-ctx-sumtxt,
+html body #chatModal #chatContextBar.ch-ctx-compact:not(.is-expanded) .ch-ctx-summary:not(:has(img)) > div:not(.ch-ctx-toggle) {
+  display: block !important;
+}
+html body #chatModal #chatContextBar.ch-ctx-compact:not(.is-expanded) .ch-ctx-toggle {
+  width: 30px !important;
+  height: 30px !important;
+  min-height: 0 !important;
+  align-self: center !important;
+  border-radius: 50% !important;
+  background: #EAF3EF !important;
+  border: 0 !important;
+  color: #0F7A5A !important;
+}
+html body #chatModal #chatContextBar.ch-ctx-compact:not(.is-expanded) .ch-ctx-chev { width: 14px !important; height: 14px !important; }
+/* [STICKY CARD MERGE 2026-12-26] Strip ya hali ya oda (#chatCommerceAnchor
+   `.ch-anchor` — "Oda Imefungwa · Viatu", "Oda #… · Inasubiri Malipo",
+   "Tazama Oda / Fuatilia Usafirishaji") ilikuwa inaonekana KILA WAKATI.
+   Sasa inaonekana tu baada ya kadi ya bidhaa kufunguliwa (ndiyo "details"
+   zilizotajwa na mmiliki). Kadi ya KUANZISHA majadiliano (.ch-startnego)
+   haifichwi — ni njia ya kuanza majadiliano. */
+html body #chatModal #chatMainSurface:has(#chatContextBar.ch-ctx-compact:not(.is-expanded)) #chatCommerceAnchor,
+html body #chatModal #chatMainSurface:has(#chatContextBar.ch-ctx-compact:not(.is-expanded)) #chatCommerceAnchor > * {
+  display: none !important;
+}
+/* Strip ya oda iliyoongezwa juu ya typing bar: uso mweupe kama kadi na
+   composer (palette ya Chat), sio kijivu cha zamani (#f8fafc). */
+html body #chatModal #chatCommerceAnchor .ch-anchor {
+  background: #FFFFFF !important;
+  border-top: 1px solid #E8EFEB !important;
+}
+/* Kitufe "Tazama Bidhaa" kwenye kadi: outline ya kijani ya SokoHai */
+html body #chatModal #chatContextBar .ch-ctxcard .ch-ctxbtn {
+  color: #0F7A5A !important;
+  background: #F2FAF6 !important;
+  border: 1px solid #CDE8DE !important;
+  border-radius: 999px !important;
+  font-weight: 800 !important;
+}
+/* Expanded: kadi kamili kama ilivyokuwa (jina, bei/maelezo, vitufe). */
+html body #chatModal #chatContextBar.ch-ctx-compact.is-expanded .ch-ctx-summary {
+  background: #FFFFFF !important;
+  border-color: #E2DAD0 !important;
+  box-shadow: 0 2px 10px rgba(16, 40, 32, .08) !important;
+}
+html body #chatModal #chatContextBar .ch-ctx-details {
+  transition: opacity .16s ease;
+  /* Maelezo ya oda ni marefu; yasifunike mazungumzo yote. */
+  max-height: 40vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* [STICKY CARD MERGE 2026-12-26] Kama app yenyewe ina strip ya oda
+   (#chatCommerceAnchor .ch-anchor: "Oda Imefungwa · Viatu", "Oda #… · Inasubiri
+   Malipo", "Tazama Oda / Fuatilia Usafirishaji"), maelezo yetu ya ziada
+   (mistari ya oda + vitufe) hayarudiwi — kufungua kadi kunaonyesha strip ile
+   halisi, kama ilivyo kwenye picha ya mmiliki. Bila strip hiyo, maelezo yetu
+   yanaonekana (ndiyo taarifa pekee iliyopo). */
+html body #chatModal #chatMainSurface:has(#chatCommerceAnchor .ch-anchor) #chatContextBar .ch-ctx-details {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   14.4 ORDER / DELIVERY CARD — muhtasari mfupi, maelezo kwa kubonyeza
+   (Markup: renderOrderCard / renderDeliveryCard, js/app/34-chat-core.js)
+   -------------------------------------------------------------------------- */
+/* Chevron ndogo ya kufungua/kuficha — ni mtoto wa kadi kwa `order:9`,
+   hivyo haigongi jina wala kiasi (kadi ni flex row). */
+html body #chatModal #chatMessages .ch-card .ch-order-toggle {
+  order: 9;
+  flex: 0 0 auto;
+  margin-left: auto;
+  align-self: flex-start;
+  width: 26px; height: 26px; min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #F1F5F3;
+  color: #51655D;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+html body #chatModal #chatMessages .ch-card .ch-order-toggle::before {
+  content: '';
+  width: 12px; height: 12px;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") center/contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") center/contain no-repeat;
+  transition: transform .16s ease;
+}
+html body #chatModal #chatMessages .ch-card.is-open .ch-order-toggle::before { transform: rotate(180deg); }
+html body #chatModal #chatMessages .ch-card .ch-card-more {
+  display: none;              /* maelezo yamefichwa hadi .is-open */
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed #E4EDE9;
+}
+html body #chatModal #chatMessages .ch-card.is-open .ch-card-more { display: flex; }
+
+/* --------------------------------------------------------------------------
+   14.5 VITENDO VYA UJUMBE — hakuna labels chini ya ujumbe
+   Long-press / right-click hufungua sheet iliyopo (Jibu · Nakili · Sambaza ·
+   Zaidi). CSS hii ni ngao pekee kama markup ya kale itarudi.
+   -------------------------------------------------------------------------- */
+html body #chatModal #chatMessages .ch-actions { display: none !important; }
+/* Long-press isiyovuruga scroll: hakuna kuchagua maandishi kwa bahati. */
+html body #chatModal #chatMessages .ch-msg .chat-bubble {
+  -webkit-touch-callout: none;
+  -webkit-user-select: text;
+          user-select: text;
+}
+html body #chatModal #chatMessages .ch-msg.is-longpressing .chat-bubble {
+  filter: brightness(.97);
+  transition: filter .12s ease;
+}
+
+/* --------------------------------------------------------------------------
+   14.6 KADI YA MAJADILIANO (Oda Imefungwa / Ofa / Makubaliano) — MUHTASARI
+   Mmiliki (2026-12-26): "hayo maelezo / details za oda zifichwe, ukipanua
+   zinatokea ili UI iwe safi". Kwa hiyo:
+     - Kichwa (hali + bidhaa) + bango la zamu + vitufe vya hatua: VINAAONEKANA
+     - Masharti, namba ya oda, tracker, vitendo vya oda, historia: kwenye
+       `.ch-nego-more`, vimefichwa hadi chevron ibonyezwe (`.is-open`).
+   Markup: renderNegotiationEvent (js/app/34-chat-core.js), toggle:
+   window.skhChatCardToggle (inafanya kazi kwa .ch-card NA .ch-nego-event).
+   -------------------------------------------------------------------------- */
+html body #chatModal #chatMessages .ch-nego-event .ch-nego-head {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Chevron: mwisho wa kichwa, inazunguka ikifunguliwa */
+html body #chatModal #chatMessages .ch-nego-event .ch-nego-toggle {
+  flex: 0 0 auto;
+  margin-left: auto;
+  align-self: flex-start;
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #F1F5F3;
+  color: #51655D;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+html body #chatModal #chatMessages .ch-nego-event .ch-nego-toggle::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") center/contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") center/contain no-repeat;
+  transition: transform .16s ease;
+}
+html body #chatModal #chatMessages .ch-nego-event.is-open .ch-nego-toggle::before { transform: rotate(180deg); }
+
+/* Maelezo yamefichwa kwa DEFAULT */
+html body #chatModal #chatMessages .ch-nego-event .ch-nego-more {
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 12px 10px;
+}
+html body #chatModal #chatMessages .ch-nego-event.is-open .ch-nego-more {
+  display: flex;
+}
+/* Ndani ya maelezo: masharti yasigonge kichwa */
+html body #chatModal #chatMessages .ch-nego-event .ch-nego-more .ch-nego-terms { margin-top: 0; }
+html body #chatModal #chatMessages .ch-nego-event .ch-nego-more:empty { display: none !important; }
+
+/* ---------- 14.7 KADI YA MAJADILIANO: MSTARI MMOJA + PICHA IMEUNGANISHWA ----
+   [CARDS 2026-12-26 round 3] Mmiliki: "lionekane mpaka mtu abonyeze kupanua"
+   na "picha ya bidhaa ioneshwe imeunganishwa, sio kadi inayojitegemea".
+   Kimefungwa = kichwa kimoja: [picha] Jina · Hali [chevron]. --------------- */
+html body #chatModal #chatMessages .ch-nego-event .ch-nego-head {
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+}
+/* Picha ya bidhaa ndani ya kichwa (ndiyo bidhaa inayojadiliwa) */
+html body #chatModal #chatMessages .ch-nego-event .ch-nego-ico.has-img {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  overflow: hidden;
+  padding: 0;
+  background: #F1F5F3;
+  border: 1px solid #E3EAE6;
+}
+html body #chatModal #chatMessages .ch-nego-event .ch-nego-ico.has-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+/* Kichwa kimefungwa: jina kwanza, hali kama beji ndogo chini yake */
+html body #chatModal #chatMessages .ch-nego-event .ch-nego-head-t {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+html body #chatModal #chatMessages .ch-nego-event .ch-nego-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: #0F2A22;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Mstari wa pili uliofungwa: BEI (+ beji ya "Oda Imefungwa" ikiwa oda ipo) —
+   kama kadi ya bidhaa inavyoonekana. Hali kamili iko kwenye maelezo. */
+html body #chatModal #chatMessages .ch-nego-event .ch-nego-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+html body #chatModal #chatMessages .ch-nego-event .ch-nego-price {
+  font-size: 13px;
+  font-weight: 900;
+  color: #0F7A5A;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+html body #chatModal #chatMessages .ch-nego-event .ch-nego-flag {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: #0B6AA4;
+  background: #E7F3FC;
+  border: 1px solid #CDE7F8;
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+/* Hali kamili ndani ya maelezo */
+html body #chatModal #chatMessages .ch-nego-event .ch-nego-staterow { display: flex; }
+html body #chatModal #chatMessages .ch-nego-event .ch-nego-state {
+  align-self: flex-start;
+  margin: 0;
+  font-size: 10.5px;
+  letter-spacing: .05em;
+  padding: 1px 7px;
+}
+/* Maelezo yaliyofunguliwa: mpangilio safi, vitufe vya hatua JUULI */
+html body #chatModal #chatMessages .ch-nego-event.is-open .ch-nego-more {
+  padding: 8px 10px 10px;
+  gap: 8px;
+}
+html body #chatModal #chatMessages .ch-nego-event .ch-nego-more .ch-nego-turnbanner { margin: 0; }
+html body #chatModal #chatMessages .ch-nego-event .ch-nego-more .ch-card-link.ch-nego-prodlink {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  color: #0E7A63;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  padding: 2px 0;
+  cursor: pointer;
 }

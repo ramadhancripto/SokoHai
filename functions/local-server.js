@@ -983,8 +983,12 @@ function serveStatic(req, res, urlObj) {
           path.extname(target).toLowerCase()
         ] || 'application/octet-stream',
 
+      /* [DEV CACHE 2026-12-26] CSS ilikuwa `max-age=300`: baada ya kubadilisha
+         stylesheet, browser iliendelea kuonyesha toleo la zamani kwa dakika 5
+         (hata `?v=` ikiwa ile ile). Kwenye dev server hakuna sababu ya kucache
+         CSS; production hosting ina sheria zake tofauti. */
       'Cache-Control':
-        /\.html$|sw\.js$|\/js\/app\//.test(target)
+        /\.html$|sw\.js$|\/js\/app\/|\.css$/.test(target)
           ? 'no-cache'
           : 'public, max-age=300'
     });

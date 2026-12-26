@@ -40,6 +40,14 @@ const SEED = () => {
 const MEASURE = () => {
   const col = document.getElementById('chatMessages').getBoundingClientRect();
   const rows = [];
+  /* [CARDS 2026-12-26] Kadi ya majadiliano imefungwa kwa DEFAULT (mmiliki:
+     "lionekane mpaka mtu abonyeze kupanua"). Kwa hiyo: (1) tunapima urefu wa
+     HALI ILIYOFUNGWA kwanza, (2) kisha tunafungua `.is-open` ili kupima
+     mpangilio wa maelezo (vitufe/vigae) — hakuna kipimo kinachopima 0×0. */
+  document.querySelectorAll('#chatMessages .ch-nego-event').forEach(c => {
+    if (!c.__collapsedH) c.__collapsedH = Math.round(c.getBoundingClientRect().height);
+    c.classList.add('is-open');
+  });
   document.querySelectorAll('#chatMessages .ch-msg').forEach(msg => {
     const card = msg.querySelector('.ch-nego-event') || msg.querySelector('.ch-offer-msg');
     if (!card) return;
@@ -51,10 +59,12 @@ const MEASURE = () => {
     rows.push({
       kind: card.className.indexOf('ch-nego-event') >= 0 ? 'nego' : 'offer',
       mine: msg.getAttribute('data-mine'),
-      w: Math.round(r.width), h: Math.round(r.height),
+      w: Math.round(r.width), h: card.__collapsedH || Math.round(r.height),
+      openH: Math.round(r.height),
       left: Math.round(r.left), right: Math.round(r.right),
       colW: Math.round(col.width), colL: Math.round(col.left), colR: Math.round(col.right),
       bubBg: cs.backgroundColor, bubBorder: cs.borderTopColor, bubPad: cs.paddingLeft,
+      cardBg: getComputedStyle(card).backgroundColor, cardRad: parseFloat(getComputedStyle(card).borderTopLeftRadius) || 0,
       btnCount: btns.length,
       btnOverflow: btns.some(b => {
         const br = b.getBoundingClientRect();
@@ -79,7 +89,9 @@ function ok(name, cond, extra) {
   else { fail++; console.log('  ❌ ' + name + (extra ? '  → ' + extra : '')); }
 }
 
-const b = await chromium.launch({ args: ['--no-sandbox'] });
+/* [CARDS 2026-12-26] Ruhusu args za ziada (host-resolver-rules) kwa preview host. */
+const EXTRA_ARGS = process.env.SKH_CHROME_ARGS_JSON ? JSON.parse(process.env.SKH_CHROME_ARGS_JSON) : [];
+const b = await chromium.launch({ args: ['--no-sandbox', ...EXTRA_ARGS] });
 const VIEWPORTS = [
   ['desktop', { width: 1280, height: 900 }, false],
   ['laptop', { width: 1024, height: 800 }, false],
@@ -122,9 +134,14 @@ for (const [tag, vp, mob] of VIEWPORTS) {
   ok('urefu wa kadi ≤ ' + maxH + 'px', rows.every(r => r.h <= maxH), rows.map(r => r.h).join('/'));
 
   // 4. Fremu MOJA: bubble yenye kadi haina rangi/wima/padding
-  ok('bubble yenye kadi haina fremu ya pili',
-    rows.every(r => /rgba\(0, 0, 0, 0\)|transparent/.test(r.bubBg) && parseFloat(r.bubPad) === 0),
-    rows.map(r => r.bubBg + '|' + r.bubPad).join(' , '));
+  /* [CARDS 2026-12-26] Tangu redesign ya 2026-12-25 bubble ya ujumbe ina tint
+     na border kwa upande wa mtumaji (muundo halali) — hivyo kipimo cha zamani
+     ("bubble haina rangi/wima") hakina maana tena. Kinacholindwa sasa:
+     (a) kadi ina fremu yake mwenyewe (background + radius), na
+     (b) bubble haiongezi padding inayobana kadi. */
+  ok('kadi ina fremu yake mwenyewe (background + radius) na bubble haibani',
+    rows.every(r => !/rgba\(0, 0, 0, 0\)|transparent/.test(r.cardBg) && r.cardRad >= 8 && parseFloat(r.bubPad) === 0),
+    rows.map(r => r.cardBg + '|r' + r.cardRad + '|pad' + r.bubPad).join(' , '));
 
   // 5. Kadi haigopi nje ya safu ya mazungumzo
   ok('kadi haivuki safu ya mazungumzo',

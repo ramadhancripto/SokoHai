@@ -246,7 +246,7 @@
                 + (storedAvatar && storedAvatar !== '#' ? esc(avatarText) : (isOrderGroup && window.skhNavIcon ? window.skhNavIcon('cart', 20) : esc(avatarText))) + '</span></div>'
                 + '<div class="ch-cc-info">'
                 + '<span class="ch-name-row"><span class="ch-name-block ' + (isOrderGroup ? 'is-order' : 'is-group') + '"><span>' + esc(it.name || 'Kikundi') + '</span></span>'
-                + '<span class="ch-type-badge ' + (isOrderGroup ? 'is-order' : 'is-group') + '">' + (isOrderGroup ? 'ORDER GROUP' : 'GROUP') + (it.memberCount ? ' · ' + esc(it.memberCount) : '') + '</span></span>'
+                + '<span class="ch-type-badge ' + (isOrderGroup ? 'is-order' : 'is-group') + '">' + (isOrderGroup ? 'ODA' : 'GROUP') + (it.memberCount ? ' · ' + esc(it.memberCount) : '') + '</span></span>'
                 + '<span class="ch-cc-msg' + (gDraft ? ' has-draft' : '') + '">' + esc(gPreview) + '</span>'
                 + orderProgress
                 + '</div>'
@@ -303,10 +303,25 @@
         var chipsHost = document.getElementById('inboxChips');
         var clearBtn = document.getElementById('inboxSearchClear');
         if (chipsHost) {
+            /* [CHAT HUB POLISH 2026-12-26] Chip inayochaguliwa haipaswi kubaki
+               nje ya eneo linaloonekana (mf. Wasafirishaji kwenye simu nyembamba).
+               Tunasogeza row kwa scrollLeft tu — scrollIntoView ingesogeza
+               ukurasa wote. Mantiki ya vichujio haijaguzwa. */
+            var keepChipVisible = function () {
+                var act = chipsHost.querySelector('.ch-tab.active');
+                if (!act) return;
+                /* `offsetLeft` haitumiki hapa: offsetParent ya chip ni shell,
+                   si row ya chips. Tunalenga kwa rects + scrollLeft. */
+                var rr = chipsHost.getBoundingClientRect();
+                var ar = act.getBoundingClientRect();
+                if (ar.left < rr.left) chipsHost.scrollLeft += (ar.left - rr.left) - 12;
+                else if (ar.right > rr.right) chipsHost.scrollLeft += (ar.right - rr.right) + 12;
+            };
             var tabs = [['all', 'Zote'], ['people', 'Watu'], ['groups', 'Makundi'], ['order_groups', 'Oda za Makundi'], ['unread', 'Zisizosomwa'], ['buyers', 'Wanunuzi'], ['sellers', 'Wauzaji'], ['transport', 'Wasafirishaji'], ['agents', 'Mawakala'], ['archive', 'Kumbukumbu']];
             chipsHost.innerHTML = tabs.map(function (t) {
                 return '<button type="button" class="ch-tab' + (tab93 === t[0] ? ' active' : '') + '" onclick="window.__skhInboxTab93(\'' + t[0] + '\')">' + t[1] + '</button>';
             }).join('');
+            try { keepChipVisible(); } catch (eChip) {}
         }
         if (clearBtn) clearBtn.style.display = query93 ? 'flex' : 'none';
         if (!list) return;
@@ -483,6 +498,16 @@
 
     window.__skhInboxTab93 = function (tab) {
         tab93 = tab || 'all';
+        renderInbox93();
+    };
+    /* [CHAT HUB POLISH 2026-12-26] Utafutaji wa hub unamilikiwa na faili hii.
+       Inline `oninput` kwenye #inboxSearchInput ilikuwa inaita renderer ya
+       kale ya 34-chat-core (inboxItems tupu) — ilirusha chips za Kiingereza
+       juu ya chips halisi na kuonyesha hali tupu kwa sekunde, na kusababisha
+       "items.filter is not a function" (34-chat-core.js:7346). Sasa 34
+       inatuachia utafutaji mara moja. Mantiki ya vichujio haijaguzwa. */
+    window.__skhInbox93Search = function (q) {
+        query93 = String(q || '').trim();
         renderInbox93();
     };
 

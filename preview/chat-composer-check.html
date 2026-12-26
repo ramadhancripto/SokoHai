@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="sw">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SokoHai — Composer check (dev harness)</title>
+<!--
+  [DEV HARNESS 2026-12-25] preview/chat-composer-check.html
+  Chombo cha kuona mabadiliko ya composer kwa IPADIMO halisi. Hakuna backend,
+  hakuna mock ya data: frame inatumia markup / CSS / JS halisi za app
+  (tazama preview/chat-composer-frame.html).
+-->
+<style>
+  :root { --green:#17604E; --ink:#0f172a; --muted:#5b6b7a; --line:#dbe4e9; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    background: #f4f7f8; color: var(--ink); padding: 18px 18px 40px;
+  }
+  h1 { font-size: 19px; margin: 0 0 4px; letter-spacing: -.01em; }
+  .sub { font-size: 13px; color: var(--muted); margin: 0 0 16px; max-width: 900px; line-height: 1.5; }
+  .warn {
+    background: #fff8e6; border: 1px solid #f0d9a0; color: #7a5a10;
+    padding: 10px 12px; border-radius: 10px; font-size: 12.5px; margin: 0 0 16px; max-width: 900px; line-height: 1.55;
+  }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+  button {
+    font: inherit; font-size: 13px; font-weight: 700; padding: 8px 12px; border-radius: 9px;
+    border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer;
+  }
+  button[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }
+  button.toggle[aria-pressed="true"] { background: #b45309; border-color: #b45309; }
+  .layout { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+  .phone {
+    background: #0f172a0d; border: 1px solid var(--line); border-radius: 14px; padding: 8px;
+    transition: width 140ms ease;
+  }
+  .phone .cap { font-size: 11.5px; font-weight: 800; color: var(--muted); text-align: center; padding: 2px 0 6px; letter-spacing: .03em; }
+  iframe { border: 0; border-radius: 10px; background: #fff; display: block; }
+  .readout {
+    background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
+    min-width: 300px; flex: 1 1 300px; max-width: 460px;
+  }
+  .readout h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td { padding: 6px 0; border-bottom: 1px solid #eef2f5; }
+  td:last-child { text-align: right; font-variant-numeric: tabular-nums; font-weight: 800; }
+  .ok { color: #0f7a55; }
+  .bad { color: #b91c1c; }
+  .note { font-size: 12px; color: var(--muted); margin: 10px 0 0; line-height: 1.5; }
+  #log {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; background: #0f172a;
+    color: #d7e6df; border-radius: 10px; padding: 10px 12px; min-height: 54px; max-height: 130px;
+    overflow: auto; white-space: pre-wrap; margin-top: 10px;
+  }
+  .hint { font-size: 12.5px; color: var(--muted); margin-top: 12px; line-height: 1.6; }
+  kbd { background:#fff; border:1px solid var(--line); border-bottom-width:2px; border-radius:5px; padding:1px 5px; font-size:11.5px; font-family:inherit; }
+</style>
+</head>
+<body>
+<h1>SokoHai — Composer check</h1>
+<p class="sub">
+  Upau wa kuandika (composer) kwa vipimo halisi. Frame inapakia <strong>markup, CSS na JS halisi</strong>
+  za app kutoka <code>/index.html</code> na <code>js/app/104-chat-shell.js</code> — hakuna nakala.
+</p>
+<div class="warn">
+  <strong>Dev harness, si sehemu ya app.</strong> Hakuna backend hapa: ujumbe <em>hautumwi</em> mahali popote.
+  <code>sendMessage()</code> imezungukwa na logger ili uone kwamba <kbd>Enter</kbd> inaita mara moja na
+  <kbd>Shift+Enter</kbd> haiiti. Ili kuthibitisha delivery halisi unahitaji login + Firebase.
+</div>
+
+<div class="bar" id="views">
+  <button type="button" data-view="conv" aria-pressed="true">Mazungumzo</button>
+  <button type="button" data-view="list" aria-pressed="false">Orodha ya chat</button>
+</div>
+<div class="bar" id="widths"></div>
+<div class="bar">
+  <button type="button" class="toggle" id="beforeBtn" aria-pressed="false">Onyesha HALI YA AWALI (40px)</button>
+  <button type="button" id="clearField">Safisha uga</button>
+  <button type="button" id="clearLog">Safisha log</button>
+</div>
+
+<div class="layout">
+  <div class="phone" id="phone">
+    <div class="cap" id="cap">390 × 740</div>
+    <iframe id="frame" src="/frame" width="390" height="740" title="Chat composer"></iframe>
+  </div>
+
+  <div class="readout">
+    <h2>Vipimo (live)</h2>
+    <table>
+      <tr><td>Composer (upau wote)</td><td id="m-composer">—</td></tr>
+      <tr><td>Sehemu ya kuandika (pill)</td><td id="m-pill">—</td></tr>
+      <tr><td>Uga (line box)</td><td id="m-input">—</td></tr>
+      <tr><td>Font ya uga</td><td id="m-font">—</td></tr>
+      <tr><td>Kitufe cha kutuma</td><td id="m-send">—</td></tr>
+      <tr><td>Vitufe vingine</td><td id="m-btns">—</td></tr>
+      <tr><td>Horizontal overflow</td><td id="m-over">—</td></tr>
+      <tr id="r-head"><td>Header (hub)</td><td id="m-head">—</td></tr>
+      <tr id="r-search"><td>Search bar</td><td id="m-search">—</td></tr>
+      <tr id="r-row"><td>Safu ya mazungumzo</td><td id="m-row">—</td></tr>
+      <tr id="r-av"><td>Avatar</td><td id="m-av">—</td></tr>
+      <tr id="r-badge"><td>Unread badge</td><td id="m-badge">—</td></tr>
+      <tr id="r-nav"><td>Chat bottom nav</td><td id="m-nav">—</td></tr>
+      <tr id="r-fab"><td>FAB vs nav</td><td id="m-fab">—</td></tr>
+    </table>
+    <p class="note" id="verdict"></p>
+    <div id="log">log ya harness: bonyeza uga, andika, jaribu Enter / Shift+Enter…</div>
+    <p class="hint">
+      Andika mistari kadhaa: uga unakua hadi 132px kisha unascroll.
+      Punguza viewport (chukua width 320) uone mpangilio wa rows mbili.
+    </p>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var SIZES = [320, 360, 390, 414, 480, 768];
+  var VIEW = 'conv';
+  function setView(v) {
+    VIEW = v;
+    frame.setAttribute('src', v === 'list' ? '/frame?view=list' : '/frame');
+    [].forEach.call(document.querySelectorAll('#views button'), function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.view === v));
+    });
+    var listOnly = ['r-head', 'r-search', 'r-row', 'r-av', 'r-badge', 'r-nav', 'r-fab'];
+    listOnly.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.style.display = (v === 'list') ? '' : 'none';
+    });
+    var convOnly = ['m-composer', 'm-pill', 'm-send', 'm-btns'];
+    convOnly.forEach(function (id) { var el = document.getElementById(id); if (el) el.parentNode.style.display = (v === 'list') ? 'none' : ''; });
+    setTimeout(measure, 700);
+  }
+  [].forEach.call(document.querySelectorAll('#views button'), function (b) {
+    b.addEventListener('click', function () { setView(b.dataset.view); });
+  });
+  var frame = document.getElementById('frame');
+  var phone = document.getElementById('phone');
+  var cap = document.getElementById('cap');
+  var current = 390;
+
+  function setWidth(w) {
+    current = w;
+    frame.setAttribute('width', w);
+    frame.style.width = w + 'px';
+    phone.style.width = (w + 18) + 'px';
+    cap.textContent = w + ' × 740';
+    [].forEach.call(document.querySelectorAll('#widths button'), function (b) {
+      b.setAttribute('aria-pressed', String(Number(b.dataset.w) === w));
+    });
+    setTimeout(measure, 260);
+  }
+
+  SIZES.forEach(function (w) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.w = w;
+    b.textContent = w + 'px';
+    b.setAttribute('aria-pressed', String(w === current));
+    b.addEventListener('click', function () { setWidth(w); });
+    document.getElementById('widths').appendChild(b);
+  });
+
+  function row(id, val, ok, suffix) {
+    var el = document.getElementById(id);
+    el.textContent = val + (suffix || '');
+    if (ok === undefined) { el.className = ''; return; }
+    el.className = ok ? 'ok' : 'bad';
+  }
+
+  function measureList(doc) {
+    var box = function (sel) { var el = doc.querySelector(sel); if (!el) return null; var b = el.getBoundingClientRect(); return { w: b.width, h: b.height, top: b.top, bottom: b.bottom, left: b.left, right: b.right }; };
+    var head = box('.ch-hub-head'), search = box('.ch-inbox-search'), rowEl = box('.ch-contact'),
+        av = box('.ch-cc-avatar'), badge = box('.ch-unread'), nav = box('.ch-hub-nav'), fab = box('.ch-hub-fab');
+    var over = doc.documentElement.scrollWidth - doc.documentElement.clientWidth;
+    function set(id, txt, ok) { var el = document.getElementById(id); el.textContent = txt; if (ok !== undefined) el.className = ok ? 'ok' : 'bad'; }
+    if (head) set('m-head', head.h.toFixed(1) + ' px', head.h <= 64);
+    if (search) set('m-search', search.h.toFixed(1) + ' px', search.h <= 48);
+    if (rowEl) set('m-row', rowEl.h.toFixed(1) + ' px', rowEl.h >= 60 && rowEl.h <= 82);
+    if (av) set('m-av', av.w.toFixed(0) + ' × ' + av.h.toFixed(0), av.w >= 40 && av.w <= 54);
+    if (badge) set('m-badge', badge.w.toFixed(0) + ' × ' + badge.h.toFixed(0), badge.h >= 16 && badge.h <= 22);
+    if (nav) set('m-nav', nav.h.toFixed(1) + ' px', nav.h <= 64);
+    if (fab && nav) set('m-fab', (nav.top - fab.bottom).toFixed(1) + ' px pengo', (nav.top - fab.bottom) >= 6);
+    set('m-over', over + ' px', over <= 1);
+    var v = document.getElementById('verdict');
+    var bad = [].filter.call(document.querySelectorAll('.readout td:last-child'), function (td) { return td.className === 'bad'; }).length;
+    v.innerHTML = bad === 0
+      ? '<strong class="ok">✓ Vipimo vya orodha viko ndani ya kikomo</strong>'
+      : '<strong class="bad">✗ Vipimo ' + bad + ' havijakidhi</strong>';
+  }
+
+  function measure() {
+    var doc;
+    try { doc = frame.contentDocument; } catch (e) { return; }
+    if (!doc) return;
+    if (VIEW === 'list') { measureList(doc); return; }
+    var composer = doc.getElementById('chatComposer');
+    var input = doc.getElementById('chatInput');
+    var send = doc.getElementById('chatSendBtn');
+    if (!composer || !input || !send) { return; }
+
+    var c = composer.getBoundingClientRect();
+    var i = input.getBoundingClientRect();
+    var s = send.getBoundingClientRect();
+    var cs = doc.defaultView.getComputedStyle(input);
+    var fs = parseFloat(cs.fontSize);
+    var lh = parseFloat(cs.lineHeight);
+    var pill = doc.querySelector('.ch-comp-field').getBoundingClientRect();
+    var btn = doc.getElementById('chatPlusBtn').getBoundingClientRect();
+    var over = composer.scrollWidth - composer.clientWidth;
+
+    row('m-composer', c.height.toFixed(1) + ' px', c.height >= 48);
+    row('m-pill', pill.height.toFixed(1) + ' px', pill.height >= 46);
+    var lines = i.height / lh;
+    row('m-input', i.height.toFixed(1) + ' px (' + lines.toFixed(2) + ' mstari)',
+      Math.abs(lines - Math.round(lines)) * lh <= 1.5);
+    row('m-font', fs.toFixed(0) + ' px', Math.abs(fs - 16) < 0.6);
+    row('m-send', s.width.toFixed(0) + ' × ' + s.height.toFixed(0), s.height >= 44 && s.width >= 48);
+    row('m-btns', btn.width.toFixed(0) + ' × ' + btn.height.toFixed(0), btn.height >= 44);
+    row('m-over', over + ' px', over <= 1);
+
+    var failing = [].filter.call(document.querySelectorAll('.readout td:last-child'), function (td) {
+      return td.className === 'bad';
+    }).length;
+    var v = document.getElementById('verdict');
+    if (failing === 0) {
+      v.innerHTML = '<strong class="ok">✓ Composer inakidhi kiwango</strong> — upau ≥48px, uga ≥46px, font 16px (hakuna zoom), vitufe ≥44px, hakuna overflow.';
+    } else {
+      v.innerHTML = '<strong class="bad">✗ Vipimo ' + failing + ' havijakidhi kiwango</strong> — angalia safu nyekundu juu.';
+    }
+    // Log ya harness (Enter / Shift+Enter) inasomwa toka frame.
+    var log = frame.contentWindow.__harnessLog || [];
+    var box = document.getElementById('log');
+    if (log.length) {
+      box.textContent = log.map(function (e, n) {
+        return '#' + (n + 1) + ' sendMessage() ← "' + e.value.replace(/\n/g, '\\n') + '"';
+      }).join('\n');
+    }
+  }
+
+  frame.addEventListener('load', function () {
+    setTimeout(measure, 350);
+    try {
+      var w = frame.contentWindow;
+      w.document.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          var box = document.getElementById('log');
+          var pre = e.shiftKey ? 'Shift+Enter → mstari mpya (HAITUMI)' : 'Enter → inatuma';
+          box.textContent = (box.textContent.indexOf('log ya harness') === 0 ? '' : box.textContent + '\n') + pre;
+          box.scrollTop = box.scrollHeight;
+          setTimeout(measure, 60);
+        }
+      }, true);
+      // Uga unakua: pima tena baada ya kuandika.
+      w.document.addEventListener('input', function () { setTimeout(measure, 80); }, true);
+    } catch (e) {}
+  });
+
+  document.getElementById('clearField').addEventListener('click', function () {
+    try {
+      var f = frame.contentWindow;
+      var el = f.document.getElementById('chatInput');
+      if (el) { el.value = ''; el.style.height = ''; el.dispatchEvent(new Event('input', { bubbles: true })); f.skhChatResizeInput && f.skhChatResizeInput(true); }
+    } catch (e) {}
+    setTimeout(measure, 160);
+  });
+
+  document.getElementById('clearLog').addEventListener('click', function () {
+    try { frame.contentWindow.__harnessLog = []; } catch (e) {}
+    document.getElementById('log').textContent = 'log ya harness: bonyeza uga, andika, jaribu Enter / Shift+Enter…';
+  });
+
+  document.getElementById('beforeBtn').addEventListener('click', function () {
+    var btn = this;
+    var on = btn.getAttribute('aria-pressed') !== 'true';
+    btn.setAttribute('aria-pressed', String(on));
+    btn.textContent = on ? 'Rudi kwenye HALI MPYA' : 'Onyesha HALI YA AWALI (40px)';
+    try { frame.contentWindow.__applyBefore(on); } catch (e) {}
+    setTimeout(measure, 200);
+  });
+
+  setWidth(390);
+  window.addEventListener('resize', function () { setTimeout(measure, 120); });
+})();
+</script>
+</body>
+</html>

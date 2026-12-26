@@ -1,7 +1,7 @@
 /* Regression: chat inbox compact + readable (not oversized) conversation cards.
    Run: LD_LIBRARY_PATH=... node tools/test_chat_compact.mjs                       */
 import { chromium } from 'playwright';
-const BASE = 'http://localhost:8080/';
+const BASE = process.env.SKH_URL || 'http://localhost:8080/';
 let pass = 0, fail = 0;
 const ok  = (n, c, d) => { c ? (pass++, console.log('  PASS ' + n)) : (fail++, console.log('  FAIL ' + n + '  ' + JSON.stringify(d))); };
 
@@ -40,7 +40,9 @@ const openInbox = async (p) => {
   }, seedSrc);
 };
 
-const b = await chromium.launch();
+/* [CARDS 2026-12-26] Ruhusu BASE/args kupitia env kwa preview host. */
+const EXTRA_ARGS = process.env.SKH_CHROME_ARGS_JSON ? JSON.parse(process.env.SKH_CHROME_ARGS_JSON) : [];
+const b = await chromium.launch({ args: EXTRA_ARGS });
 for (const vp of [{ width: 1280, height: 900, tag: 'desktop' }, { width: 390, height: 844, tag: 'mobile' }]) {
   const ctx = await b.newContext({ viewport: { width: vp.width, height: vp.height }, hasTouch: vp.tag === 'mobile', isMobile: vp.tag === 'mobile' });
   const p = await ctx.newPage();

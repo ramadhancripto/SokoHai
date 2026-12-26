@@ -34,11 +34,12 @@ html body #chatModal #chatMessages {
        !important rule to the cool #f3f6f8, silently reverting the fix (background
        shorthand also cleared background-image → 'none'). Keep the warm theme here
        so the highest-specificity rule agrees with the design contract. */
-    background-color: #EFE7DD !important;
-    background-image:
-        radial-gradient(circle at 25% 12%, rgba(18, 104, 168, .06) 0, transparent 42%),
-        radial-gradient(circle at 82% 78%, rgba(24, 169, 130, .07) 0, transparent 46%),
-        linear-gradient(180deg, #F0E9DF 0%, #E9E0D6 100%) !important;
+    /* [CONV SPACE 2026-12-26] Mmiliki: "Tumia background color hii kwenye eneo
+       la mazungumzo: #ECE5DD" — flat, hakuna madoa wala gradient. Chanzo cha
+       rangi ni sehemu hii (na js/app/90-chat-fixes.js kwa hali za runtime);
+       hakuna override ya tatu inayopingana. */
+    background-color: #ECE5DD !important;
+    background-image: none !important;
     background-repeat: no-repeat !important;
     background-size: 100% 100%, 100% 100%, 100% 100% !important;
     overflow-x: hidden; overscroll-behavior: contain;

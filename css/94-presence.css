@@ -1,0 +1,101 @@
+/* ==== css/94-presence.css ====  [PRESENCE 2026-12-25]
+ * Online / offline indicator ya SokoHai.
+ *
+ * SAFU: faili hii inapaswa kuingizwa KABLA ya css/92-bottom-nav.css, ambayo
+ * test_nav_card_balance inahitaji ibaki link ya mwisho. Kila kitu hapa ni
+ * scoped kwa .ch-presence* na .ch-presence-dot, hakuna kuandika upya
+ * branding, bubbles wala bottom navigation.
+ *
+ * Flash-guard: mabadiliko ya rangi ni transition fupi tu (120ms), na JS
+ * haiandiki DOM isipokuwa state imebadilika — hivyo hakuna kung'aa.
+ */
+
+/* ---------------------------------------------------------------- dots -- */
+.ch-presence-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex: 0 0 auto;
+    background: #C3CDD5;                       /* haijulikani */
+    box-shadow: 0 0 0 2px #FFFFFF;
+    transition: background-color 120ms linear;
+}
+.ch-presence-dot--online {
+    background: #1BA97F;                       /* kijani cha SokoHai */
+}
+.ch-presence-dot--offline {
+    background: #B6C2CC;
+}
+.ch-presence-dot--unknown {
+    background: #D5DEE5;
+}
+
+/* Avatar ya orodha ya mazungumzo: kitone kiko kwenye pembe ya chini kulia,
+   juu ya picha, ndani ya mstari wa 44px — hakiongezi urefu wa mstari. */
+.ch-contact .ch-cc-avatar,
+.ch-person-row .ch-cc-avatar {
+    position: relative;
+}
+.ch-contact .ch-cc-avatar .ch-presence-dot,
+.ch-person-row .ch-cc-avatar .ch-presence-dot {
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: 11px;
+    height: 11px;
+    box-shadow: 0 0 0 2px #FFFFFF;
+    pointer-events: none;
+}
+
+/* -------------------------------------------------------------- header -- */
+/* Kichwa cha mazungumzo (kikasha cha jina + hali) HA KIREKODIWI hapa: css/48-chat-shell.css,
+   css/15-chat-comments.css na css/32-chat-master-ui.css tayari wanamiliki layout
+   yake (flex-direction: column), na test_chat_layout_overflow inahitaji hakuna
+   chat CSS baada ya css/91-chat-conversation.css inayogusa vipengele vya kichwa.
+   Lebo ya presence ni mstari wake ndani ya layout iliyopo — haigongani na
+   #chatSub ("anaandika…"). */
+#chatModal .ch-presence {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    font-size: 11.5px;
+    line-height: 1.2;
+    font-weight: 600;
+    color: #5D6F7C;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#chatModal .ch-presence[data-state="online"] {
+    color: #12805F;
+}
+#chatModal .ch-presence[data-state="unknown"] {
+    color: #8496A3;
+}
+#chatModal .ch-presence .ch-presence-tx {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Kwenye skrini nyembamba sana, lebo ndefu ("Mwisho kuonekana siku 3
+   zilizopita") isilemee kichwa — kitone kinabaki, maandishi yanakatwa. */
+@media (max-width: 359px) {
+    #chatModal .ch-presence {
+        font-size: 10.5px;
+    }
+}
+@media (max-width: 320px) {
+    #chatModal .ch-presence .ch-presence-tx {
+        max-width: 96px;
+    }
+}
+
+/* Prefers-reduced-motion: hakuna transition kabisa. */
+@media (prefers-reduced-motion: reduce) {
+    .ch-presence-dot {
+        transition: none;
+    }
+}

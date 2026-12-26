@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="sw">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SokoHai — Composer frame (dev harness)</title>
+<!--
+  [DEV HARNESS 2026-12-25] preview/chat-composer-frame.html
+  Hii SI sehemu ya app. Ni chombo cha kuona mabadiliko ya composer bila login.
+
+  Kanuni: HAKUNA markup wala CSS iliyokopiwa hapa. Ukurasa huu unachukua
+  #chatModal HALISI kutoka /index.html na <link rel=stylesheet> HALISI za app,
+  kisha unapakia js/app/104-chat-shell.js HALISI (ndiyo inayoendesha autosize,
+  Enter/Shift+Enter na viewport sync). Kwa hiyo unachokiona ni cascade halisi.
+-->
+<style>
+  html, body { margin: 0; padding: 0; background: #eef2f5; }
+  #hdr { display: none; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+(async function () {
+  'use strict';
+  const stage = document.getElementById('stage');
+
+  const VIEW = (new URLSearchParams(location.search).get('view') || 'conv').toLowerCase();
+
+  // 1. Markup halisi + <link> halisi, moja kwa moja kutoka index.html.
+  const res = await fetch('/index.html', { cache: 'no-store' });
+  const index = await res.text();
+  let markup = '';
+  if (VIEW === 'list') {
+    const s0 = index.indexOf('<div id="chatListModal"');
+    const e0 = index.indexOf('<!-- CHAT UI v1.0 2026-09: Menyu ya ujumbe');
+    if (s0 < 0 || e0 < 0) { stage.textContent = 'chatListModal markup haipatikani'; return; }
+    markup = index.slice(s0, e0);
+  } else {
+    const start = index.indexOf('<div id="chatModal"');
+    const end = index.indexOf('<!-- GROUP SOGA MODAL');
+    if (start < 0 || end < 0) { stage.textContent = 'chatModal markup haipatikani kwenye index.html'; return; }
+    markup = index.slice(start, end);
+  }
+
+  const links = (index.match(/<link rel="stylesheet"[^>]*>/g) || []).join('\n');
+  document.head.insertAdjacentHTML('beforeend', links);
+
+  const extra = document.createElement('style');
+  extra.textContent = (VIEW === 'list') ? `
+    /* [DEV HARNESS] Orodha ya chat kama ukurasa kamili wa simu. */
+    #chatListModal { display: block !important; position: static !important; z-index: auto !important; padding: 0 !important; }
+    #chatListModal .ch-inbox-shell { max-width: none !important; width: 100% !important; height: 100vh !important; border-radius: 0 !important; margin: 0 !important; }
+    body { overflow: hidden; }
+  ` : `
+    /* Frame hii inaonyesha chat kama ukurasa kamili (kama simu), si modal. */
+    #chatModal { display: block !important; position: static !important; z-index: auto !important; padding: 0 !important; }
+    #chatModal .chat-card { max-width: none !important; width: 100% !important; display: flex !important; flex-direction: column !important; height: 100vh !important; border-radius: 0 !important; }
+    .skh-apk-card { display: none !important; }
+    body { overflow: hidden; }
+  `;
+  document.head.appendChild(extra);
+
+  stage.innerHTML = markup;
+
+  if (VIEW === 'list') {
+    /* [DEV HARNESS] Safu za mfano — MUUNDO pekee (classes halisi za
+       js/app/93-chat-inbox-repair.js rowHtml93) ili kupima nafasi, ukubwa wa
+       avatar, unread badge na separators. Hizi SI data ya app na hazitumwi. */
+    const list = document.getElementById('inboxList');
+    if (list) {
+      const S = [
+        { n: 'Salma Mwinyi', m: 'Bei ni shilingi ngapi kwa hii Redmi Note 13?', t: '12:42', u: 2, av: 'SM' },
+        { n: 'Duka la Simu', m: 'Ujumbe wa sauti · 0:14', t: '11:08', u: 0, av: 'DS', biz: true },
+        { n: 'Juma Mkwawa', m: 'Nimekubali ofa yako. Nitakuja leo saa 10.', t: 'Jana', u: 1, av: 'JM' },
+        { n: 'Wateja wa Kikapu · Order', m: 'Neema: Tafadhali ongeza kiasi hadi 12', t: 'Jana', u: 0, av: 'K', grp: true },
+        { n: 'Asha Transport', m: 'Gari limeondoka Mbezi, linafikia Kariakoo 14:30', t: 'Jumatatu', u: 0, av: 'AT', mute: true },
+        { n: 'Hassan Said', m: 'Rasimu · Nitalipa kwa M-Pesa baada ya kuona bidhaa', t: 'Jumapili', u: 0, av: 'HS', draft: true }
+      ];
+      list.innerHTML = S.map(function (r) {
+        var cls = 'ch-contact ch-person-row' + (r.biz ? ' ch-business-row' : '') + (r.u > 0 ? ' ch-unread-row' : '') + (r.grp ? ' ch-grp-row ch-group-row ch-tint-group' : '');
+        return '<div role="button" tabindex="0" class="' + cls + '">'
+          + '<div class="ch-cc-avatar ch-identity-avatar is-person"><span style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-weight:800;font-size:15px;color:#17604e;background:#E4F3ED;">' + r.av + '</span></div>'
+          + '<div class="ch-cc-info">'
+          + '<span class="ch-name-row"><span class="ch-name-block is-person"><span>' + r.n + '</span></span></span>'
+          + '<span class="ch-cc-msg' + (r.draft ? ' has-draft' : '') + '">' + (r.draft ? '<span class="ch-draft-badge">Rasimu · </span>' : '') + r.m + '</span>'
+          + '</div>'
+          + '<div class="ch-cc-side"><span class="ch-cc-time">' + r.t + '</span>'
+          + (r.mute ? '<span class="ch-state-badge" title="Imewekwa kimya">Mute</span>' : '')
+          + (r.u > 0 ? '<span class="ch-unread">' + r.u + '</span>' : '')
+          + '</div></div>';
+      }).join('');
+      const chips = document.getElementById('inboxChips');
+      if (chips) chips.innerHTML = ['Zote','Watu','Makundi','Oda za Makundi','Zisizosomwa','Wanunuzi','Wauzaji','Wasafirishaji','Mawakala','Kumbukumbu']
+        .map(function (t, i) { return '<button type="button" class="ch-tab' + (i === 0 ? ' active' : '') + '">' + t + '</button>'; }).join('');
+    }
+  }
+
+  if (VIEW !== 'list') {
+    /* [DEV HARNESS] Mawingu ya mfano yenye MUUNDO HALISI wa renderMessageList
+       (js/app/34-chat-core.js): .ch-msg / .chat-bubble.me|them / .ch-meta /
+       .ch-tick / .ch-day / .ch-unread-sep / .ch-same. Hii ni kwa kupima
+       nafasi, rangi na typography pekee — SI data ya app. */
+    const stream = document.getElementById('chatMessages') || document.querySelector('.chat-stream, #chatStream');
+    if (stream) {
+      const tick = '<span class="ch-tick ch-tick--read" title="Imesomwa"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/><polyline points="26 6 15 17"/></svg></span>';
+      const tick1 = '<span class="ch-tick ch-tick--delivered" title="Imefika"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>';
+      const M = [
+        { k: 'day', t: 'Leo' },
+        { k: 'them', t: 'Habari, Redmi Note 13 ipo?', h: '12:38' },
+        { k: 'me', t: 'Ndiyo ipo. Bei ni TZS 380,000, ikiwa na chaja na kifuniko.', h: '12:39', tick: tick },
+        { k: 'me', t: 'Unahitaji rangi gani?', h: '12:39', tick: tick, same: true },
+        { k: 'unread', t: 'Mpya' },
+        { k: 'them', t: 'Nahitaji nyeusi. Naweza kuja leo saa 4 usiku nikichukua?', h: '12:41' },
+        { k: 'me', t: 'Karibu, nitakuwa dukani. Nikikutumia eneo la GPS ukifika Mbezi.', h: '12:42', tick: tick1 }
+      ];
+      /* DEV-HARNESS fixture: jina + hali ya mtumiaji kwenye kichwa. Hii ni
+         maandishi ya harness pekee (haijaunganishwa na index.html wala build) —
+         app halisi inaijaza kwa presence ya Firestore. */
+      const nm = document.getElementById('chatWith');
+      const sb = document.getElementById('chatSub');
+      if (nm && !nm.textContent.trim()) nm.textContent = 'Muuzaji';
+      if (sb) sb.textContent = 'Mtandaoni';
+      stream.innerHTML = '<div class="ch-secure-note"><span>Mawasiliano yanalindwa</span></div>' + M.map(function (m) {
+        if (m.k === 'day') return '<div class="ch-day" role="separator"><span>' + m.t + '</span></div>';
+        if (m.k === 'unread') return '<div class="ch-unread-sep" role="separator"><span>' + m.t + '</span></div>';
+        var mine = m.k === 'me';
+        return '<div class="ch-msg' + (m.same ? ' ch-same' : '') + '" data-mine="' + (mine ? '1' : '0') + '">'
+          + '<div class="chat-bubble ' + (mine ? 'me' : 'them') + '">' + m.t + '</div>'
+          + '<div class="ch-meta"><span>' + m.h + '</span>' + (m.tick || '') + '</div></div>';
+      }).join('');
+      stream.scrollTop = stream.scrollHeight;
+    }
+  }
+
+  // 2. Module halisi ya composer (conversation view only).
+  if (VIEW !== 'list') await new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = '/js/app/104-chat-shell.js';
+    s.onload = resolve;
+    s.onerror = reject;
+    document.body.appendChild(s);
+  });
+
+  // 3. Hook ya HARness pekee: 104 inahitaji window.sendMessage iwepo ili
+  //    kushughulikia Enter. Hii HAITUMI ujumbe popote — inaandika log tu,
+  //    ili uone kwamba Enter inatuma mara moja na Shift+Enter haitumi.
+  window.__harnessLog = [];
+  window.sendMessage = function () {
+    const el = document.getElementById('chatInput');
+    window.__harnessLog.push({ ev: 'sendMessage', value: el ? el.value : '', at: Date.now() });
+  };
+
+  // 4. Hali ya "kabla" (prev commit ya css/91) kwa kulinganisha.
+  //    Hizi ni thamani HALISI za commit db16d12, zilizoletwa hapa kwa
+  //    kulinganisha tu — code ya app haijabadilishwa.
+  window.__applyBefore = function (on) {
+    let st = document.getElementById('before-style');
+    if (!on) { if (st) st.remove(); return; }
+    if (st) return;
+    st = document.createElement('style');
+    st.id = 'before-style';
+    st.textContent = `
+      html body #chatModal #chatComposer { --ch-send: 40px !important; --ch-cbtn: 36px !important; --ch-field-min: 0px !important; }
+      /* Undo the 2026-12-25 two-row grid so the old single row is what you see. */
+      html body #chatModal #chatComposer .ch-comp-row {
+        display: flex !important; flex-wrap: wrap !important; align-items: flex-end !important; row-gap: 0 !important;
+      }
+      html body #chatModal #chatComposer .ch-comp-row > .ch-comp-field {
+        grid-column: auto !important; grid-row: auto !important; min-height: 0 !important;
+        padding: 0 !important; align-items: flex-end !important; flex: 1 1 0 !important;
+      }
+      html body #chatModal #chatComposer #chatInput {
+        min-height: 0 !important; max-height: 96px !important; font-size: 14px !important;
+        padding: 8px 12px !important; line-height: 1.2 !important; order: 0 !important;
+      }
+      html body #chatModal #chatComposer .ch-comp-row > #chatPlusBtn,
+      html body #chatModal #chatComposer .ch-comp-row > #chatEmojiBtn,
+      html body #chatModal #chatComposer .ch-comp-row > #voiceBtn,
+      html body #chatModal #chatComposer .ch-comp-row > #chatTradeBtn {
+        grid-column: auto !important; grid-row: auto !important; flex: 1 1 22% !important;
+      }
+      html body #chatModal #chatComposer .ch-comp-row > #chatPlusBtn,
+      html body #chatModal #chatComposer .ch-comp-row > #chatEmojiBtn,
+      html body #chatModal #chatComposer .ch-comp-row > #voiceBtn,
+      html body #chatModal #chatComposer .ch-comp-row > #chatTradeBtn {
+        width: 36px !important; min-width: 36px !important; height: 36px !important; min-height: 36px !important;
+        border-radius: 50% !important; background: transparent !important; margin-bottom: 0 !important;
+      }
+      html body #chatModal #chatComposer .ch-comp-row > #chatSendBtn {
+        width: auto !important; min-width: 46px !important; height: 36px !important; min-height: 36px !important;
+        padding: 0 10px !important; background: transparent !important; color: #17604E !important; margin-left: 0 !important;
+      }
+    `;
+    document.head.appendChild(st);
+  };
+
+  window.__ready = true;
+})().catch(err => {
+  document.getElementById('stage').textContent = 'Frame error: ' + (err && err.message);
+});
+</script>
+</body>
+</html>

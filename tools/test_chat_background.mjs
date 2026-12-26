@@ -6,13 +6,17 @@
    NYEUPE. Chanzo: css/44-chat-compact.css ilikuwa inaandika
    `background-color:#F4F7F6; background-image:none` kwa #chatMessages.
 
-   Kipimo: rangi ya mandhari ya #chatMessages LAZIMA ibaki ile ile ya
-   joto katika hali ZOTE (loading → ready → empty), kwenye desktop na simu.
+   [CONV SPACE 2026-12-26] Mmiliki amebadilisha mwonekano: mandhari sasa ni
+   #ECE5DD TAMBARARE (hakuna madoa/gradient). Kipimo: rangi na kutokuwepo kwa
+   picha ya mandhari vibaki vile vile katika hali ZOTE (loading → ready →
+   empty), kwenye desktop na simu.
    ===================================================================== */
 import { chromium } from 'playwright';
 
 const BASE = process.env.SKH_URL || 'http://localhost:8080/';
-const WARM = 'rgb(239, 231, 221)';   // #EFE7DD
+/* [CONV SPACE 2026-12-26] Mmiliki alibadilisha mandhari ya mazungumzo kuwa
+   #ECE5DD (flat, bila madoa) — contract hii sasa inalinda rangi HIYO. */
+const WARM = 'rgb(236, 229, 221)';   // #ECE5DD
 
 const SEED = () => {
   const rows = [{ id: 'cA', participants: ['u1', 'xA'], type: 'direct',
@@ -54,7 +58,10 @@ const readBg = p => p.evaluate(() => {
 let pass = 0, fail = 0;
 const ok = (n, c, ex) => { if (c) { pass++; console.log('  ✅ ' + n); } else { fail++; console.log('  ❌ ' + n + (ex ? '  → ' + ex : '')); } };
 
-const b = await chromium.launch({ args: ['--no-sandbox'] });
+/* [CONV SPACE 2026-12-26] Ruhusu args za ziada (mf. host-resolver-rules) ili
+   gate hii iweze kupimwa kwenye preview host bila kubadilisha kodi. */
+const EXTRA_ARGS = process.env.SKH_CHROME_ARGS_JSON ? JSON.parse(process.env.SKH_CHROME_ARGS_JSON) : [];
+const b = await chromium.launch({ args: ['--no-sandbox', ...EXTRA_ARGS] });
 for (const [tag, vp, mob] of [['desktop', { width: 1280, height: 900 }, false], ['mobile', { width: 390, height: 844 }, true]]) {
   const ctx = await b.newContext({ viewport: vp, isMobile: mob, hasTouch: mob });
   const p = await ctx.newPage();
@@ -71,7 +78,7 @@ for (const [tag, vp, mob] of [['desktop', { width: 1280, height: 900 }, false], 
   console.log('\n[' + tag + ' ' + vp.width + 'x' + vp.height + ']');
   await p.waitForTimeout(200);
   const loading = await readBg(p);
-  ok('mandhari ni ya joto wakati wa kuunganisha', loading && loading.bg === WARM, loading && loading.bg);
+  ok('mandhari ni #ECE5DD wakati wa kuunganisha', loading && loading.bg === WARM, loading && loading.bg);
 
   // Ujumbe wa kweli kupitia renderer ya app
   await p.evaluate(() => {
@@ -89,8 +96,8 @@ for (const [tag, vp, mob] of [['desktop', { width: 1280, height: 900 }, false], 
   });
   await p.waitForTimeout(400);
   const ready = await readBg(p);
-  ok('mandhari YA JOTO inabaki baada ya ujumbe kupakiwa', ready && ready.bg === WARM, ready && ready.bg);
-  ok('mandhari ina madoa laini (sio rangi tambarare)', !!(ready && /radial-gradient/.test(ready.img)), ready && ready.img);
+  ok('mandhari #ECE5DD inabaki baada ya ujumbe kupakiwa', ready && ready.bg === WARM, ready && ready.bg);
+  ok('mandhari ni tambarare (hakuna picha/gradient)', !!(ready && ready.img === 'none'), ready && ready.img);
   ok('hakuna kubadilika kwenda nyeupe', !!(ready && !/rgb\(255, 255, 255\)|rgb\(244, 247, 246\)/.test(ready.bg)), ready && ready.bg);
 
   const rows = await p.evaluate(() => document.querySelectorAll('#chatMessages .ch-msg').length);
@@ -112,7 +119,7 @@ for (const [tag, vp, mob] of [['desktop', { width: 1280, height: 900 }, false], 
   });
   await p.waitForTimeout(300);
   const empty = await readBg(p);
-  ok('hali tupu pia ni ya joto', empty && empty.bg === WARM, empty && empty.bg);
+  ok('hali tupu pia ni #ECE5DD', empty && empty.bg === WARM, empty && empty.bg);
 
   ok('hakuna page error', errs.length === 0, errs.slice(0, 2).join(' | '));
   await ctx.close();

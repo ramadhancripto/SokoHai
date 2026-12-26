@@ -175,7 +175,9 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  max-width: min(100%, 240px);
+  /* [CHAT HUB POLISH 2026-12-26] Kikomo cha 240px kilikatiza majina marefu
+     ya oda ("Oda ya …") wakati nafasi ipo. Jina sasa linatumia nafasi yote. */
+  max-width: 100%;
   min-width: 0;
   padding: 4px 8px;
   border: 1px solid;
@@ -293,6 +295,6 @@
   #chatListModal #inboxList .ch-contact { gap: 8px !important; padding: 9px 8px !important; }
   #chatListModal .ch-identity-avatar { width: 46px; height: 46px; flex-basis: 46px; }
   #chatListModal .ch-identity-avatar.is-person > * { width: 38px !important; height: 38px !important; }
-  #chatListModal .ch-name-block { max-width: 175px; font-size: 12.5px; }
+  #chatListModal .ch-name-block { max-width: 100%; font-size: 12.5px; }
   #chatListModal .ch-type-badge { font-size: 7.5px; }
 }

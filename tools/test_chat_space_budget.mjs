@@ -46,8 +46,22 @@ const index = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 
 check('css: the composer is a single row (no flex-wrap)',
   /#chatComposer \.ch-comp-row \{[\s\S]*?flex-wrap:\s*nowrap/.test(css));
-check('css: the composer field is 40px, not 48px',
-  /#chatComposer \{\s*--ch-send:\s*40px\s*!important/.test(css));
+/* [COMPOSER 2026-12-25] SPEC CHANGE — owner requirement: the typing bar must not
+   be thinner than 48–52px, the field must be 48px and grow, every control a 44px
+   touch target. This gate used to pin the bar at 40px ("--ch-send: 40px"),
+   which is exactly the "nyembamba sana" state the owner rejected. The assertions
+   below now pin the NEW floor instead — they still fail if the bar shrinks. */
+check('css: the composer keeps the 48px floor (--ch-field-min / --ch-cbtn)',
+  /--ch-field-min:\s*48px/.test(css) && /--ch-cbtn:\s*44px/.test(css));
+// [COMPOSER 2026-12-25] The 48px floor moved from the textarea to the pill that
+// contains it. A textarea with vertical padding inside a capped height sliced the
+// first line when it scrolled (its padding is part of the scroll area), so the
+// inset now lives on .ch-comp-field and the textarea is whole line boxes only.
+check('css: the pill keeps the 48px floor (min-height: var(--ch-field-min))',
+  /\.ch-comp-field \{[\s\S]*?min-height:\s*var\(--ch-field-min\)/.test(css));
+check('css: the textarea is whole line boxes (min-height 1.4em, cap 4 lines)',
+  /#chatInput \{[\s\S]*?min-height:\s*1\.4em/.test(css) &&
+  /#chatInput \{[\s\S]*?max-height:\s*calc\(4 \* 1\.4em\)/.test(css));
 check('css: the composer min-height pin is removed',
   /min-height:\s*0\s*!important;\s*\/\* css\/12-mobile-responsive\.css pinned this at 62px/.test(css));
 check('css: the composer buttons are addressed by ID (to beat the legacy media query)',
@@ -55,8 +69,10 @@ check('css: the composer buttons are addressed by ID (to beat the legacy media q
   /#chatComposer \.ch-comp-row > #chatSendBtn/.test(css));
 check('css: the legacy two-row ordering is reset',
   /order:\s*0\s*!important/.test(css));
-check('css: the composer textarea padding is 8px vertical',
-  /#chatInput \{[\s\S]*?padding:\s*8px 12px/.test(css));
+check('css: the textarea has no vertical padding (it would enter the scroll area)',
+  /#chatInput \{[\s\S]*?padding:\s*0 14px/.test(css));
+check('css: the pill supplies the 12px vertical inset',
+  /\.ch-comp-field \{[\s\S]*?padding:\s*12px 0/.test(css));
 check('css: a repeated sender name is hidden',
   /ch-msg\.ch-same \.ch-sender \{\s*display:\s*none/.test(css));
 check('css: the tick icon is 13px so it cannot inflate the meta row',
